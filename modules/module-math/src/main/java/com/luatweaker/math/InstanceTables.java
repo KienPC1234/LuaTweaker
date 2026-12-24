@@ -13,7 +13,6 @@ import org.jetbrains.annotations.Nullable;
  */
 public final class InstanceTables {
 
-    private static final int PARENT_ARG_INDEX = 2;
     private static final int FIND_NAME_ARG_INDEX = 1;
     private static final int MIN_FIND_ARGS = 2;
     private static final String GET_CHILDREN_KEY = "GetChildren";
@@ -139,11 +138,12 @@ public final class InstanceTables {
     }
 
     /**
-     * Reads the optional parent argument of {@code Instance.new}: absent or
-     * unresolvable means no parent (matching the original lenient behavior).
+     * Reads the optional parent argument of {@code Instance.new} at the caller's
+     * resolved argument index: absent or unresolvable means no parent (matching
+     * the original lenient behavior).
      */
-    static @Nullable LuaInstance parseInstanceParent(ILuaValue... args) {
-        if (args.length <= PARENT_ARG_INDEX || !(args[PARENT_ARG_INDEX] instanceof ILuaTable parentTable)) {
+    static @Nullable LuaInstance parseInstanceParent(ILuaValue[] args, int parentIndex) {
+        if (parentIndex >= args.length || !(args[parentIndex] instanceof ILuaTable parentTable)) {
             return null;
         }
         ILuaValue rawInst = parentTable.rawget("__instance");

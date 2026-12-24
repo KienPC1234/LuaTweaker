@@ -9,7 +9,8 @@ final class InteractionVectors {
     private InteractionVectors() {
     }
 
-    record TransferEndpoints(int fromX, int fromY, int fromZ, int toX, int toY, int toZ, int cursor) {
+    record TransferEndpoints(String dimension, int fromX, int fromY, int fromZ,
+            int toX, int toY, int toZ, int cursor) {
     }
 
     record CuboidRegion(String dimension, int x1, int y1, int z1, int x2, int y2, int z2, int cursor) {
@@ -21,13 +22,21 @@ final class InteractionVectors {
             return new double[0];
         }
         ILuaTable table = value.asTable();
-        ILuaValue x = table.rawget(InteractionBindingSupport.KEY_X);
-        ILuaValue y = table.rawget(InteractionBindingSupport.KEY_Y);
-        ILuaValue z = table.rawget(InteractionBindingSupport.KEY_Z);
-        if (x == null || !x.isNumber() || y == null || !y.isNumber() || z == null || !z.isNumber()) {
+        ILuaValue x = readComponent(table, InteractionBindingSupport.KEY_X, InteractionBindingSupport.KEY_X_LOWER);
+        ILuaValue y = readComponent(table, InteractionBindingSupport.KEY_Y, InteractionBindingSupport.KEY_Y_LOWER);
+        ILuaValue z = readComponent(table, InteractionBindingSupport.KEY_Z, InteractionBindingSupport.KEY_Z_LOWER);
+        if (x == null || y == null || z == null) {
             return new double[0];
         }
         return new double[] { x.asDouble(), y.asDouble(), z.asDouble() };
+    }
+
+    private static ILuaValue readComponent(ILuaTable table, String upperKey, String lowerKey) {
+        ILuaValue value = table.rawget(upperKey);
+        if (value == null || value.isNil()) {
+            value = table.rawget(lowerKey);
+        }
+        return value != null && value.isNumber() ? value : null;
     }
 
     static double[] readNumbers(ILuaValue[] args, int start, int count) {
@@ -50,17 +59,22 @@ final class InteractionVectors {
      * transfer calls; {@code null} when the shape is unusable.
      */
     static TransferEndpoints readTransferEndpoints(ILuaValue[] args, int off, int needNumbers) {
+        String dimension = InteractionBindingSupport.DEFAULT_DIMENSION;
         int cursor = off;
-        if (cursor < args.length && args[cursor].isTable()) {
-            return readTableTransfer(args, cursor);
+        if (cursor < args.length && args[cursor].toJavaObject() instanceof String) {
+            dimension = args[cursor].asString();
+            cursor++;
         }
-        if (InteractionBindingSupport.hasMinArgs(args, off, needNumbers)) {
-            return readNumbersTransfer(args, cursor);
+        if (cursor < args.length && args[cursor].isTable()) {
+            return readTableTransfer(args, cursor, dimension);
+        }
+        if (InteractionBindingSupport.hasMinArgs(args, cursor, needNumbers)) {
+            return readNumbersTransfer(args, cursor, dimension);
         }
         return null;
     }
 
-    private static TransferEndpoints readTableTransfer(ILuaValue[] args, int start) {
+    private static TransferEndpoints readTableTransfer(ILuaValue[] args, int start, String dimension) {
         int cursor = start;
         int[] from = InteractionParse.tablePosition(args[cursor++].asTable());
         if (from.length == 0) {
@@ -73,10 +87,11 @@ final class InteractionVectors {
         if (to.length == 0) {
             return null;
         }
-        return new TransferEndpoints(from[0], from[1], from[2], to[0], to[1], to[2], cursor);
+        return new TransferEndpoints(dimension, from[0], from[1], from[2],
+                to[0], to[1], to[2], cursor);
     }
 
-    private static TransferEndpoints readNumbersTransfer(ILuaValue[] args, int start) {
+    private static TransferEndpoints readNumbersTransfer(ILuaValue[] args, int start, String dimension) {
         int cursor = start;
         int fromX = args[cursor++].asInt();
         int fromY = args[cursor++].asInt();
@@ -84,7 +99,7 @@ final class InteractionVectors {
         int toX = args[cursor++].asInt();
         int toY = args[cursor++].asInt();
         int toZ = args[cursor++].asInt();
-        return new TransferEndpoints(fromX, fromY, fromZ, toX, toY, toZ, cursor);
+        return new TransferEndpoints(dimension, fromX, fromY, fromZ, toX, toY, toZ, cursor);
     }
 
     /**

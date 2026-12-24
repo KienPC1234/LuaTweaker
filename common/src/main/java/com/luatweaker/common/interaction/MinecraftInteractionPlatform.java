@@ -130,7 +130,7 @@ public class MinecraftInteractionPlatform implements IPlatformInteraction {
     @Override
     @Nullable
     public com.luatweaker.api.interaction.IInteractableItem getInteractableItem(@NotNull Object entityOrBlock, int slot) {
-        return new MinecraftInteractableItem(entityOrBlock, slot);
+        return MinecraftInteractableItem.forOwner(entityOrBlock, slot);
     }
 
     @Override
@@ -361,8 +361,14 @@ public class MinecraftInteractionPlatform implements IPlatformInteraction {
     @Override
     public boolean triggerGeoAnimation(@NotNull Object target, @NotNull String controllerName, @NotNull String animName,
                                        double speed, boolean loop) {
+        return triggerGeoAnimation(target, controllerName, animName, speed, loop, -1.0);
+    }
+
+    @Override
+    public boolean triggerGeoAnimation(@NotNull Object target, @NotNull String controllerName, @NotNull String animName,
+                                       double speed, boolean loop, double transitionTicks) {
         return com.luatweaker.common.integration.geckolib.GeckoLibAnimationBridge.triggerAnimation(
-                target, controllerName, animName, speed, loop);
+                target, controllerName, animName, speed, loop, transitionTicks);
     }
 
     @Override

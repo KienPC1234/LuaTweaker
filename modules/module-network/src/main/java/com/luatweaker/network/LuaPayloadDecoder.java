@@ -44,7 +44,9 @@ final class LuaPayloadDecoder {
             case LuaPayloadCodec.TAG_TRUE:
                 return engine.wrapBoolean(true);
             case LuaPayloadCodec.TAG_INT:
-                return engine.wrapNumber(in.readZigZagInt());
+                return engine.wrapNumber((long) in.readZigZagInt());
+            case LuaPayloadCodec.TAG_LONG:
+                return engine.wrapNumber(BinaryVarLong.readZigZagLong(in));
             case LuaPayloadCodec.TAG_DOUBLE:
                 return engine.wrapNumber(in.readDouble());
             case LuaPayloadCodec.TAG_STRING:

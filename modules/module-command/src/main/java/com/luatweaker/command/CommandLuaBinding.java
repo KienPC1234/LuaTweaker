@@ -23,8 +23,8 @@ public final class CommandLuaBinding {
         LuaBinder.bind(engine, "Commands", service, ICommandService.class, "commands");
         StubCatalog.register("Commands", ICommandService.class);
 
-        // Java-side consumers (LuaTweakerCommandRegistry, HelpCommand) look up
-        // the service impl, not the Lua table, exactly like NetworkServiceImpl.
+        // Java-side consumers (LuaTweakerCommandRegistry) look up the service
+        // impl, not the Lua table, exactly like NetworkServiceImpl.
         engine.registerService("CommandServiceImpl", service);
     }
 }

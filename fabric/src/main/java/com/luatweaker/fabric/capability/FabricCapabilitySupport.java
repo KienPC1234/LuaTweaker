@@ -8,49 +8,21 @@ import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.Container;
 import net.minecraft.world.item.Item;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.Fluids;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
-/** Helper methods supporting {@link FabricCapabilityPlatform}. */
+/** Id/side parsing, storage-slot and fluid-storage helpers supporting {@link FabricCapabilityPlatform}. */
 final class FabricCapabilitySupport {
 
     private FabricCapabilitySupport() {
-    }
-
-    @Nullable
-    static Direction parseSide(@Nullable String side) {
-        if (side == null || side.isBlank()) {
-            return null;
-        }
-        try {
-            return Direction.valueOf(side.trim().toUpperCase(Locale.ROOT));
-        } catch (IllegalArgumentException e) {
-            return null;
-        }
-    }
-
-    static List<Map<String, Object>> collectContainerSlots(Container container) {
-        List<Map<String, Object>> slots = new ArrayList<>();
-        for (int i = 0; i < container.getContainerSize(); i++) {
-            ItemStack stack = container.getItem(i);
-            if (!stack.isEmpty()) {
-                slots.add(Map.of(
-                        "Slot", i,
-                        "Id", BuiltInRegistries.ITEM.getKey(stack.getItem()).toString(),
-                        "Count", stack.getCount()
-                ));
-            }
-        }
-        return slots;
     }
 
     static List<Map<String, Object>> collectStorageSlots(Storage<ItemVariant> storage) {
@@ -67,6 +39,57 @@ final class FabricCapabilitySupport {
             slotIdx++;
         }
         return slots;
+    }
+
+    static int insertIntoStorage(Storage<ItemVariant> storage, Item item, int count, boolean simulate) {
+        try (Transaction tx = Transaction.openOuter()) {
+            long inserted = storage.insert(ItemVariant.of(item), count, tx);
+            if (!simulate) {
+                tx.commit();
+            }
+            return (int) inserted;
+        }
+    }
+
+    @Nullable
+    static Map<String, Object> extractFromStorage(Storage<ItemVariant> storage, int slot, int count,
+                                                  boolean simulate) {
+        int index = 0;
+        for (StorageView<ItemVariant> view : storage) {
+            if (index == slot) {
+                if (view.isResourceBlank() || view.getAmount() <= 0) {
+                    return null;
+                }
+                long amount = Math.min(count, view.getAmount());
+                try (Transaction tx = Transaction.openOuter()) {
+                    long extracted = storage.extract(view.getResource(), amount, tx);
+                    if (extracted <= 0) {
+                        return null;
+                    }
+                    if (!simulate) {
+                        tx.commit();
+                    }
+                    return Map.of(
+                            "Slot", slot,
+                            "Id", BuiltInRegistries.ITEM.getKey(view.getResource().getItem()).toString(),
+                            "Count", (int) Math.min(extracted, Integer.MAX_VALUE));
+                }
+            }
+            index++;
+        }
+        return null;
+    }
+
+    @Nullable
+    static Direction parseSide(@Nullable String side) {
+        if (side == null || side.isBlank()) {
+            return null;
+        }
+        try {
+            return Direction.valueOf(side.trim().toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
     }
 
     @Nullable
@@ -93,40 +116,9 @@ final class FabricCapabilitySupport {
         return fluid == Fluids.EMPTY ? null : fluid;
     }
 
-    static int insertIntoContainer(Container container, Item item, int count) {
-        int remaining = count;
-        int maxStack = item.getDefaultMaxStackSize();
-        ItemStack template = new ItemStack(item);
-        for (int i = 0; i < container.getContainerSize() && remaining > 0; i++) {
-            ItemStack inSlot = container.getItem(i);
-            if (inSlot.isEmpty() && container.canPlaceItem(i, template)) {
-                int toAdd = Math.min(remaining, maxStack);
-                container.setItem(i, template.copyWithCount(toAdd));
-                remaining -= toAdd;
-            } else if (inSlot.is(item) && inSlot.getCount() < inSlot.getMaxStackSize()) {
-                int space = inSlot.getMaxStackSize() - inSlot.getCount();
-                int toAdd = Math.min(remaining, space);
-                inSlot.grow(toAdd);
-                remaining -= toAdd;
-            }
-        }
-        if (remaining < count) {
-            container.setChanged();
-        }
-        return count - remaining;
-    }
-
-    static int insertIntoStorage(Storage<ItemVariant> storage, Item item, int count) {
-        try (Transaction tx = Transaction.openOuter()) {
-            long inserted = storage.insert(ItemVariant.of(item), count, tx);
-            tx.commit();
-            return (int) inserted;
-        }
-    }
-
     @Nullable
     static Map<String, Object> readFluidStorage(Storage<FluidVariant> storage) {
-        java.util.Iterator<StorageView<FluidVariant>> iterator = storage.iterator();
+        Iterator<StorageView<FluidVariant>> iterator = storage.iterator();
         if (!iterator.hasNext()) {
             return null;
         }
@@ -139,16 +131,20 @@ final class FabricCapabilitySupport {
         return Map.of("Id", fluidId, "Amount", amountMb, "Capacity", capacityMb);
     }
 
-    static int insertFluidIntoStorage(Storage<FluidVariant> storage, Fluid fluid, int amountMb) {
+    static int insertFluidIntoStorage(Storage<FluidVariant> storage, Fluid fluid, int amountMb,
+                                      boolean simulate) {
         long droplets = amountMb * FabricFluidStorage.DROPLETS_PER_MB;
         try (Transaction tx = Transaction.openOuter()) {
             long inserted = storage.insert(FluidVariant.of(fluid), droplets, tx);
-            tx.commit();
+            if (!simulate) {
+                tx.commit();
+            }
             return (int) (inserted / FabricFluidStorage.DROPLETS_PER_MB);
         }
     }
 
-    static int drainFluidFromStorage(Storage<FluidVariant> storage, @Nullable Fluid wanted, int amountMb) {
+    static int drainFluidFromStorage(Storage<FluidVariant> storage, @Nullable Fluid wanted,
+                                     int amountMb, boolean simulate) {
         long droplets = amountMb * FabricFluidStorage.DROPLETS_PER_MB;
         for (StorageView<FluidVariant> view : storage) {
             if (view.isResourceBlank() || view.getAmount() <= 0) {
@@ -158,7 +154,9 @@ final class FabricCapabilitySupport {
             if (wanted == null || current.isSame(wanted)) {
                 try (Transaction tx = Transaction.openOuter()) {
                     long extracted = storage.extract(view.getResource(), droplets, tx);
-                    tx.commit();
+                    if (!simulate) {
+                        tx.commit();
+                    }
                     return (int) (extracted / FabricFluidStorage.DROPLETS_PER_MB);
                 }
             }

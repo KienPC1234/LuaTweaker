@@ -2,6 +2,8 @@ package com.luatweaker.command;
 
 import com.luatweaker.api.command.ICommandSender;
 import com.luatweaker.api.entity.IPlayer;
+import com.luatweaker.api.log.LogStage;
+import com.luatweaker.api.log.LuaTweakerLog;
 import com.luatweaker.api.vm.ILuaEngine;
 import com.luatweaker.api.vm.ILuaFunction;
 import com.luatweaker.api.vm.ILuaTable;
@@ -95,8 +97,12 @@ final class CommandLuaTables {
         return tail == null || tail.isBlank() ? List.of() : List.of(tail.trim().split("\\s+"));
     }
 
-    /** Reads a Lua table of strings (array part) into a Java list; non-tables yield an empty list. */
-    static @NotNull List<String> readStringList(@NotNull ILuaValue value) {
+    /**
+     * Reads the string entries of a Lua suggestions array into a Java list. Non-tables
+     * yield an empty list; non-string entries are ignored with a warning instead of being
+     * coerced into garbage tokens.
+     */
+    static @NotNull List<String> readStringList(@NotNull ILuaValue value, @NotNull String commandName) {
         if (value == null || value.isNil() || !value.isTable()) {
             return List.of();
         }
@@ -104,7 +110,17 @@ final class CommandLuaTables {
         ILuaTable table = value.asTable();
         int count = table.length();
         for (int i = 1; i <= count; i++) {
-            result.add(table.rawget(i).asString());
+            ILuaValue entry = table.rawget(i);
+            if (entry == null || entry.isNil()) {
+                continue;
+            }
+            if (!entry.isString()) {
+                LuaTweakerLog.get().warn(LogStage.COMMAND,
+                        "Suggestions for '/" + commandName + "' returned a non-string entry at index " + i
+                                + "; entry ignored.");
+                continue;
+            }
+            result.add(entry.asString());
         }
         return List.copyOf(result);
     }

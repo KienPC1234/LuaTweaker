@@ -45,9 +45,6 @@ public class ShaderServiceImpl implements IShaderService {
     static final int RGB_HEX_LENGTH = 6;
     static final int ARGB_HEX_LENGTH = 8;
     static final int HEX_RADIX = 16;
-    static final long IDLE_TIME_MS = 0L;
-    static final double ZERO_SECONDS = 0.0;
-    static final double MILLIS_PER_SECOND = 1000.0;
 
     static final String PARAM_STRENGTH = "strength";
     static final String PARAM_SECONDS = "seconds";
@@ -66,20 +63,7 @@ public class ShaderServiceImpl implements IShaderService {
     static final double FOV_DEFAULT_AMOUNT = 12.0;
     static final double FOV_DEFAULT_SECONDS = 0.4;
 
-    // Camera one-shots: start 0 = idle. Written on the Lua thread, read per frame.
-    static final AtomicReference<Long> KICK_START_MS = new AtomicReference<>(0L);
-    static final AtomicReference<Double> KICK_STRENGTH = new AtomicReference<>(0.0);
-    static final AtomicReference<Double> KICK_DIRECTION_DEG = new AtomicReference<>(0.0);
-    static final AtomicReference<Double> KICK_SECONDS = new AtomicReference<>(0.0);
-    static final AtomicReference<Long> ROLL_START_MS = new AtomicReference<>(0L);
-    static final AtomicReference<Double> ROLL_DEGREES = new AtomicReference<>(0.0);
-    static final AtomicReference<Double> ROLL_SECONDS = new AtomicReference<>(0.0);
-    static final AtomicReference<Long> SWAY_START_MS = new AtomicReference<>(0L);
-    static final AtomicReference<Double> SWAY_AMPLITUDE = new AtomicReference<>(0.0);
-    static final AtomicReference<Double> SWAY_SECONDS = new AtomicReference<>(0.0);
-    static final AtomicReference<Long> FOV_START_MS = new AtomicReference<>(0L);
-    static final AtomicReference<Double> FOV_AMOUNT = new AtomicReference<>(0.0);
-    static final AtomicReference<Double> FOV_SECONDS = new AtomicReference<>(0.0);
+    // Camera one-shots live in ShaderCameraEffects as immutable atomic records.
 
     // Persistent overlays. Strengths are 0..1; 0 = off.
     static final AtomicReference<Long> FADE_START_MS = new AtomicReference<>(0L);
@@ -99,48 +83,14 @@ public class ShaderServiceImpl implements IShaderService {
     /** Registered pass id -> chain location (e.g. "luatweaker:shaders/post/lt_warp.json"). */
     static final Map<String, String> PASS_REGISTRY = new ConcurrentHashMap<>();
     static final AtomicReference<String> ACTIVE_PASS_ID = new AtomicReference<>("");
+    static final List<String> ACTIVE_PASS_STACK = new java.util.concurrent.CopyOnWriteArrayList<>();
 
     final IDatapackService datapackService;
     final File cacheDir;
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
     // ------------------------------------------------------------------
     // Render-thread readers (called every frame by the platform hook)
     // ------------------------------------------------------------------
-
-    /**
-     * Combined camera delta for this frame: {yaw, pitch, roll, fovAdd}.
-     * Returns null when every one-shot has expired (zero per-frame cost path).
-     */
-
-    /** Mutable per-frame accumulator; only a render-thread local, never shared. */
-    static final class CameraDelta {
-        float yaw;
-        float pitch;
-        float roll;
-        float fov;
-        boolean any;
-    }
-
-
-
-
 
     /** Current fade color with ramp applied, or 0 when no fade is showing. */
 
@@ -237,7 +187,7 @@ public class ShaderServiceImpl implements IShaderService {
             uniforms.append(",\n    ").append(custom);
         }
         return "{\n"
-                + "  \"blend\": {\"func\": \"add\", \"srcrgb\": \"srcalpha\", \"dstrgb\": \"1-srcalpha\"},\n"
+                + "  \"blend\": {\"func\": \"add\", \"srcrgb\": \"one\", \"dstrgb\": \"zero\"},\n"
                 + "  \"vertex\": \"minecraft:blit\",\n"
                 + "  \"fragment\": \"luatweaker:lt_" + id + "\",\n"
                 + "  \"attributes\": [\"Position\"],\n"
@@ -297,7 +247,9 @@ public class ShaderServiceImpl implements IShaderService {
                 usesSizeUniform(fragmentBody, "ScreenSize"),
                 usesSizeUniform(fragmentBody, "Time"),
                 customUniforms);
-        writeCacheMarker(id, sha);
+        if (!cacheHit) {
+            writeCacheMarker(id, sha);
+        }
         datapackService.addData("assets/luatweaker/shaders/post/lt_" + id + JSON_SUFFIX, chainJson);
         datapackService.addData("assets/luatweaker/shaders/program/lt_" + id + JSON_SUFFIX, programJson);
         datapackService.addData("assets/luatweaker/shaders/program/lt_" + id + ".fsh", fragmentFile);
@@ -361,6 +313,51 @@ static String sha256Hex(String input) {
 
     @Override
     public void activatePass(@NotNull String id) {
+        String chainLocation = requireRegisteredChain(id);
+        ACTIVE_PASS_STACK.clear();
+        ACTIVE_PASS_STACK.add(id);
+        ACTIVE_PASS_ID.set(id);
+        IPlatformClient client = Platform.getClientOrNull();
+        if (client == null) {
+            LuaTweakerLog.get().debug(LogStage.SYSTEM,
+                    "[Shaders] activatePass('" + id + "') recorded on a dedicated server (no client to render on).");
+            return;
+        }
+        client.activateShaderPost(chainLocation, "luatweaker:lt_" + id);
+    }
+
+    @Override
+    public void pushPass(@NotNull String id) {
+        String chainLocation = requireRegisteredChain(id);
+        ACTIVE_PASS_STACK.remove(id);
+        ACTIVE_PASS_STACK.add(id);
+        ACTIVE_PASS_ID.set(id);
+        IPlatformClient client = Platform.getClientOrNull();
+        if (client == null) {
+            LuaTweakerLog.get().debug(LogStage.SYSTEM,
+                    "[Shaders] pushPass('" + id + "') recorded on a dedicated server.");
+            return;
+        }
+        client.pushShaderPost(chainLocation, "luatweaker:lt_" + id);
+    }
+
+    @Override
+    public void removePass(@NotNull String id) {
+        ACTIVE_PASS_STACK.remove(id);
+        syncActiveTop();
+        String chainLocation = PASS_REGISTRY.get(id);
+        IPlatformClient client = Platform.getClientOrNull();
+        if (client != null && chainLocation != null) {
+            client.removeShaderPost(chainLocation);
+        }
+    }
+
+    @Override
+    public @NotNull List<String> getActivePasses() {
+        return List.copyOf(ACTIVE_PASS_STACK);
+    }
+
+    private static String requireRegisteredChain(@NotNull String id) {
         String chainLocation = PASS_REGISTRY.get(id);
         if (chainLocation == null) {
             List<String> known = new ArrayList<>(PASS_REGISTRY.keySet());
@@ -370,14 +367,12 @@ static String sha256Hex(String input) {
                             + " with registerGlslPass. Registered: "
                             + (known.isEmpty() ? "(none)" : String.join(", ", known)));
         }
-        ACTIVE_PASS_ID.set(id);
-        IPlatformClient client = Platform.getClientOrNull();
-        if (client == null) {
-            LuaTweakerLog.get().debug(LogStage.SYSTEM,
-                    "[Shaders] activatePass('" + id + "') recorded on a dedicated server (no client to render on).");
-            return;
-        }
-        client.activateShaderPost(chainLocation, "luatweaker:lt_" + id);
+        return chainLocation;
+    }
+
+    private static void syncActiveTop() {
+        ACTIVE_PASS_ID.set(ACTIVE_PASS_STACK.isEmpty()
+                ? "" : ACTIVE_PASS_STACK.get(ACTIVE_PASS_STACK.size() - 1));
     }
 
     @Override
@@ -527,28 +522,28 @@ static int readColor(@Nullable ILuaTable params, String key, int def, String eff
     private boolean applyCameraEffect(@NotNull String name, @Nullable ILuaTable params) {
         switch (name) {
             case "kick" -> {
-                KICK_STRENGTH.set(readNumber(params, PARAM_STRENGTH, KICK_DEFAULT_STRENGTH, 0.0, 20.0, name));
-                KICK_DIRECTION_DEG.set(readNumber(params, "direction", 0.0, -180.0, 180.0, name));
-                KICK_SECONDS.set(readNumber(params, PARAM_SECONDS, KICK_DEFAULT_SECONDS, 0.05, 3.0, name));
-                KICK_START_MS.set(System.currentTimeMillis());
+                double strength = readNumber(params, PARAM_STRENGTH, KICK_DEFAULT_STRENGTH, 0.0, 20.0, name);
+                double direction = readNumber(params, "direction", 0.0, -180.0, 180.0, name);
+                double seconds = readNumber(params, PARAM_SECONDS, KICK_DEFAULT_SECONDS, 0.05, 3.0, name);
+                ShaderCameraEffects.setKick(strength, direction, seconds, System.currentTimeMillis());
                 return true;
             }
             case "roll" -> {
-                ROLL_DEGREES.set(readNumber(params, "degrees", ROLL_DEFAULT_DEGREES, -45.0, 45.0, name));
-                ROLL_SECONDS.set(readNumber(params, PARAM_SECONDS, ROLL_DEFAULT_SECONDS, 0.05, 3.0, name));
-                ROLL_START_MS.set(System.currentTimeMillis());
+                double degrees = readNumber(params, "degrees", ROLL_DEFAULT_DEGREES, -45.0, 45.0, name);
+                double seconds = readNumber(params, PARAM_SECONDS, ROLL_DEFAULT_SECONDS, 0.05, 3.0, name);
+                ShaderCameraEffects.setRoll(degrees, seconds, System.currentTimeMillis());
                 return true;
             }
             case "sway" -> {
-                SWAY_AMPLITUDE.set(readNumber(params, "amplitude", SWAY_DEFAULT_AMPLITUDE, 0.0, 10.0, name));
-                SWAY_SECONDS.set(readNumber(params, PARAM_SECONDS, SWAY_DEFAULT_SECONDS, 0.5, 30.0, name));
-                SWAY_START_MS.set(System.currentTimeMillis());
+                double amplitude = readNumber(params, "amplitude", SWAY_DEFAULT_AMPLITUDE, 0.0, 10.0, name);
+                double seconds = readNumber(params, PARAM_SECONDS, SWAY_DEFAULT_SECONDS, 0.5, 30.0, name);
+                ShaderCameraEffects.setSway(amplitude, seconds, System.currentTimeMillis());
                 return true;
             }
             case "fovPunch" -> {
-                FOV_AMOUNT.set(readNumber(params, "amount", FOV_DEFAULT_AMOUNT, -30.0, 30.0, name));
-                FOV_SECONDS.set(readNumber(params, PARAM_SECONDS, FOV_DEFAULT_SECONDS, 0.05, 3.0, name));
-                FOV_START_MS.set(System.currentTimeMillis());
+                double amount = readNumber(params, "amount", FOV_DEFAULT_AMOUNT, -30.0, 30.0, name);
+                double seconds = readNumber(params, PARAM_SECONDS, FOV_DEFAULT_SECONDS, 0.05, 3.0, name);
+                ShaderCameraEffects.setFov(amount, seconds, System.currentTimeMillis());
                 return true;
             }
             default -> {
@@ -588,6 +583,7 @@ static int readColor(@Nullable ILuaTable params, String key, int def, String eff
 
     @Override
     public void deactivatePass() {
+        ACTIVE_PASS_STACK.clear();
         ACTIVE_PASS_ID.set("");
         IPlatformClient client = Platform.getClientOrNull();
         if (client != null) {
@@ -604,8 +600,8 @@ static int readColor(@Nullable ILuaTable params, String key, int def, String eff
         }
         BuiltinShaderPasses.BuiltinPass builtin = BuiltinShaderPasses.ALL.get(name);
         if (builtin != null) {
-            if (builtin.id().equals(ACTIVE_PASS_ID.get())) {
-                deactivatePass();
+            if (ACTIVE_PASS_STACK.contains(builtin.id())) {
+                removePass(builtin.id());
             }
             return;
         }
@@ -616,10 +612,10 @@ static int readColor(@Nullable ILuaTable params, String key, int def, String eff
 
     private boolean clearCameraEffect(@NotNull String name) {
         switch (name) {
-            case "kick" -> KICK_START_MS.set(IDLE_TIME_MS);
-            case "roll" -> ROLL_START_MS.set(IDLE_TIME_MS);
-            case "sway" -> SWAY_START_MS.set(IDLE_TIME_MS);
-            case "fovPunch" -> FOV_START_MS.set(IDLE_TIME_MS);
+            case "kick" -> ShaderCameraEffects.clearKick();
+            case "roll" -> ShaderCameraEffects.clearRoll();
+            case "sway" -> ShaderCameraEffects.clearSway();
+            case "fovPunch" -> ShaderCameraEffects.clearFov();
             default -> {
                 return false;
             }
@@ -643,10 +639,7 @@ static int readColor(@Nullable ILuaTable params, String key, int def, String eff
 
     @Override
     public void clearAll() {
-        KICK_START_MS.set(0L);
-        ROLL_START_MS.set(0L);
-        SWAY_START_MS.set(0L);
-        FOV_START_MS.set(0L);
+        ShaderCameraEffects.clearAll();
         FADE_ACTIVE.set(false);
         LETTERBOX_HEIGHT.set(0.0);
         VIGNETTE_STRENGTH.set(0.0);
@@ -739,70 +732,16 @@ static int readColor(@Nullable ILuaTable params, String key, int def, String eff
         client.setShaderFloatVec(name, values);
     }
 
-    static void addKickDelta(CameraDelta delta, long nowMs) {
-        if (KICK_START_MS.get() == IDLE_TIME_MS) {
-            return;
-        }
-        double elapsed = (nowMs - KICK_START_MS.get()) / MILLIS_PER_SECOND;
-        if (elapsed >= KICK_SECONDS.get() || KICK_SECONDS.get() <= ZERO_SECONDS) {
-            KICK_START_MS.set(IDLE_TIME_MS);
-            return;
-        }
-        double falloff = 1.0 - elapsed / KICK_SECONDS.get();
-        double radians = Math.toRadians(KICK_DIRECTION_DEG.get());
-        delta.yaw += (float) (KICK_STRENGTH.get() * falloff * Math.cos(radians));
-        delta.pitch += (float) (KICK_STRENGTH.get() * falloff * Math.sin(radians));
-        delta.any = true;
-    }
-
-    static void addRollDelta(CameraDelta delta, long nowMs) {
-        if (ROLL_START_MS.get() == IDLE_TIME_MS) {
-            return;
-        }
-        double elapsed = (nowMs - ROLL_START_MS.get()) / MILLIS_PER_SECOND;
-        if (elapsed >= ROLL_SECONDS.get() || ROLL_SECONDS.get() <= ZERO_SECONDS) {
-            ROLL_START_MS.set(IDLE_TIME_MS);
-            return;
-        }
-        delta.roll += (float) (ROLL_DEGREES.get() * (1.0 - elapsed / ROLL_SECONDS.get()));
-        delta.any = true;
-    }
-
-static void addSwayDelta(CameraDelta delta, long nowMs) {
-        if (SWAY_START_MS.get() == IDLE_TIME_MS) {
-            return;
-        }
-        double elapsed = (nowMs - SWAY_START_MS.get()) / MILLIS_PER_SECOND;
-        if (elapsed >= SWAY_SECONDS.get() || SWAY_SECONDS.get() <= ZERO_SECONDS) {
-            SWAY_START_MS.set(IDLE_TIME_MS);
-            return;
-        }
-        double phase = elapsed / SWAY_SECONDS.get() * Math.PI * 2.0;
-        delta.yaw += (float) (SWAY_AMPLITUDE.get() * Math.sin(phase));
-        delta.pitch += (float) (SWAY_AMPLITUDE.get() * 0.6 * Math.cos(phase));
-        delta.any = true;
-    }
-
-    static void addFovDelta(CameraDelta delta, long nowMs) {
-        if (FOV_START_MS.get() == IDLE_TIME_MS) {
-            return;
-        }
-        double elapsed = (nowMs - FOV_START_MS.get()) / MILLIS_PER_SECOND;
-        if (elapsed >= FOV_SECONDS.get() || FOV_SECONDS.get() <= ZERO_SECONDS) {
-            FOV_START_MS.set(IDLE_TIME_MS);
-            return;
-        }
-        delta.fov += (float) (FOV_AMOUNT.get() * (1.0 - elapsed / FOV_SECONDS.get()));
-        delta.any = true;
+    /**
+     * Pure, side-effect-free read of camera deltas at {@code nowMs}.
+     * Safe to call multiple times in the same frame (e.g. camera angle + FOV hooks).
+     */
+    public static float @Nullable [] peekCameraDelta(long nowMs) {
+        return ShaderCameraEffects.computeDelta(nowMs, false);
     }
 
     public static float @Nullable [] getCameraDelta(long nowMs) {
-        CameraDelta delta = new CameraDelta();
-        addKickDelta(delta, nowMs);
-        addRollDelta(delta, nowMs);
-        addSwayDelta(delta, nowMs);
-        addFovDelta(delta, nowMs);
-        return delta.any ? new float[] { delta.yaw, delta.pitch, delta.roll, delta.fov } : null;
+        return ShaderCameraEffects.computeDelta(nowMs, true);
     }
 
     public static int getFadeArgb(long nowMs) {

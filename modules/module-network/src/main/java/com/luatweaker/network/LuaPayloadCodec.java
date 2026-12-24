@@ -46,6 +46,8 @@ public final class LuaPayloadCodec {
     static final byte TAG_STRING = 5;
     static final byte TAG_ARRAY = 6;
     static final byte TAG_MAP = 7;
+    /** 64-bit Lua integer outside the int32 range (zigzag varint long). */
+    static final byte TAG_LONG = 8;
 
     private LuaPayloadCodec() {
     }

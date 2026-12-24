@@ -2,7 +2,9 @@ package com.luatweaker.common.command.core;
 
 import com.luatweaker.api.command.ICommandSender;
 import com.luatweaker.api.command.ILuaTweakerCommand;
+import com.luatweaker.common.command.CommandSuggestionSupport;
 import com.luatweaker.core.vm.LuaEngineFactory;
+import org.jetbrains.annotations.NotNull;
 
 import java.io.File;
 import java.io.IOException;
@@ -37,6 +39,12 @@ public class SyntaxCommand implements ILuaTweakerCommand {
     @Override
     public String getDescription() {
         return "Check Lua file(s) for syntax errors. Usage: syntax [path|<mod_id>]";
+    }
+
+    @Override
+    public @NotNull List<String> suggest(@NotNull ICommandSender sender, @NotNull String typedTail) {
+        return CommandSuggestionSupport.completingIndex(typedTail) == 0
+                ? CoreCommandSuggestions.phaseAndModIds(luaRoot) : List.of();
     }
 
     @Override

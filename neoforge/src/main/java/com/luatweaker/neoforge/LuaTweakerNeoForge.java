@@ -37,8 +37,10 @@ public class LuaTweakerNeoForge {
     public LuaTweakerNeoForge(IEventBus modBus) {
         LuaRuntimeReloader.setLoadObserver(new FmlLoadingScreenProgress());
         DatapackMaterializer.addRebuildHook(FluidBucketAssets::inject);
-        LuaTweakerCommon.init();
+        // Capability layer must exist before startup Lua scripts execute.
         Platform.setCapability(new NeoForgeCapabilityPlatform());
+        Platform.setTransferCapability(new com.luatweaker.neoforge.capability.NeoForgeTransferCapability());
+        LuaTweakerCommon.init();
 
         modBus.addListener(this::registerCapabilities);
 

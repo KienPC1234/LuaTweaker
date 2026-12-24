@@ -44,6 +44,20 @@ class LootTableJsonBuilderFishingTest {
     }
 
     @Test
+    void percentWeightDoesNotLosePointsToFloatingPointError() {
+        org.junit.jupiter.api.Assertions.assertAll(
+                () -> org.junit.jupiter.api.Assertions.assertEquals(29,
+                        LootTableJsonBuilder.percentWeight(0.29),
+                        "0.29 must map to 29, not 28"),
+                () -> org.junit.jupiter.api.Assertions.assertEquals(57,
+                        LootTableJsonBuilder.percentWeight(0.57),
+                        "0.57 must map to 57, not 56"),
+                () -> org.junit.jupiter.api.Assertions.assertEquals(99,
+                        LootTableJsonBuilder.percentWeight(0.999),
+                        "0.999 must stay truncated to 99"));
+    }
+
+    @Test
     void fishingTableRejectsBlankRandomSequence() {
         LootServiceImpl.FishingLootEntry entry =
             new LootServiceImpl.FishingLootEntry(COD, 0.5, "FISH");

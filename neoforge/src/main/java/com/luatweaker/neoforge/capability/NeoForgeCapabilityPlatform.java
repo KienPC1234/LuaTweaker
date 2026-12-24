@@ -31,8 +31,12 @@ public class NeoForgeCapabilityPlatform implements IPlatformCapability {
     public @Nullable Map<String, Object> getEnergy(@NotNull String dimension, int x, int y, int z,
                                                    @Nullable String side) {
         return ServerLevels.map(ServerLevels.resolve(dimension), null, level -> {
+            BlockPos pos = new BlockPos(x, y, z);
+            if (!ServerLevels.hasLoadedChunk(level, pos)) {
+                return null;
+            }
             IEnergyStorage storage = level.getCapability(Capabilities.EnergyStorage.BLOCK,
-                    new BlockPos(x, y, z), CapabilitySupport.parseSide(side));
+                    pos, CapabilitySupport.parseSide(side));
             if (storage == null) {
                 return null;
             }
@@ -50,8 +54,12 @@ public class NeoForgeCapabilityPlatform implements IPlatformCapability {
             return 0;
         }
         return ServerLevels.map(ServerLevels.resolve(dimension), 0, level -> {
+            BlockPos pos = new BlockPos(x, y, z);
+            if (!ServerLevels.hasLoadedChunk(level, pos)) {
+                return 0;
+            }
             IEnergyStorage storage = level.getCapability(Capabilities.EnergyStorage.BLOCK,
-                    new BlockPos(x, y, z), CapabilitySupport.parseSide(side));
+                    pos, CapabilitySupport.parseSide(side));
             return storage == null ? 0 : storage.receiveEnergy(amount, false);
         });
     }
@@ -62,8 +70,12 @@ public class NeoForgeCapabilityPlatform implements IPlatformCapability {
             return 0;
         }
         return ServerLevels.map(ServerLevels.resolve(dimension), 0, level -> {
+            BlockPos pos = new BlockPos(x, y, z);
+            if (!ServerLevels.hasLoadedChunk(level, pos)) {
+                return 0;
+            }
             IEnergyStorage storage = level.getCapability(Capabilities.EnergyStorage.BLOCK,
-                    new BlockPos(x, y, z), CapabilitySupport.parseSide(side));
+                    pos, CapabilitySupport.parseSide(side));
             return storage == null ? 0 : storage.extractEnergy(amount, false);
         });
     }
@@ -72,8 +84,12 @@ public class NeoForgeCapabilityPlatform implements IPlatformCapability {
     public @Nullable List<Map<String, Object>> getItemSlots(@NotNull String dimension, int x, int y, int z,
                                                             @Nullable String side) {
         return ServerLevels.map(ServerLevels.resolve(dimension), null, level -> {
+            BlockPos pos = new BlockPos(x, y, z);
+            if (!ServerLevels.hasLoadedChunk(level, pos)) {
+                return null;
+            }
             IItemHandler handler = level.getCapability(Capabilities.ItemHandler.BLOCK,
-                    new BlockPos(x, y, z), CapabilitySupport.parseSide(side));
+                    pos, CapabilitySupport.parseSide(side));
             if (handler == null) {
                 return null;
             }
@@ -99,8 +115,12 @@ public class NeoForgeCapabilityPlatform implements IPlatformCapability {
             return 0;
         }
         return ServerLevels.map(ServerLevels.resolve(dimension), 0, level -> {
+            BlockPos pos = new BlockPos(x, y, z);
+            if (!ServerLevels.hasLoadedChunk(level, pos)) {
+                return 0;
+            }
             IItemHandler handler = level.getCapability(Capabilities.ItemHandler.BLOCK,
-                    new BlockPos(x, y, z), CapabilitySupport.parseSide(side));
+                    pos, CapabilitySupport.parseSide(side));
             if (handler == null) {
                 return 0;
             }
@@ -117,8 +137,12 @@ public class NeoForgeCapabilityPlatform implements IPlatformCapability {
     public @Nullable Map<String, Object> extractItem(@NotNull String dimension, int x, int y, int z,
                                                      int slot, int count, @Nullable String side) {
         return slot < 0 || count <= 0 ? null : ServerLevels.map(ServerLevels.resolve(dimension), null, level -> {
+            BlockPos pos = new BlockPos(x, y, z);
+            if (!ServerLevels.hasLoadedChunk(level, pos)) {
+                return null;
+            }
             IItemHandler handler = level.getCapability(Capabilities.ItemHandler.BLOCK,
-                    new BlockPos(x, y, z), CapabilitySupport.parseSide(side));
+                    pos, CapabilitySupport.parseSide(side));
             if (handler == null || slot >= handler.getSlots()) {
                 return null;
             }
@@ -137,8 +161,12 @@ public class NeoForgeCapabilityPlatform implements IPlatformCapability {
     public @Nullable Map<String, Object> getFluid(@NotNull String dimension, int x, int y, int z,
                                                   @Nullable String side) {
         return ServerLevels.map(ServerLevels.resolve(dimension), null, level -> {
+            BlockPos pos = new BlockPos(x, y, z);
+            if (!ServerLevels.hasLoadedChunk(level, pos)) {
+                return null;
+            }
             IFluidHandler handler = level.getCapability(Capabilities.FluidHandler.BLOCK,
-                    new BlockPos(x, y, z), CapabilitySupport.parseSide(side));
+                    pos, CapabilitySupport.parseSide(side));
             if (handler == null || handler.getTanks() <= 0) {
                 return null;
             }
@@ -161,8 +189,12 @@ public class NeoForgeCapabilityPlatform implements IPlatformCapability {
             return 0;
         }
         return ServerLevels.map(ServerLevels.resolve(dimension), 0, level -> {
+            BlockPos pos = new BlockPos(x, y, z);
+            if (!ServerLevels.hasLoadedChunk(level, pos)) {
+                return 0;
+            }
             IFluidHandler handler = level.getCapability(Capabilities.FluidHandler.BLOCK,
-                    new BlockPos(x, y, z), CapabilitySupport.parseSide(side));
+                    pos, CapabilitySupport.parseSide(side));
             return handler == null
                     ? 0
                     : handler.fill(new FluidStack(fluid, amount), IFluidHandler.FluidAction.EXECUTE);
@@ -181,7 +213,7 @@ public class NeoForgeCapabilityPlatform implements IPlatformCapability {
             return 0;
         }
         return ServerLevels.map(ServerLevels.resolve(dimension), 0,
-                level -> CapabilitySupport.drainFirstMatching(level, x, y, z, side, wanted, amount));
+                level -> CapabilitySupport.drainFirstMatching(level, x, y, z, side, wanted, amount, false));
     }
 
 

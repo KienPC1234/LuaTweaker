@@ -53,13 +53,13 @@ public interface IContentService {
     @LuaDoc(description = "Creates and registers an explicit custom Armor Material.", params = {LuaDocFragments.Common.ID_STRING, "builder: function(mat)"}, returnType = "IArmorMaterialBuilder")
     IArmorMaterialBuilder createArmorMaterial(String id, Consumer<IArmorMaterialBuilder> builderConsumer);
 
-    @LuaDoc(description = "Creates and registers a custom Stairs block.", params = {LuaDocFragments.Common.ID_STRING, "baseBlockId: string"}, returnType = LuaDocFragments.Builder.I_BLOCK_BUILDER)
+    @LuaDoc(description = "Creates and registers a custom Stairs block.", params = {LuaDocFragments.Common.ID_STRING, "baseBlockId: BlockId"}, returnType = LuaDocFragments.Builder.I_BLOCK_BUILDER)
     IBlockBuilder createStairs(String id, String baseBlockId);
 
-    @LuaDoc(description = "Creates and registers a custom Slab block.", params = {LuaDocFragments.Common.ID_STRING, "baseBlockId: string"}, returnType = LuaDocFragments.Builder.I_BLOCK_BUILDER)
+    @LuaDoc(description = "Creates and registers a custom Slab block.", params = {LuaDocFragments.Common.ID_STRING, "baseBlockId: BlockId"}, returnType = LuaDocFragments.Builder.I_BLOCK_BUILDER)
     IBlockBuilder createSlab(String id, String baseBlockId);
 
-    @LuaDoc(description = "Creates and registers a custom Wall block.", params = {LuaDocFragments.Common.ID_STRING, "baseBlockId: string"}, returnType = LuaDocFragments.Builder.I_BLOCK_BUILDER)
+    @LuaDoc(description = "Creates and registers a custom Wall block.", params = {LuaDocFragments.Common.ID_STRING, "baseBlockId: BlockId"}, returnType = LuaDocFragments.Builder.I_BLOCK_BUILDER)
     IBlockBuilder createWall(String id, String baseBlockId);
 
     @LuaDoc(description = "Creates and registers a custom Entity Type.", params = {LuaDocFragments.Common.ID_STRING, "builder: function(entity)"}, returnType = "IEntityBuilder")

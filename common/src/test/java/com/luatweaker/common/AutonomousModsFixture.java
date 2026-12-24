@@ -3,7 +3,6 @@ package com.luatweaker.common;
 import com.luatweaker.api.vm.ILuaEngine;
 import com.luatweaker.content.ContentServiceImpl;
 import com.luatweaker.content.DatapackServiceImpl;
-import com.luatweaker.content.StorageServiceImpl;
 import com.luatweaker.core.logger.AsyncFileLogger;
 import com.luatweaker.core.mod.LuaModManager;
 import com.luatweaker.core.service.LuaServiceRegistry;
@@ -61,11 +60,10 @@ final class AutonomousModsFixture {
             engine.setLuaDirectory(baseDir);
 
             ContentServiceImpl contentService = new ContentServiceImpl();
-            StorageServiceImpl storageService = new StorageServiceImpl(new File(baseDir, "storage.json"));
             DatapackServiceImpl datapackService = new DatapackServiceImpl();
             CommonRecipeManager recipeManager = new CommonRecipeManager();
 
-            LuaServiceBootstrap.registerAllServices(engine, contentService, storageService,
+            LuaServiceBootstrap.registerAllServices(engine, contentService,
                     datapackService, recipeManager);
             LuaModManager.loadLuaMods(baseDir, engine, "universal");
 

@@ -16,9 +16,9 @@ import com.luatweaker.api.vm.ILuaTable;
 @LuaDoc(description = "Low-level particle spawner and generic shape/path generators (line, circle, helix, sphere, Bezier).")
 public interface IParticleService {
 
-    String PARAM_PARTICLE = "particleId: string";
+    String PARAM_PARTICLE = "particleId: ParticleId";
     String PARAM_SPEED = "[speed: number]";
-    String PARAM_DIMENSION = "[dimension: string]";
+    String PARAM_DIMENSION = "[dimension: DimensionId]";
     String PARAM_COUNT = "[count: integer]";
     String ZERO = "0.0";
     String DEFAULT_DIMENSION = "minecraft:overworld";

@@ -2,6 +2,7 @@ package com.luatweaker.storage;
 
 import com.luatweaker.api.storage.IRobloxStorageService;
 import com.luatweaker.api.vm.ILuaEngine;
+import com.luatweaker.api.vm.ILuaFunction;
 import com.luatweaker.api.vm.ILuaTable;
 import com.luatweaker.api.vm.ILuaValue;
 import com.luatweaker.core.bind.LuaBinder;
@@ -60,11 +61,25 @@ public final class StorageLuaBinding {
             store.Flush();
             return engine.nilValue();
         });
-        table.rawset("flush", args -> {
-            store.Flush();
-            return engine.nilValue();
-        });
+        aliasDataStoreMethods(table);
         return table;
+    }
+
+    private static void aliasDataStoreMethods(ILuaTable table) {
+        String[][] aliases = {
+                {"GetAsync", "getAsync"},
+                {"SetAsync", "setAsync"},
+                {"RemoveAsync", "removeAsync"},
+                {"GetKeys", "getKeys"},
+                {"IncrementAsync", "incrementAsync"},
+                {"Flush", "flush"}
+        };
+        for (String[] alias : aliases) {
+            ILuaValue fn = table.rawget(alias[0]);
+            if (fn != null && fn.isFunction()) {
+                table.rawset(alias[1], fn);
+            }
+        }
     }
 
     private static ILuaValue wrapStoredValue(ILuaEngine engine, Object res) {
@@ -87,23 +102,25 @@ public final class StorageLuaBinding {
     }
 
     public static void registerBindings(ILuaEngine engine, IRobloxStorageService storageService) {
-        ILuaTable playerStorageLookup = registerValueStores(engine, storageService);
-        registerStorageTable(engine, storageService, playerStorageLookup);
+        registerValueStores(engine, storageService);
+        registerStorageTable(engine, storageService);
     }
 
-    private static ILuaTable registerValueStores(ILuaEngine engine, IRobloxStorageService storageService) {
+    private static void registerValueStores(ILuaEngine engine, IRobloxStorageService storageService) {
         ILuaTable worldStorage = (ILuaTable) wrapDataStore(engine, storageService.GetWorldStorage());
         ILuaTable sessionStorage = (ILuaTable) wrapDataStore(engine, storageService.GetSessionStorage());
 
         ILuaTable playerStorageLookup = engine.createTable();
-        playerStorageLookup.rawset("GetPlayerStorage", args -> {
+        ILuaFunction getPlayerStorage = args -> {
             int off = LuaBinder.getOffset(args);
             if (args.length - off < MIN_ONE_ARG) {
                 return engine.nilValue();
             }
             String playerUuid = args[off].asString();
             return wrapDataStore(engine, storageService.GetPlayerStorage(playerUuid));
-        });
+        };
+        playerStorageLookup.rawset("GetPlayerStorage", getPlayerStorage);
+        playerStorageLookup.rawset("getPlayerStorage", getPlayerStorage);
 
         engine.registerService("WorldStorage", worldStorage);
         engine.registerService("PlayerStorage", playerStorageLookup);
@@ -112,18 +129,27 @@ public final class StorageLuaBinding {
         engine.registerGlobal("WorldStorage", worldStorage);
         engine.registerGlobal("PlayerStorage", playerStorageLookup);
         engine.registerGlobal("SessionStorage", sessionStorage);
-        return playerStorageLookup;
     }
 
-    private static void registerStorageTable(ILuaEngine engine, IRobloxStorageService storageService,
-                                             ILuaTable playerStorageLookup) {
+    private static void registerStorageTable(ILuaEngine engine, IRobloxStorageService storageService) {
         ILuaTable storageTable = engine.createTable();
-        storageTable.rawset("GetPlayerStorage", playerStorageLookup.rawget("GetPlayerStorage"));
-        storageTable.rawset("GetWorldStorage", args ->
-                wrapDataStore(engine, storageService.GetWorldStorage()));
-        storageTable.rawset("GetSessionStorage", args ->
-                wrapDataStore(engine, storageService.GetSessionStorage()));
-        storageTable.rawset("get", args -> {
+        ILuaFunction getPlayerStorage = args -> {
+            int off = LuaBinder.getOffset(args);
+            if (args.length - off < MIN_ONE_ARG) {
+                return engine.nilValue();
+            }
+            return wrapDataStore(engine, storageService.GetPlayerStorage(args[off].asString()));
+        };
+        storageTable.rawset("GetPlayerStorage", getPlayerStorage);
+        storageTable.rawset("getPlayerStorage", getPlayerStorage);
+        ILuaFunction getWorldStorage = args -> wrapDataStore(engine, storageService.GetWorldStorage());
+        storageTable.rawset("GetWorldStorage", getWorldStorage);
+        storageTable.rawset("getWorldStorage", getWorldStorage);
+        ILuaFunction getSessionStorage = args -> wrapDataStore(engine, storageService.GetSessionStorage());
+        storageTable.rawset("GetSessionStorage", getSessionStorage);
+        storageTable.rawset("getSessionStorage", getSessionStorage);
+
+        ILuaFunction getValue = args -> {
             int off = LuaBinder.getOffset(args);
             if (args.length - off < MIN_ONE_ARG) {
                 return engine.nilValue();
@@ -138,27 +164,34 @@ public final class StorageLuaBinding {
                 return def;
             }
             return wrapStoredValue(engine, res);
-        });
-        storageTable.rawset("set", args -> {
+        };
+        ILuaFunction setValue = args -> {
             int off = LuaBinder.getOffset(args);
             if (args.length - off < MIN_TWO_ARGS) {
                 return engine.nilValue();
             }
             String key = args[off].asString();
             ILuaValue val = args[off + 1];
-            storageService.GetSessionStorage().SetAsync(key, val);
+            // The key-value shorthand documented for scripts persists across restarts;
+            // use the session store explicitly when transient data is wanted.
+            storageService.GetWorldStorage().SetAsync(key, val);
             return engine.nilValue();
-        });
-        storageTable.rawset("Flush", args -> {
+        };
+        storageTable.rawset("get", getValue);
+        storageTable.rawset("Get", getValue);
+        storageTable.rawset("set", setValue);
+        storageTable.rawset("Set", setValue);
+        ILuaFunction flush = args -> {
             storageService.Flush();
             return engine.nilValue();
-        });
-        storageTable.rawset("flush", args -> {
-            storageService.Flush();
-            return engine.nilValue();
-        });
+        };
+        storageTable.rawset("Flush", flush);
+        storageTable.rawset("flush", flush);
 
         engine.registerService("Storage", storageTable);
         engine.registerGlobal("Storage", storageTable);
+        // Legacy lowercase alias used by older content scripts; both names resolve to the
+        // single storage service so there is only one persistence path.
+        engine.registerGlobal("storage", storageTable);
     }
 }

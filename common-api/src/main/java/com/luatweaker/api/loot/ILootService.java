@@ -8,10 +8,13 @@ import org.jetbrains.annotations.Nullable;
 @LuaDoc(description = "Service for manipulating loot tables: mob drops, chest loot, fishing, block drops.")
 public interface ILootService {
 
+    /** Removal wildcard matching every dropped item for a mob/block target. */
+    String WILDCARD_ITEM = "*";
+
     @LuaDoc(
         description = "Add or modify a mob drop.",
-        params = {"entityId: string - entity type ID (e.g. 'minecraft:zombie')",
-                  "itemId: string - item to drop (e.g. 'minecraft:diamond')",
+        params = {"entityId: EntityId - entity type ID (e.g. 'minecraft:zombie')",
+                  "itemId: ItemId - item to drop (e.g. 'minecraft:diamond')",
                   "options: table - {chance, minCount, maxCount, lootingBonus}"}
     )
     void addMobDrop(
@@ -25,7 +28,7 @@ public interface ILootService {
 
     @LuaDoc(
         description = "Remove a specific drop from a mob's loot table.",
-        params = {"entityId: string - entity type ID", "itemId: string - item to remove"},
+        params = {"entityId: EntityId - entity type ID", "itemId: ItemId - item to remove"},
         returnType = "boolean"
     )
     boolean removeMobDrop(@NotNull String entityId, @NotNull String itemId);
@@ -33,7 +36,7 @@ public interface ILootService {
     @LuaDoc(
         description = "Add loot to a chest/container loot table.",
         params = {"tableId: string - loot table path (e.g. 'minecraft:chests/simple_dungeon')",
-                  "itemId: string - item to add",
+                  "itemId: ItemId - item to add",
                   "chance: number - drop chance (0.0-1.0)",
                   "minCount: number", "maxCount: number"}
     )
@@ -47,15 +50,15 @@ public interface ILootService {
 
     @LuaDoc(
         description = "Remove an item from a chest loot table.",
-        params = {"tableId: string", "itemId: string"},
+        params = {"tableId: string", "itemId: ItemId"},
         returnType = "boolean"
     )
     boolean removeChestLoot(@NotNull String tableId, @NotNull String itemId);
 
     @LuaDoc(
         description = "Set the drop for a block when broken.",
-        params = {"blockId: string - block ID",
-                  "itemId: string - item to drop",
+        params = {"blockId: BlockId - block ID",
+                  "itemId: ItemId - item to drop",
                   "fortuneBonus: number - extra per Fortune level",
                   "silkTouchDrop: string - alternative drop with Silk Touch (nil for same)"}
     )
@@ -63,12 +66,35 @@ public interface ILootService {
             @NotNull String blockId,
             @NotNull String itemId,
             @LuaDefault("0") int fortuneBonus,
-            @Nullable String silkTouchDrop
+            @LuaDefault("") @Nullable String silkTouchDrop
     );
 
     @LuaDoc(
+        description = "Remove one item from a block's drops (pending additions and runtime drops on supported loaders).",
+        params = {"blockId: BlockId - block ID", "itemId: ItemId - item to remove"},
+        returnType = "boolean"
+    )
+    boolean removeBlockDrop(@NotNull String blockId, @NotNull String itemId);
+
+    @LuaDoc(
+        description = "Suppress every drop of a mob, including vanilla drops on supported loaders.",
+        params = {"entityId: EntityId - entity type ID"}
+    )
+    default void clearMobDrops(@NotNull String entityId) {
+        removeMobDrop(entityId, WILDCARD_ITEM);
+    }
+
+    @LuaDoc(
+        description = "Suppress every drop of a block and remove its pending block drop override.",
+        params = {"blockId: BlockId - block ID"}
+    )
+    default void clearBlockDrops(@NotNull String blockId) {
+        removeBlockDrop(blockId, WILDCARD_ITEM);
+    }
+
+    @LuaDoc(
         description = "Add an item to the fishing loot table.",
-        params = {"itemId: string", "chance: number", "category: string - 'FISH', 'JUNK', or 'TREASURE'"}
+        params = {"itemId: ItemId", "chance: number", "category: string - 'FISH', 'JUNK', or 'TREASURE'"}
     )
     void addFishingLoot(
             @NotNull String itemId,

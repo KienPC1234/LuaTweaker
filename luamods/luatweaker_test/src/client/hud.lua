@@ -145,8 +145,8 @@ GuiService.OnRenderHUD:Connect(function(dt)
 
     -- ==== DEBUG INFO ====
     if hudCfg.show_debug then
-        local modName = mod and mod.Name or "LuaTweaker Test"
-        local modVersion = mod and mod.Version or "1.0.0"
+        local modName = THIS_MOD and THIS_MOD.Name or "LuaTweaker Test"
+        local modVersion = THIS_MOD and THIS_MOD.Version or "1.0.0"
         GuiService:DrawText(modName .. " v" .. modVersion, hudCfg.debug_text_x or 4, hudCfg.debug_text_y or 4, 0xAAAAAA, false)
         GuiService:DrawText(
             string.format("Mana: %.0f%%", manaPercent * 100),

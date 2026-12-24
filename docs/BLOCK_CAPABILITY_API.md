@@ -49,10 +49,15 @@ World:ExtractItem(x, y, z, slot, count [, side])    -> { Slot, Id, Count } | nil
 World:GetFluid(x, y, z [, side])                    -> { Id, Amount, Capacity } | nil
 World:FillFluid(x, y, z, fluidId, amount [, side])  -> accepted
 World:DrainFluid(x, y, z, fluidId, amount [, side]) -> drained   ("*" = first non-empty tank)
+World:DrainFluid(x, y, z, amount [, side])          -> drained   (same as fluidId="*")
 ```
 
 - `side` is `up`, `down`, `north`, `south`, `west`, `east` (any case) or omitted for the
   unsided lookup. An invalid side is rejected before the capability is queried.
+- `World:DrainFluid` and `block:DrainFluid` both accept the fluid-first
+  `(fluidId, amount [, side])` form and the amount-first `(amount [, side])` form.
+  The amount-first form omits the fluid id, so `block:DrainFluid(500, "DOWN")` drains
+  from the first non-empty tank on the down face.
 - A leading dimension string is accepted like every other `World` call:
   `World:GetEnergy("minecraft:the_nether", 10, 64, -5, "up")` (default
   `minecraft:overworld`).
@@ -64,6 +69,23 @@ World:DrainFluid(x, y, z, fluidId, amount [, side]) -> drained   ("*" = first no
 - `GetFluid` reads tank 0; `FillFluid` fills the handler and `DrainFluid` drains the first
   tank holding the requested fluid.
 - Energy is stored as a 32-bit int (max ~2.1 billion FE per block).
+
+### Container handle (`World:GetContainer`)
+
+`local inv = World:GetContainer([dimension,] pos | x, y, z)` returns a low-level
+container handle for the block at that position:
+
+```
+inv:GetSlot(slot)                 -> item table (Id, Count, Slot, ...) | nil
+inv:GetSlots([side])              -> { { Slot, Id, Count }, ... } | nil
+inv:ExtractItem(slot, [count])    -> { Slot, Id, Count } | nil
+inv:InsertItem(slot, itemId, count) -> accepted
+inv:InsertItem(itemId, [count[, slot]]) -> accepted
+```
+
+The handle uses the same block/item capability bridge as `World:ExtractItem` /
+`World:InsertItem`; it is intended for machine `:OnTick` logic and does not open
+a GUI.
 
 ### Example: an RF pipe that pulls from a machine and pushes to the next pipe
 

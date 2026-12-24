@@ -1,5 +1,7 @@
 package com.luatweaker.common.worldgen;
 
+import com.luatweaker.api.log.LogStage;
+import com.luatweaker.api.log.LuaTweakerLog;
 import com.luatweaker.core.service.LuaServiceRegistry;
 import com.luatweaker.worldgen.WorldgenServiceImpl;
 import dev.architectury.hooks.level.biome.BiomeProperties;
@@ -15,7 +17,6 @@ import net.minecraft.world.level.levelgen.GenerationStep;
 import net.minecraft.world.level.levelgen.placement.PlacedFeature;
 
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -26,20 +27,6 @@ import java.util.concurrent.atomic.AtomicBoolean;
 public final class ArchitecturyWorldgenApplier {
 
     private static final AtomicBoolean REGISTERED = new AtomicBoolean(false);
-
-    private static final Map<String, List<String>> VANILLA_ORE_FEATURES = Map.ofEntries(
-            Map.entry("minecraft:coal_ore", List.of("minecraft:ore_coal_upper", "minecraft:ore_coal_lower")),
-            Map.entry("minecraft:iron_ore", List.of("minecraft:ore_iron_upper", "minecraft:ore_iron_middle", "minecraft:ore_iron_small")),
-            Map.entry("minecraft:gold_ore", List.of("minecraft:ore_gold", "minecraft:ore_gold_lower", "minecraft:ore_gold_extra")),
-            Map.entry("minecraft:redstone_ore", List.of("minecraft:ore_redstone", "minecraft:ore_redstone_lower")),
-            Map.entry("minecraft:lapis_ore", List.of("minecraft:ore_lapis", "minecraft:ore_lapis_buried")),
-            Map.entry("minecraft:diamond_ore", List.of("minecraft:ore_diamond", "minecraft:ore_diamond_medium", "minecraft:ore_diamond_large", "minecraft:ore_diamond_buried")),
-            Map.entry("minecraft:emerald_ore", List.of("minecraft:ore_emerald")),
-            Map.entry("minecraft:copper_ore", List.of("minecraft:ore_copper", "minecraft:ore_copper_large")),
-            Map.entry("minecraft:nether_quartz_ore", List.of("minecraft:ore_quartz_nether")),
-            Map.entry("minecraft:nether_gold_ore", List.of("minecraft:ore_gold_nether")),
-            Map.entry("minecraft:ancient_debris", List.of("minecraft:ore_ancient_debris_large", "minecraft:ore_debris_small"))
-    );
 
     private ArchitecturyWorldgenApplier() {
     }
@@ -62,7 +49,7 @@ public final class ArchitecturyWorldgenApplier {
 
         applyOreEntries(context, mutable, service.getPendingOres(), biomeId);
         applyVegetationEntries(mutable, service.getPendingVegetation(), biomeId);
-        applyOreRemovals(context, mutable, service.getPendingRemovals());
+        applyOreRemovals(context, mutable, service, service.getPendingRemovals());
     }
 
     private static void applyOreEntries(BiomeModifications.BiomeContext context,
@@ -74,7 +61,7 @@ public final class ArchitecturyWorldgenApplier {
             if (!matchesDimensionAndBiomes(context, biomeId, ore.dimension(), ore.biomes())) {
                 continue;
             }
-            String featureId = ore.blockId().replace(":", "_") + "_ore_" + i;
+            String featureId = WorldgenFeatureIds.ore(ore, i);
             ResourceKey<PlacedFeature> key = ResourceKey.create(
                     Registries.PLACED_FEATURE, ResourceLocation.fromNamespaceAndPath("luatweaker", featureId));
             mutable.getGenerationProperties().addFeature(GenerationStep.Decoration.UNDERGROUND_ORES, key);
@@ -86,7 +73,7 @@ public final class ArchitecturyWorldgenApplier {
                                                String biomeId) {
         for (int i = 0; i < entries.size(); i++) {
             WorldgenServiceImpl.VegetationEntry veg = entries.get(i);
-            String baseFeatureId = veg.blockId().replace(":", "_") + "_veg_" + i;
+            String baseFeatureId = WorldgenFeatureIds.vegetationBase(veg, i);
             for (int j = 0; j < veg.biomes().size(); j++) {
                 if (biomeId.equals(veg.biomes().get(j))) {
                     ResourceKey<PlacedFeature> key = ResourceKey.create(
@@ -101,13 +88,17 @@ public final class ArchitecturyWorldgenApplier {
 
     private static void applyOreRemovals(BiomeModifications.BiomeContext context,
                                          BiomeProperties.Mutable mutable,
+                                         WorldgenServiceImpl service,
                                          List<WorldgenServiceImpl.OreRemovalEntry> removals) {
         for (WorldgenServiceImpl.OreRemovalEntry removal : removals) {
             if (!matchesDimensionTag(context, removal.dimension())) {
                 continue;
             }
-            List<String> features = VANILLA_ORE_FEATURES.get(removal.blockId());
-            if (features == null) {
+            List<String> features = service.resolveRemovalFeatures(removal.blockId());
+            if (features.isEmpty()) {
+                LuaTweakerLog.get().error(LogStage.SYSTEM,
+                        "[WorldgenApplier] Cannot remove '" + removal.blockId()
+                        + "': no removal features registered for this block");
                 continue;
             }
             for (String featureId : features) {

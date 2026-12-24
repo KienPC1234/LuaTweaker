@@ -92,6 +92,6 @@ class StubGenerationTest {
         File stubFile = generateStubs();
 
         String stubContent = Files.readString(stubFile.toPath());
-        assertTrue(stubContent.contains("---@param id: string"), "stub must document the id parameter");
+        assertTrue(stubContent.contains("---@param id string"), "stub must document the id parameter");
     }
 }

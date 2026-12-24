@@ -22,7 +22,7 @@ final class InteractionConvert {
             return engine.wrapBoolean(b);
         }
         if (value instanceof Number n) {
-            return engine.wrapNumber(n.doubleValue());
+            return wrapNumber(engine, n);
         }
         if (value instanceof byte[] bytes) {
             return wrapArray(engine, bytes.length, i -> engine.wrapNumber(bytes[i] & 0xFF));
@@ -40,6 +40,14 @@ final class InteractionConvert {
             return wrapMap(engine, map);
         }
         return engine.nilValue();
+    }
+
+    private static ILuaValue wrapNumber(ILuaEngine engine, Number number) {
+        if (number instanceof Byte || number instanceof Short
+                || number instanceof Integer || number instanceof Long) {
+            return engine.wrapNumber(number.longValue());
+        }
+        return engine.wrapNumber(number.doubleValue());
     }
 
     private static ILuaValue wrapList(ILuaEngine engine, java.util.List<?> list) {
@@ -98,30 +106,36 @@ final class InteractionConvert {
      */
     private static Object toJavaTableValue(ILuaTable table) {
         java.util.Map<ILuaValue, ILuaValue> entries = table.asMap();
-        if (!entries.isEmpty() && isArrayLike(entries)) {
+        if (isDenseArray(entries)) {
             Object[] ordered = new Object[entries.size()];
-            boolean placedAny = false;
             for (java.util.Map.Entry<ILuaValue, ILuaValue> entry : entries.entrySet()) {
                 int index = ((Number) entry.getKey().toJavaObject()).intValue();
-                if (index >= 1 && index <= ordered.length) {
-                    ordered[index - 1] = toJavaValue(entry.getValue());
-                    placedAny = true;
-                }
+                ordered[index - 1] = toJavaValue(entry.getValue());
             }
-            if (placedAny) {
-                java.util.List<Object> list = new java.util.ArrayList<>(ordered.length);
-                list.addAll(java.util.Arrays.asList(ordered));
-                return list;
-            }
+            java.util.List<Object> list = new java.util.ArrayList<>(ordered.length);
+            list.addAll(java.util.Arrays.asList(ordered));
+            return list;
         }
         return toJavaMap(table);
     }
 
-    private static boolean isArrayLike(java.util.Map<ILuaValue, ILuaValue> entries) {
+    /** True only for keys exactly 1..entries.size() (sparse/mixed tables stay maps). */
+    private static boolean isDenseArray(java.util.Map<ILuaValue, ILuaValue> entries) {
+        int size = entries.size();
+        if (size == 0) {
+            return false;
+        }
+        boolean[] seen = new boolean[size + 1];
         for (ILuaValue key : entries.keySet()) {
-            if (!(key.toJavaObject() instanceof Number num) || num.intValue() < 1) {
+            if (!(key.toJavaObject() instanceof Number num)) {
                 return false;
             }
+            double value = num.doubleValue();
+            int index = num.intValue();
+            if (value != index || index < 1 || index > size || seen[index]) {
+                return false;
+            }
+            seen[index] = true;
         }
         return true;
     }

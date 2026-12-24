@@ -19,6 +19,10 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 final class RecipeBuilderBinding {
 
+    private static final char PATTERN_SPACE = ' ';
+    private static final float MIN_XP = 0.0f;
+    private static final int MIN_COOKING_TIME = 1;
+
     private RecipeBuilderBinding() {
     }
 
@@ -32,6 +36,7 @@ final class RecipeBuilderBinding {
         bindCookingBuilders(engine, recipeTable, service);
         bindSmithingBuilder(engine, recipeTable, service);
         RecipeRemovalBinding.bindSimpleRecipeOps(recipeTable, service);
+        RecipeSpecialBuilders.bindAnvilAndBrewingBuilders(engine, recipeTable, service);
         RecipeJeiBinding.bindJeiBindings(engine, recipeTable, service);
         RecipeCustomBinding.bindCustomBindings(engine, recipeTable, service);
         wireRecipeGlobals(engine, recipeTable);
@@ -40,7 +45,7 @@ final class RecipeBuilderBinding {
     private static void bindShapedBuilder(ILuaEngine engine, ILuaTable recipeTable, IRecipeManagerService service) {
         recipeTable.rawset("Shaped", args -> {
             int off = LuaBinder.getOffset(args);
-            String id = args[off].asString();
+            String id = RecipeBindingSupport.idArg(args, off, "Recipe.Shaped");
             ILuaTable builder = engine.createTable();
             final List<String> pattern = new ArrayList<>();
             final Map<String, IngredientWrapper> keys = new ConcurrentHashMap<>();
@@ -64,17 +69,36 @@ final class RecipeBuilderBinding {
                 return builder;
             });
 
-            bindOutputWithCount(builder, output);
+            RecipeBindingSupport.bindOutputWithCount(builder, output);
 
             builder.rawset(RecipeBindingSupport.METHOD_REGISTER, a -> {
-                if (output[0] != null && !pattern.isEmpty()) {
-                    service.addShaped(id, output[0], pattern, keys);
-                }
+                validateShaped(id, pattern, keys, output[0]);
+                service.addShaped(id, output[0], pattern, keys);
                 return builder;
             });
 
             return builder;
         });
+    }
+
+    private static void validateShaped(String id, List<String> pattern,
+                                       Map<String, IngredientWrapper> keys, ItemCount output) {
+        String builder = "Recipe.Shaped('" + id + "')";
+        RecipeBindingSupport.requireField(builder, RecipeBindingSupport.METHOD_OUTPUT, output != null);
+        RecipeBindingSupport.requireField(builder, "Pattern", !pattern.isEmpty());
+        boolean hasSlot = false;
+        for (String row : pattern) {
+            for (int i = 0; i < row.length(); i++) {
+                char key = row.charAt(i);
+                if (key == PATTERN_SPACE) {
+                    continue;
+                }
+                hasSlot = true;
+                RecipeBindingSupport.requireField(builder, "Key('" + key + "')",
+                        keys.containsKey(String.valueOf(key)));
+            }
+        }
+        RecipeBindingSupport.requireField(builder, "ingredient slot in Pattern", hasSlot);
     }
 
     private static void readPatternLines(ILuaTable patTbl, List<String> pattern) {
@@ -91,7 +115,7 @@ final class RecipeBuilderBinding {
             IRecipeManagerService service) {
         recipeTable.rawset("Shapeless", args -> {
             int off = LuaBinder.getOffset(args);
-            String id = args[off].asString();
+            String id = RecipeBindingSupport.idArg(args, off, "Recipe.Shapeless");
             ILuaTable builder = engine.createTable();
             final List<IngredientWrapper> inputs = new ArrayList<>();
             final ItemCount[] output = new ItemCount[1];
@@ -104,12 +128,13 @@ final class RecipeBuilderBinding {
                 return builder;
             });
 
-            bindOutputWithCount(builder, output);
+            RecipeBindingSupport.bindOutputWithCount(builder, output);
 
             builder.rawset(RecipeBindingSupport.METHOD_REGISTER, a -> {
-                if (output[0] != null) {
-                    service.addShapeless(id, output[0], inputs);
-                }
+                String desc = "Recipe.Shapeless('" + id + "')";
+                RecipeBindingSupport.requireField(desc, RecipeBindingSupport.METHOD_OUTPUT, output[0] != null);
+                RecipeBindingSupport.requireField(desc, "Inputs", !inputs.isEmpty());
+                service.addShapeless(id, output[0], inputs);
                 return builder;
             });
 
@@ -145,7 +170,7 @@ final class RecipeBuilderBinding {
             CookingBuilderRegistrar registrar) {
         recipeTable.rawset(name, args -> {
             int off = LuaBinder.getOffset(args);
-            String id = args[off].asString();
+            String id = RecipeBindingSupport.idArg(args, off, "Recipe." + name);
             ILuaTable builder = engine.createTable();
             final IngredientWrapper[] input = new IngredientWrapper[1];
             final ItemCount[] output = new ItemCount[1];
@@ -156,7 +181,7 @@ final class RecipeBuilderBinding {
                 RecipeBindingSupport.bindFirstIngredientTo(a, v -> input[0] = v);
                 return builder;
             });
-            bindOutputWithCount(builder, output);
+            RecipeBindingSupport.bindOutputWithCount(builder, output);
             builder.rawset("Xp", a -> {
                 RecipeBindingSupport.bindFirstDoubleTo(a, v -> xp[0] = (float) v);
                 return builder;
@@ -166,25 +191,18 @@ final class RecipeBuilderBinding {
                 return builder;
             });
             builder.rawset(RecipeBindingSupport.METHOD_REGISTER, a -> {
-                if (output[0] != null && input[0] != null) {
-                    registrar.register(id, output[0], input[0], xp[0], time[0]);
+                String desc = "Recipe." + name + "('" + id + "')";
+                RecipeBindingSupport.requireField(desc, RecipeBindingSupport.METHOD_OUTPUT, output[0] != null);
+                RecipeBindingSupport.requireField(desc, RecipeBindingSupport.METHOD_INPUT, input[0] != null);
+                if (!Float.isFinite(xp[0]) || xp[0] < MIN_XP) {
+                    throw new IllegalArgumentException(desc + " Xp must be finite and non-negative");
                 }
+                if (time[0] < MIN_COOKING_TIME) {
+                    throw new IllegalArgumentException(desc + " CookingTime must be > 0");
+                }
+                registrar.register(id, output[0], input[0], xp[0], time[0]);
                 return builder;
             });
-            return builder;
-        });
-    }
-
-    private static void bindOutputWithCount(ILuaTable builder, ItemCount... output) {
-        builder.rawset(RecipeBindingSupport.METHOD_OUTPUT, a -> {
-            int aOff = LuaBinder.getOffset(a);
-            if (RecipeBindingSupport.hasMinArgs(a, aOff, 1)) {
-                ItemCount out = RecipeParse.parseItemCount(a[aOff], RecipeBindingSupport.ARG_OUTPUT);
-                if (RecipeBindingSupport.hasMinArgs(a, aOff, 2) && !a[aOff + 1].isNil()) {
-                    out = new ItemCount(out.itemId(), a[aOff + 1].asInt());
-                }
-                output[0] = out;
-            }
             return builder;
         });
     }
@@ -193,7 +211,7 @@ final class RecipeBuilderBinding {
             IRecipeManagerService service) {
         recipeTable.rawset("Smithing", args -> {
             int off = LuaBinder.getOffset(args);
-            String id = args[off].asString();
+            String id = RecipeBindingSupport.idArg(args, off, "Recipe.Smithing");
             ILuaTable builder = engine.createTable();
             final IngredientWrapper[] tmpl = new IngredientWrapper[1];
             final IngredientWrapper[] base = new IngredientWrapper[1];
@@ -220,9 +238,12 @@ final class RecipeBuilderBinding {
                 return builder;
             });
             builder.rawset(RecipeBindingSupport.METHOD_REGISTER, a -> {
-                if (output[0] != null && tmpl[0] != null && base[0] != null && add[0] != null) {
-                    service.addSmithing(id, output[0], tmpl[0], base[0], add[0]);
-                }
+                String desc = "Recipe.Smithing('" + id + "')";
+                RecipeBindingSupport.requireField(desc, RecipeBindingSupport.METHOD_OUTPUT, output[0] != null);
+                RecipeBindingSupport.requireField(desc, "Template", tmpl[0] != null);
+                RecipeBindingSupport.requireField(desc, "Base", base[0] != null);
+                RecipeBindingSupport.requireField(desc, "Addition", add[0] != null);
+                service.addSmithing(id, output[0], tmpl[0], base[0], add[0]);
                 return builder;
             });
             return builder;

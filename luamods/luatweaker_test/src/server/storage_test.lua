@@ -7,7 +7,7 @@ local Storage = require("LuaTweaker.Storage")
 
 local cfg = mod and mod:GetConfig() or {}
 local TEST_KEY = cfg.storage_test_key or "luatweaker_test.roundtrip"
-local TEST_VALUE = tostring(cfg.storage_test_value) or "42"
+local TEST_VALUE = tostring(cfg.storage_test_value or "42")
 
 local function testSessionStorage()
     local session = Storage:GetSessionStorage()

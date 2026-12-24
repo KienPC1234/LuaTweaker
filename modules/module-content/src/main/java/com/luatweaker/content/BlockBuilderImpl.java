@@ -569,15 +569,49 @@ public class BlockBuilderImpl implements IBlockBuilder {
     @Override public BiConsumer<Object, Object> getRenderHandler() { return renderHandler; }
     @Override public java.util.List<com.luatweaker.api.content.MachineButtonSpec> getButtons() { return java.util.List.copyOf(buttons); }
     @Override public java.util.List<com.luatweaker.api.content.MachineLabelSpec> getLabels() { return java.util.List.copyOf(labels); }
-    private com.luatweaker.integration.geo.GeoModelSpec geoModelSpec;
+    private final GeoBuilderState geoState = new GeoBuilderState();
 
     @Override
-    public IBlockBuilder geoModel(String modelPath, String texturePath, String animationPath, @Nullable String defaultAnimation) {
-        this.geoModelSpec = new com.luatweaker.integration.geo.GeoModelSpec(modelPath, texturePath, animationPath, defaultAnimation);
+    public IBlockBuilder geoModel(String modelPath, String texturePath, String animationPath,
+            @Nullable String defaultAnimation) {
+        geoState.geoModel(modelPath, texturePath, animationPath, defaultAnimation);
+        return this;
+    }
+
+    @Override
+    public IBlockBuilder geoController(String name, @Nullable String defaultAnimation, int transitionTicks) {
+        geoState.controller(name, defaultAnimation, transitionTicks);
+        return this;
+    }
+
+    @Override
+    public IBlockBuilder geoGlow(boolean enabled) {
+        geoState.glow(enabled);
+        return this;
+    }
+
+    @Override
+    public IBlockBuilder geoScale(double scale) {
+        geoState.scale(scale, scale);
+        return this;
+    }
+
+    @Override
+    public IBlockBuilder geoScale(double width, double height) {
+        geoState.scale(width, height);
+        return this;
+    }
+
+    @Override
+    public IBlockBuilder onGeoKeyframe(com.luatweaker.api.interaction.GeoKeyframeHandler handler) {
+        geoState.keyframeHandler(handler);
         return this;
     }
 
     @Override public BiConsumer<Object, String> getButtonClickHandler() { return buttonClickHandler; }
     @Override public BiConsumer<Object, Object> getNeighborChangedHandler() { return neighborChangedHandler; }
-    @Override @Nullable public com.luatweaker.integration.geo.GeoModelSpec getGeoModel() { return geoModelSpec; }
+    @Override @Nullable public com.luatweaker.integration.geo.GeoModelSpec getGeoModel() { return geoState.getSpec(); }
+    @Override @Nullable public com.luatweaker.api.interaction.GeoKeyframeHandler getGeoKeyframeHandler() {
+        return geoState.getKeyframeHandler();
+    }
 }

@@ -122,22 +122,11 @@ final class DimensionConfigParser {
     @Nullable
     static Integer validateSeaLevel(@NotNull ILuaTable table, @NotNull String dimensionId,
             @NotNull DimensionConfig config) {
-        Integer seaLevel = optionalInt(table, "seaLevel");
-        if (seaLevel != null && (seaLevel <= config.minHeight() || seaLevel >= config.maxHeight())) {
-            throw new IllegalArgumentException("terrain spec seaLevel (" + seaLevel + ") for '" + dimensionId
-                    + "' must be between minHeight (" + config.minHeight() + ") and maxHeight ("
-                    + config.maxHeight() + ")");
-        }
-        return seaLevel;
+        return DimensionBoundsParser.validateSeaLevel(table, dimensionId, config);
     }
 
     private static Long optionalLong(@NotNull ILuaTable t) {
         Double value = LuaTableValues.optionalNumber(t, "fixedTime");
         return value == null ? null : (long) Math.floor(value);
-    }
-
-    private static Integer optionalInt(@NotNull ILuaTable t, String key) {
-        Double value = LuaTableValues.optionalNumber(t, key);
-        return value == null ? null : (int) Math.floor(value);
     }
 }

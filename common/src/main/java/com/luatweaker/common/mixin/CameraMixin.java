@@ -1,5 +1,8 @@
 package com.luatweaker.common.mixin;
 
+import com.luatweaker.common.util.LoaderCheck;
+
+import com.luatweaker.client.CameraServiceImpl;
 import com.luatweaker.client.ShaderServiceImpl;
 import net.minecraft.client.Camera;
 import net.minecraft.world.entity.Entity;
@@ -30,23 +33,23 @@ public abstract class CameraMixin {
         Objects.requireNonNull(area);
         Objects.requireNonNull(focusedEntity);
         Objects.requireNonNull(ci);
-        if (!thirdPerson && !inverseView && !isFabricSafe()) {
+        if (!LoaderCheck.isFabric() || partialTick < 0.0f) {
             return;
         }
-        if (!isFabricSafe() || partialTick < 0.0f) {
-            return;
+        float yawOffset = 0.0f;
+        float pitchOffset = 0.0f;
+        float[] delta = ShaderServiceImpl.peekCameraDelta(System.currentTimeMillis());
+        if (delta != null) {
+            yawOffset += delta[0];
+            pitchOffset += delta[1];
         }
-        float[] delta = ShaderServiceImpl.getCameraDelta(System.currentTimeMillis());
-        if (delta != null && (delta[0] != 0.0f || delta[1] != 0.0f)) {
-            this.setRotation(this.yRot + delta[0], this.xRot + delta[1]);
+        float[] shake = CameraServiceImpl.getCameraShakeOffsets();
+        if (shake != null) {
+            yawOffset += shake[0];
+            pitchOffset += shake[1];
         }
-    }
-
-    private static boolean isFabricSafe() {
-        try {
-            return dev.architectury.platform.Platform.isFabric();
-        } catch (IllegalStateException | LinkageError | AssertionError e) {
-            return false;
+        if (yawOffset != 0.0f || pitchOffset != 0.0f) {
+            this.setRotation(this.yRot + yawOffset, this.xRot + pitchOffset);
         }
     }
 }

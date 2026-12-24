@@ -218,14 +218,28 @@ public interface IPlatformInteraction {
      * Triggers a skeletal animation via GeckoLib on an Entity, BlockEntity, or Item.
      *
      * @param target The target instance (IEntity, IInteractableBlock, IInteractableItem, BlockPos/BlockEntity)
-     * @param controllerName Name of the animation controller (default "main")
+     * @param controllerName Name of the animation controller (default "controller")
      * @param animName Name of the animation from the .animation.json file
-     * @param speed Playback speed multiplier (1.0 = normal)
-     * @param loop True to loop the animation continuously, false to play once
+     * @param speed Playback speed multiplier (1.0 = authored speed, must be finite and >= 0)
+     * @param loop True forces looping; false follows the animation JSON loop mode
      * @return True if the animation was successfully dispatched, false otherwise
      */
-    default boolean triggerGeoAnimation(@NotNull Object target, @NotNull String controllerName, @NotNull String animName, double speed, boolean loop) {
-        return false;
+    default boolean triggerGeoAnimation(@NotNull Object target, @NotNull String controllerName,
+                                        @NotNull String animName, double speed, boolean loop) {
+        return triggerGeoAnimation(target, controllerName, animName, speed, loop, -1.0);
+    }
+
+    /**
+     * Triggers a skeletal animation via GeckoLib with optional transition override.
+     * The playback options are encoded into GeckoLib's trigger key and decoded on the client.
+     *
+     * @param transitionTicks Transition length in ticks, or a negative value to keep the controller default
+     * @return True if the animation was successfully dispatched, false otherwise
+     */
+    default boolean triggerGeoAnimation(@NotNull Object target, @NotNull String controllerName,
+                                        @NotNull String animName, double speed, boolean loop,
+                                        double transitionTicks) {
+        return triggerGeoAnimation(target, controllerName, animName, speed, loop);
     }
 
     /**

@@ -1,5 +1,6 @@
 package com.luatweaker.common.container;
 
+import com.luatweaker.api.content.MachineBarSpec;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.Locale;
@@ -35,6 +36,23 @@ public final class ContainerBounds {
     public static int clampY(int relY, int widgetHeight, int panelHeight) {
         int maxTop = Math.max(INNER_INSET, panelHeight - INNER_INSET - widgetHeight);
         return Math.clamp(relY, INNER_INSET, maxTop);
+    }
+
+    /** Absolute screen-space rectangle of one anchored GUI bar. */
+    record BarRect(int x, int y, int width, int height) {
+    }
+
+    /**
+     * Resolves the clamped screen-space rectangle shared by bar rendering and
+     * hover hit-testing so tooltips always match the painted bar.
+     */
+    static @NotNull BarRect resolveBar(@NotNull MachineBarSpec bar, int panelW, int panelH,
+                                       int originX, int originY) {
+        int width = clampWidth(bar.width(), panelW);
+        int height = clampHeight(bar.height(), panelH);
+        int relX = clampX(GuiAnchor.resolveX(bar.anchor(), panelW, width, bar.x()), width, panelW);
+        int relY = clampY(GuiAnchor.resolveY(bar.anchor(), panelH, height, bar.y()), height, panelH);
+        return new BarRect(originX + relX, originY + relY, width, height);
     }
 
     /**

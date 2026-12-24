@@ -30,11 +30,14 @@ final class LuaToJsonEncoder {
         if (value.isBoolean()) {
             return new JsonPrimitive(value.asBoolean());
         }
-        if (value.isNumber()) {
-            return jsonNumber(value.asDouble());
-        }
+        // isString() must be checked before isNumber(): the SPI coerces numeric
+        // strings (e.g. "42", "0xFF") to numbers on asDouble(), so isNumber() is
+        // true for them and checking it first would silently encode strings as numbers.
         if (value.isString()) {
             return new JsonPrimitive(value.asString());
+        }
+        if (value.isNumber()) {
+            return jsonNumber(value.asDouble());
         }
         if (value.isTable()) {
             return tableToJson(value, visited);
@@ -102,7 +105,7 @@ final class LuaToJsonEncoder {
         int[] total = {0};
         table.forEach((key, value) -> {
             total[0]++;
-            if (key.isNumber()) {
+            if (key.isNumber() && !key.isString()) {
                 double kd = key.asDouble();
                 long kl = (long) kd;
                 if (kd == kl && kl >= 1 && kl <= len) {

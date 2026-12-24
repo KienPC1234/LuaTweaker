@@ -76,7 +76,19 @@ public class LootServiceImpl implements ILootService {
     public void setBlockDrop(@NotNull String blockId, @NotNull String itemId,
                              int fortuneBonus, @Nullable String silkTouchDrop) {
         LootValidators.requireNonBlankIds(blockId, itemId, "blockId and itemId");
-        pendingBlockDrops.put(blockId, new BlockDropEntry(blockId, itemId, fortuneBonus, silkTouchDrop));
+        if (fortuneBonus < 0) {
+            throw new IllegalArgumentException("fortuneBonus must not be negative, got: " + fortuneBonus);
+        }
+        String normalizedSilk = silkTouchDrop == null || silkTouchDrop.isBlank() ? null : silkTouchDrop;
+        pendingBlockDrops.put(blockId, new BlockDropEntry(blockId, itemId, fortuneBonus, normalizedSilk));
+    }
+
+    @Override
+    public boolean removeBlockDrop(@NotNull String blockId, @NotNull String itemId) {
+        LootValidators.requireNonBlankIds(blockId, itemId, "blockId and itemId");
+        pendingRemovals.add(new RemovalEntry("block:" + blockId, itemId));
+        applyRemovalsToPending();
+        return true;
     }
 
     @Override
@@ -100,7 +112,8 @@ public class LootServiceImpl implements ILootService {
      * original table would require a verified resource-manager PAL capability.
      */
     public void applyRemovalsToPending() {
-        LootRemovalApplier.applyRemovals(pendingRemovals, pendingMobDrops, pendingChestLoot);
+        LootRemovalApplier.applyRemovals(pendingRemovals, pendingMobDrops, pendingChestLoot,
+                pendingBlockDrops);
     }
 
     @Override

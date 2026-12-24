@@ -85,19 +85,27 @@ public final class AppliedEventHelper {
             return engine.wrapBoolean(flag);
         }
         if (value instanceof Number number) {
-            return engine.wrapNumber(number.doubleValue());
+            return engine.toLuaValue(number);
         }
         return null;
     }
 
     private static @NotNull ILuaTable encodeList(@NotNull ILuaEngine engine, @NotNull List<?> list) {
         ILuaTable array = engine.createTable();
-        int index = 1;
-        for (Object item : list) {
+        for (int i = 0; i < list.size(); i++) {
+            Object item = list.get(i);
             ILuaValue encoded = item == null ? null : encodeScalar(engine, item);
-            if (encoded != null) {
-                array.rawset(index++, encoded);
+            if (encoded == null) {
+                if (item != null) {
+                    LuaTweakerLog.get().warn(LogStage.SYSTEM,
+                        "[AppliedEvent] Unsupported list payload type "
+                            + item.getClass().getSimpleName() + " (kept as nil)");
+                }
+                // Keep positional correspondence: a skipped item must leave a hole, not
+                // shift every later element left by one.
+                continue;
             }
+            array.rawset(i + 1, encoded);
         }
         return array;
     }

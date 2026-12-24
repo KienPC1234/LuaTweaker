@@ -44,6 +44,10 @@ public interface ILuaEngine {
     ILuaValue wrapUserdata(Object userdata);
     ILuaValue wrapString(String value);
     ILuaValue wrapNumber(double value);
+    /** Wraps a 64-bit integer, preserving Lua's integer type; defaults to the double path. */
+    default ILuaValue wrapNumber(long value) {
+        return wrapNumber((double) value);
+    }
     ILuaValue wrapBoolean(boolean value);
     ILuaValue nilValue();
 

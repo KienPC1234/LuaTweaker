@@ -1,9 +1,15 @@
 package com.luatweaker.common.content;
 
 import com.google.gson.Gson;
+import com.luatweaker.api.log.LogStage;
+import com.luatweaker.api.log.LuaTweakerLog;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.io.File;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 
 /**
  * Shared constants and physical-asset guards for content virtual-file
@@ -55,27 +61,65 @@ final class ContentAssetPaths {
     }
 
     static boolean isPhysicalAssetPresent(@NotNull File luaDir, @NotNull String virtualKey) {
-        if (new File(luaDir, virtualKey).exists()) {
-            return true;
+        return findPhysicalFile(luaDir, virtualKey) != null
+                || VirtualPackZipScanner.hasEntry(luaDir, virtualKey);
+    }
+
+    /**
+     * Reads a physical text asset from {@code lua/}, {@code luamods/<mod>/} or a
+     * {@code .zip} LuaMod, or returns {@code null} when absent. Used to merge
+     * generated language files with modder-shipped entries instead of shadowing them.
+     */
+    @Nullable
+    static String readPhysicalAsset(@NotNull File luaDir, @NotNull String virtualKey) {
+        File file = findPhysicalFile(luaDir, virtualKey);
+        if (file != null) {
+            try {
+                return Files.readString(file.toPath(), StandardCharsets.UTF_8);
+            } catch (IOException e) {
+                LuaTweakerLog.get().warn(LogStage.SYSTEM,
+                        "[VirtualPack] Failed to read physical asset '" + file + "': " + e.getMessage());
+                return null;
+            }
+        }
+        for (File zipFile : VirtualPackZipScanner.zipFiles(luaDir)) {
+            byte[] bytes = VirtualPackZipScanner.tryReadZipEntry(zipFile, virtualKey);
+            if (bytes != null) {
+                return decodeUtf8(bytes);
+            }
+        }
+        return null;
+    }
+
+    private static String decodeUtf8(byte[] bytes) {
+        return new String(bytes, StandardCharsets.UTF_8);
+    }
+
+    @Nullable
+    private static File findPhysicalFile(@NotNull File luaDir, @NotNull String virtualKey) {
+        File direct = new File(luaDir, virtualKey);
+        if (direct.isFile()) {
+            return direct;
         }
         File luamodsDir = "luamods".equalsIgnoreCase(luaDir.getName()) ? luaDir : new File(luaDir, "luamods");
-        if (!luamodsDir.exists() || !luamodsDir.isDirectory()) {
-            return false;
+        if (!luamodsDir.isDirectory()) {
+            return null;
         }
         File[] modFolders = luamodsDir.listFiles(File::isDirectory);
         if (modFolders == null) {
-            return false;
+            return null;
         }
         for (File modFolder : modFolders) {
-            if (modHasAsset(modFolder, virtualKey)) {
-                return true;
+            File candidate = childFile(modFolder, virtualKey);
+            if (candidate.isFile()) {
+                return candidate;
             }
         }
-        return false;
+        return null;
     }
 
-    private static boolean modHasAsset(@NotNull File modFolder, @NotNull String virtualKey) {
-        return new File(modFolder, virtualKey).exists();
+    private static File childFile(File parent, String relativePath) {
+        return new File(parent, relativePath);
     }
 
     static boolean isTextureAvailable(@NotNull File luaDir, String texture) {

@@ -1,6 +1,7 @@
 package com.luatweaker.common.client;
 
 import com.luatweaker.client.ShaderServiceImpl;
+import com.mojang.math.Axis;
 import dev.architectury.event.events.client.ClientGuiEvent;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -10,15 +11,13 @@ public final class ShaderRenderHook {
     private static final double MIN_EFFECT_STRENGTH = 0.0;
     private static final double MAX_LETTERBOX_RATIO = 0.4;
     private static final double PULSE_PERIOD_MS = 300.0;
-    private static final int VIGNETTE_LAYERS = 3;
-    private static final int PULSE_LAYERS = 2;
-    private static final int FROST_LAYERS = 4;
-    private static final int BLOOD_LAYERS = 2;
     private static final int BLOOD_ARGB = 0xFF660000;
     private static final int FROST_ARGB = 0xFFBFD9FF;
-    private static final double BLOOD_BOTTOM_RATIO = 0.2;
+    private static final double BLOOD_BOTTOM_RATIO = 0.25;
     private static final double BLOOD_BOTTOM_ALPHA = 0.7;
     private static final float HURT_HEALTH_RATIO = 0.35f;
+    private static final float EDGE_BAND_RATIO = 0.18f;
+    private static final int MIN_EDGE_BAND = 16;
 
     private ShaderRenderHook() {}
 
@@ -73,7 +72,7 @@ public final class ShaderRenderHook {
     private static void drawVignette(@NotNull GuiGraphics graphics, int width, int height) {
         double vignette = ShaderServiceImpl.getVignetteStrength();
         if (vignette > MIN_EFFECT_STRENGTH) {
-            drawEdges(graphics, width, height, ShaderServiceImpl.getVignetteArgb(), vignette, VIGNETTE_LAYERS);
+            drawEdgeGradient(graphics, width, height, ShaderServiceImpl.getVignetteArgb(), vignette);
         }
     }
 
@@ -83,13 +82,13 @@ public final class ShaderRenderHook {
             return;
         }
         double beat = 0.5 + 0.5 * Math.sin(nowMs / PULSE_PERIOD_MS);
-        drawEdges(graphics, width, height, ShaderServiceImpl.getPulseArgb(), pulse * beat, PULSE_LAYERS);
+        drawEdgeGradient(graphics, width, height, ShaderServiceImpl.getPulseArgb(), pulse * beat);
     }
 
     private static void drawFrost(@NotNull GuiGraphics graphics, int width, int height) {
         double frost = ShaderServiceImpl.getFrostStrength();
         if (frost > MIN_EFFECT_STRENGTH) {
-            drawEdges(graphics, width, height, FROST_ARGB, frost, FROST_LAYERS);
+            drawEdgeGradient(graphics, width, height, FROST_ARGB, frost);
         }
     }
 
@@ -98,10 +97,13 @@ public final class ShaderRenderHook {
         if (blood <= MIN_EFFECT_STRENGTH) {
             return;
         }
-        drawEdges(graphics, width, height, BLOOD_ARGB, blood, BLOOD_LAYERS);
+        drawEdgeGradient(graphics, width, height, BLOOD_ARGB, blood);
         int bottom = (int) (height * BLOOD_BOTTOM_RATIO);
-        graphics.fill(0, height - bottom, width, height,
-                withAlpha(BLOOD_ARGB, blood * BLOOD_BOTTOM_ALPHA));
+        int transparent = BLOOD_ARGB & 0x00FFFFFF;
+        int solid = withAlpha(BLOOD_ARGB, blood * BLOOD_BOTTOM_ALPHA);
+        if (solid != 0) {
+            graphics.fillGradient(0, height - bottom, width, height, transparent, solid);
+        }
     }
 
     private static boolean isPlayerHurt(@NotNull Minecraft minecraft) {
@@ -109,23 +111,37 @@ public final class ShaderRenderHook {
                 && minecraft.player.getHealth() < minecraft.player.getMaxHealth() * HURT_HEALTH_RATIO;
     }
 
-    private static void drawEdges(@NotNull GuiGraphics graphics, int width, int height,
-                                  int argb, double strength, int layers) {
-        int band = Math.max(8, Math.min(width, height) / 10);
-        for (int layer = 0; layer < layers; layer++) {
-            int inset = layer * band / layers;
-            double layerStrength = strength * (1.0 - (double) layer / layers);
-            int color = withAlpha(argb, layerStrength);
-            if (((color >>> 24) & 0xFF) == 0) {
-                continue;
-            }
-            int thickness = Math.max(2, band / layers);
-            graphics.fill(inset, inset, width - inset, inset + thickness, color);
-            graphics.fill(inset, height - inset - thickness, width - inset, height - inset, color);
-            graphics.fill(inset, inset + thickness, inset + thickness, height - inset - thickness, color);
-            graphics.fill(width - inset - thickness, inset + thickness, width - inset,
-                    height - inset - thickness, color);
+    /**
+     * Smooth 4-edge gradient vignette using hardware-interpolated {@code fillGradient}.
+     * Rotates the pose matrix for left/right edges so no extra textures or raw GL calls
+     * are needed, keeping rendering compatible with Iris and ImGui overlays.
+     */
+    private static void drawEdgeGradient(@NotNull GuiGraphics graphics, int width, int height,
+                                         int argb, double strength) {
+        int opaque = withAlpha(argb, strength);
+        if (opaque == 0) {
+            return;
         }
+        int clear = argb & 0x00FFFFFF;
+        int band = Math.max(MIN_EDGE_BAND, Math.round(Math.min(width, height) * EDGE_BAND_RATIO));
+
+        // Top and bottom vertical gradients
+        graphics.fillGradient(0, 0, width, band, opaque, clear);
+        graphics.fillGradient(0, height - band, width, height, clear, opaque);
+
+        // Left edge: rotate +90deg around (0, 0) so local +Y maps to screen -X
+        graphics.pose().pushPose();
+        graphics.pose().translate(band, 0.0f, 0.0f);
+        graphics.pose().mulPose(Axis.ZP.rotationDegrees(90.0f));
+        graphics.fillGradient(0, 0, height, band, clear, opaque);
+        graphics.pose().popPose();
+
+        // Right edge: rotate -90deg around (width - band, height) so local +Y maps to screen +X
+        graphics.pose().pushPose();
+        graphics.pose().translate(width - band, height, 0.0f);
+        graphics.pose().mulPose(Axis.ZP.rotationDegrees(-90.0f));
+        graphics.fillGradient(0, 0, height, band, clear, opaque);
+        graphics.pose().popPose();
     }
 
     private static int withAlpha(int argb, double strength) {

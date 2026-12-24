@@ -54,6 +54,7 @@ final class ModLoader {
             @NotNull Map<String, Map<String, String>> integrationStatus,
             @NotNull Map<String, String> installedMods,
             @Nullable String engineVersion, @Nullable String minecraftVersion) {
+        com.luatweaker.core.logger.AsyncFileLogger.get().closeModLogs();
         ModLifecycleHooks.fireModTeardownHooks(engine, loadedMods);
         loadedMods.clear();
         loadErrors.clear();

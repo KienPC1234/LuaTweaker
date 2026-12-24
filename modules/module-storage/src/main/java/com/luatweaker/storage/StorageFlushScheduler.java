@@ -30,6 +30,8 @@ final class StorageFlushScheduler {
     private final AtomicBoolean worldDirty;
     private final AtomicBoolean playerDirty;
     private CompletableFuture<Void> pendingFlushTask;
+    /** Set when a write arrived while a scheduled flush was already running. */
+    private boolean flushRequested;
 
     StorageFlushScheduler(StorageDiskIO diskIO, long debounceMs,
                           AtomicBoolean worldDirty, AtomicBoolean playerDirty) {
@@ -54,6 +56,10 @@ final class StorageFlushScheduler {
             if (pendingFlushTask == null || pendingFlushTask.isDone()) {
                 pendingFlushTask = CompletableFuture.runAsync(this::flushDirtyStores,
                         CompletableFuture.delayedExecutor(debounceMs, TimeUnit.MILLISECONDS));
+            } else {
+                // A flush is already running; make sure it schedules a follow-up instead
+                // of dropping this write on the floor.
+                flushRequested = true;
             }
         } finally {
             scheduleLock.unlock();
@@ -97,6 +103,21 @@ final class StorageFlushScheduler {
             writeDirtyStores(dir);
         } finally {
             flushLock.unlock();
+        }
+        rescheduleIfNeeded();
+    }
+
+    /** Schedules another flush when writes arrived during the completed one. */
+    private void rescheduleIfNeeded() {
+        scheduleLock.lock();
+        try {
+            if (flushRequested || worldDirty.get() || playerDirty.get()) {
+                flushRequested = false;
+                pendingFlushTask = CompletableFuture.runAsync(this::flushDirtyStores,
+                        CompletableFuture.delayedExecutor(debounceMs, TimeUnit.MILLISECONDS));
+            }
+        } finally {
+            scheduleLock.unlock();
         }
     }
 

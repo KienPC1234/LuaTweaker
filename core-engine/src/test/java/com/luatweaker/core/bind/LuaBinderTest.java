@@ -85,6 +85,51 @@ class LuaBinderTest {
         }
     }
 
+    @FunctionalInterface
+    public interface LongApi {
+        long echo(long value);
+    }
+
+    @FunctionalInterface
+    public interface TableApi {
+        String echoTable(ILuaTable table);
+    }
+
+    @Nested
+    class TableFirstArgument {
+
+        @Test
+        void boundServiceAcceptsTableWithDotAndColonCalls() {
+            ILuaEngine engine = LuaEngineFactory.create(false);
+            TableApi api = table -> table.rawget("name").asString();
+            LuaBinder.bind(engine, "TableApi", api, TableApi.class);
+            engine.executeString("""
+                    assert(TableApi.echoTable({ name = 'dot' }) == 'dot', 'dot call failed')
+                    assert(TableApi.EchoTable({ name = 'dotPascal' }) == 'dotPascal', 'Pascal dot call failed')
+                    assert(TableApi:echoTable({ name = 'colon' }) == 'colon', 'colon call failed')
+                    assert(TableApi:EchoTable({ name = 'colonPascal' }) == 'colonPascal', 'Pascal colon failed')
+                    """, "table_api_test");
+            assertNull(engine.getAndClearLastExecutionError(),
+                    "a bound service must not mistake a table argument for a colon self");
+        }
+    }
+
+    @Nested
+    class LongArgumentPrecision {
+
+        @Test
+        void passesLargeIntegerWithoutDoubleRounding() {
+            ILuaEngine engine = LuaEngineFactory.create(false);
+            LuaBinder.bind(engine, "LongApi", (LongApi) value -> value, LongApi.class);
+            engine.executeString("""
+                    local big = 9007199254740993
+                    assert(LongApi:echo(big) == big, 'long must survive the bridge exactly')
+                    """, "long_precision_test");
+            assertNull(engine.getAndClearLastExecutionError(),
+                    "a Lua integer beyond 2^53 must reach Java as the exact long value");
+        }
+    }
+
     private static final class MockEntity implements IEntity {
         @Override public String getType() { return "minecraft:zombie"; }
         @Override public String getName() { return "Zed"; }

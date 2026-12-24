@@ -70,10 +70,28 @@ public interface IShaderService {
     void deactivatePass();
 
     @LuaDoc(
-        description = "Active custom pass id, or nil when none.",
+        description = "Active custom pass id (top of stack), or nil when none.",
         returnType = "string|nil"
     )
     @Nullable String getActivePass();
+
+    @LuaDoc(
+        description = "Appends a registered pass to the active post-processing stack (or moves it to the top if already stacked), preserving other active passes. Runs in order after world rendering and Iris, before HUD and ImGui.",
+        params = {"id: string — registered pass id"}
+    )
+    void pushPass(@NotNull String id);
+
+    @LuaDoc(
+        description = "Removes one pass from the active post-processing stack without disturbing other active passes.",
+        params = {"id: string — pass id to remove"}
+    )
+    void removePass(@NotNull String id);
+
+    @LuaDoc(
+        description = "Active custom pass ids in execution order (empty table when none).",
+        returnType = "string[]"
+    )
+    @NotNull java.util.List<String> getActivePasses();
 
     @LuaDoc(
         description = "Sets one single-float uniform on the active pass (matches the chain API; vec uniforms go through setPassUniformVec). Fails loudly with no active pass. Dynamic values should be set every tick; Time needs no updates.",

@@ -98,7 +98,12 @@ class Region3LuaBindingTest {
                         () -> engine.executeStringOrThrow(
                                 "Region3.FromCoordinates(0, 0, 0, 1, 1, 1):Intersects(Vector3.new(0, 0, 0))",
                                 "Region3BadIntersect"),
-                        "Intersects requires a Region3 table"));
+                        "Intersects requires a Region3 table"),
+                () -> assertThrows(IllegalStateException.class,
+                        () -> engine.executeStringOrThrow(
+                                "Region3.FromCoordinates(0, 0, 0, 2, 2, 2):Expand(-10)",
+                                "Region3NegativeExpand"),
+                        "a negative expand amount must be rejected instead of inverting the box"));
     }
 
     private boolean bool(String global) {

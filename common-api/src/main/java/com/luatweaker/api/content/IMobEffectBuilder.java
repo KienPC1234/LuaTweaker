@@ -21,7 +21,7 @@ public interface IMobEffectBuilder {
 
     @LuaDoc(description = "Adds an attribute modifier applied while the effect is active. "
             + "operation is ADD_VALUE, ADD_MULTIPLIED_BASE or ADD_MULTIPLIED_TOTAL.",
-            params = {"attributeId: string", "amount: number", "[operation: string]"},
+            params = {"attributeId: AttributeId", "amount: number", "[operation: string]"},
             returnType = LuaDocFragments.Builder.I_MOB_EFFECT_BUILDER)
     @NotNull IMobEffectBuilder attribute(@NotNull String attributeId, double amount,
                                          @NotNull String operation);

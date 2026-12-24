@@ -143,6 +143,11 @@ public class MinecraftGuiService implements IGuiService {
         }
     }
 
+    /** Live registry lookup used by the server-to-client OpenScreen control channel. */
+    public @Nullable ILuaTable getRegisteredScreen(String screenId) {
+        return screenId == null ? null : screenRegistry.get(screenId);
+    }
+
     @Override
     public void openScreen(String screenId, String title, boolean pauseGame) {
         IPlatformClient client = Platform.getClientOrNull();

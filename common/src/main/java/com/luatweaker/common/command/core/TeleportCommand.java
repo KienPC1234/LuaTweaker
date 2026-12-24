@@ -2,6 +2,9 @@ package com.luatweaker.common.command.core;
 
 import com.luatweaker.api.command.ICommandSender;
 import com.luatweaker.api.command.ILuaTweakerCommand;
+import org.jetbrains.annotations.NotNull;
+
+import java.util.List;
 
 /**
  * Shortcut for {@code /lt dimension tp}: {@code /lt tp <dimensionId> [playerName]}.
@@ -25,6 +28,11 @@ public class TeleportCommand implements ILuaTweakerCommand {
     @Override
     public boolean isConsoleAllowed() {
         return true;
+    }
+
+    @Override
+    public @NotNull List<String> suggest(@NotNull ICommandSender sender, @NotNull String typedTail) {
+        return CoreCommandSuggestions.suggestTeleport(typedTail);
     }
 
     @Override

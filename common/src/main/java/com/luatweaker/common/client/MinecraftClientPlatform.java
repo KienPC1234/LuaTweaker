@@ -95,12 +95,21 @@ public class MinecraftClientPlatform implements IPlatformClient {
                 : LuaSoundInstance.world(location, category, safeVolume, safePitch, loop,
                         position[0], position[1], position[2]);
 
-        long handle = loop ? registerLooping(instance) : 0L;
+        Minecraft mc = Minecraft.getInstance();
+        // When already on the client thread, validate the sound event before
+        // minting a looping handle so Lua never receives a dead handle.
+        if (mc.isSameThread() && mc.getSoundManager().getSoundEvent(location) == null) {
+            LuaTweakerLog.get().warn(LogStage.SYSTEM,
+                    "[Sound] no sounds.json entry for '" + soundId + "'");
+            return NO_SOUND_HANDLE;
+        }
+
+        long handle = loop ? registerLooping(instance) : NO_SOUND_HANDLE;
 
         // SoundManager is client-thread only; execute() runs inline on that thread and
         // is queued when Lua runs on the integrated server thread.
-        Minecraft.getInstance().execute(() -> {
-            if (Minecraft.getInstance().getSoundManager().getSoundEvent(location) == null) {
+        mc.execute(() -> {
+            if (mc.getSoundManager().getSoundEvent(location) == null) {
                 LuaTweakerLog.get().warn(LogStage.SYSTEM,
                         "[Sound] no sounds.json entry for '" + soundId + "'");
                 if (handle != NO_SOUND_HANDLE) {
@@ -108,7 +117,7 @@ public class MinecraftClientPlatform implements IPlatformClient {
                 }
                 return;
             }
-            Minecraft.getInstance().getSoundManager().play(instance);
+            mc.getSoundManager().play(instance);
         });
         return handle;
     }
@@ -230,6 +239,17 @@ public class MinecraftClientPlatform implements IPlatformClient {
     }
 
     @Override
+    public void pushShaderPost(String chainLocation, String programName) {
+        java.util.Objects.requireNonNull(programName);
+        shaderController.push(chainLocation);
+    }
+
+    @Override
+    public void removeShaderPost(String chainLocation) {
+        shaderController.remove(chainLocation);
+    }
+
+    @Override
     public void setShaderFloat(String uniformName, float value) {
         shaderController.setFloat(uniformName, value);
     }
@@ -240,9 +260,11 @@ public class MinecraftClientPlatform implements IPlatformClient {
     }
 
     public void updateShaderGlobals() {
-        if (Minecraft.getInstance().gameRenderer != null) {
-            shaderController.prepareChain(Minecraft.getInstance().gameRenderer.currentEffect());
-        }
+        shaderController.processActiveChain(0.0f);
+    }
+
+    public void processShaderPostChain(float partialTick) {
+        shaderController.processActiveChain(partialTick);
     }
 
     public void prepareShaderPostChain(@org.jetbrains.annotations.NotNull net.minecraft.client.renderer.PostChain chain) {
@@ -393,6 +415,11 @@ public class MinecraftClientPlatform implements IPlatformClient {
         }
         long handle = Minecraft.getInstance().getWindow().getWindow();
         com.luatweaker.common.client.gui.imgui.ImGuiManager.ensureInitialized(handle);
+        if (!com.luatweaker.common.client.gui.imgui.ImGuiManager.isInitialized()) {
+            // Native library failed to load: never open a frame or touch ImGui natives.
+            imguiFrameOpen = false;
+            return;
+        }
         com.mojang.blaze3d.platform.Window window = Minecraft.getInstance().getWindow();
         int screenW = window.getScreenWidth();
         int screenH = window.getScreenHeight();
@@ -500,17 +527,21 @@ public class MinecraftClientPlatform implements IPlatformClient {
 
     /**
      * Draws item icons recorded by {@link #imguiItemIcon} during the frame.
-     * Runs right after the ImGui pass with the event's GuiGraphics, in scaled
-     * GUI coordinates (the ImGui display size is the scaled size, so the
-     * recorded rects line up 1:1).
+     * Converts ImGui display coordinates ({@code screenWidth} x {@code screenHeight})
+     * into Minecraft GUI-scaled coordinates and scales the icon matrix to match
+     * {@code pending.sizePx()}.
      */
     public void flushImGuiItems(net.minecraft.client.gui.GuiGraphics graphics) {
         if (pendingImGuiItems.isEmpty() || graphics == null) {
             return;
         }
+        com.mojang.blaze3d.platform.Window window = Minecraft.getInstance().getWindow();
+        float scaleX = window != null
+                ? (float) window.getGuiScaledWidth() / Math.max(1, window.getScreenWidth()) : 1.0f;
+        float scaleY = window != null
+                ? (float) window.getGuiScaledHeight() / Math.max(1, window.getScreenHeight()) : 1.0f;
         for (PendingImGuiItem pending : pendingImGuiItems) {
-            ResourceLocation location =
-                    ResourceLocation.tryParse(pending.itemId());
+            ResourceLocation location = ResourceLocation.tryParse(pending.itemId());
             net.minecraft.world.item.Item item = location == null
                     ? null : BuiltInRegistries.ITEM.get(location);
             if (item == null || item == net.minecraft.world.item.Items.AIR) {
@@ -520,17 +551,25 @@ public class MinecraftClientPlatform implements IPlatformClient {
                 }
                 continue;
             }
-            renderImGuiItem(graphics, pending, item);
+            renderImGuiItem(graphics, pending, item, scaleX, scaleY);
         }
         pendingImGuiItems.clear();
     }
 
     private void renderImGuiItem(net.minecraft.client.gui.GuiGraphics graphics, PendingImGuiItem pending,
-                                 net.minecraft.world.item.Item item) {
+                                 net.minecraft.world.item.Item item, float scaleX, float scaleY) {
         net.minecraft.world.item.ItemStack stack =
                 new net.minecraft.world.item.ItemStack(item, pending.count());
-        graphics.renderItem(stack, pending.x(), pending.y());
-        graphics.renderItemDecorations(Minecraft.getInstance().font, stack, pending.x(), pending.y());
+        float guiX = pending.x() * scaleX;
+        float guiY = pending.y() * scaleY;
+        float basePx = pending.sizePx() > 0 ? (float) pending.sizePx() : 16.0f;
+        float itemScale = basePx * scaleX / 16.0f;
+        graphics.pose().pushPose();
+        graphics.pose().translate(guiX, guiY, 0.0f);
+        graphics.pose().scale(itemScale, itemScale, 1.0f);
+        graphics.renderItem(stack, 0, 0);
+        graphics.renderItemDecorations(Minecraft.getInstance().font, stack, 0, 0);
+        graphics.pose().popPose();
     }
 
     /** Latched at endFrame: safe to consult from input-event threads. */
@@ -1695,6 +1734,11 @@ public class MinecraftClientPlatform implements IPlatformClient {
     public double imguiGetWindowHeight() {
         requireImGuiFrame("GetWindowHeight");
         return imgui.ImGui.getWindowHeight();
+    }
+
+    @Override
+    public void reloadResources() {
+        Minecraft.getInstance().execute(() -> Minecraft.getInstance().reloadResourcePacks());
     }
 
     /**

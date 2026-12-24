@@ -1,6 +1,8 @@
 package com.luatweaker.recipes;
 
+import com.luatweaker.api.vm.ILuaTable;
 import com.luatweaker.api.vm.ILuaValue;
+import com.luatweaker.api.wrapper.ItemCount;
 
 /** Shared glue for the recipe binding collaborators: arg checks and well-known key names. */
 final class RecipeBindingSupport {
@@ -59,5 +61,39 @@ final class RecipeBindingSupport {
         if (hasMinArgs(args, off, 1)) {
             setter.accept(args[off].asInt());
         }
+    }
+
+    /** Fails with the builder name and the missing field instead of silently skipping Register(). */
+    static void requireField(String builder, String field, boolean present) {
+        if (!present) {
+            throw new IllegalArgumentException(
+                    builder + " requires '" + field + "' before Register()");
+        }
+    }
+
+    static String idArg(ILuaValue[] args, int off, String builder) {
+        if (!hasMinArgs(args, off, 1)) {
+            throw new IllegalArgumentException(builder + " requires an id string");
+        }
+        String id = args[off].asString().trim();
+        if (id.isEmpty()) {
+            throw new IllegalArgumentException(builder + " id must not be blank");
+        }
+        return id;
+    }
+
+    /** Binds the shared {@code Output(item[, count])} setter used by recipe builders. */
+    static void bindOutputWithCount(ILuaTable builder, ItemCount... output) {
+        builder.rawset(METHOD_OUTPUT, a -> {
+            int aOff = com.luatweaker.core.bind.LuaBinder.getOffset(a);
+            if (hasMinArgs(a, aOff, 1)) {
+                ItemCount out = RecipeParse.parseItemCount(a[aOff], ARG_OUTPUT);
+                if (hasMinArgs(a, aOff, 2) && !a[aOff + 1].isNil()) {
+                    out = new ItemCount(out.itemId(), a[aOff + 1].asInt());
+                }
+                output[0] = out;
+            }
+            return builder;
+        });
     }
 }

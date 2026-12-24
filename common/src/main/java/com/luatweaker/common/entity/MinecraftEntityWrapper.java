@@ -249,10 +249,22 @@ public class MinecraftEntityWrapper implements IEntity {
         }
     }
 
+    private static @Nullable ResourceLocation parseEffectId(String effectId) {
+        if (effectId == null || effectId.isBlank()) {
+            return null;
+        }
+        return effectId.contains(":")
+                ? ResourceLocation.tryParse(effectId)
+                : ResourceLocation.tryParse("minecraft:" + effectId);
+    }
+
     @Override
     public void addEffect(String effectId, int durationTicks, int amplifier) {
-        if (entity instanceof LivingEntity living && effectId != null && !effectId.isBlank()) {
-            ResourceLocation rl = effectId.contains(":") ? ResourceLocation.parse(effectId) : ResourceLocation.fromNamespaceAndPath(ResourceLocation.DEFAULT_NAMESPACE, effectId);
+        if (entity instanceof LivingEntity living) {
+            ResourceLocation rl = parseEffectId(effectId);
+            if (rl == null) {
+                return;
+            }
             Holder<MobEffect> effectHolder = BuiltInRegistries.MOB_EFFECT.getHolder(rl).orElse(null);
             if (effectHolder != null) {
                 living.addEffect(new MobEffectInstance(effectHolder, durationTicks, amplifier));
@@ -262,9 +274,11 @@ public class MinecraftEntityWrapper implements IEntity {
 
     @Override
     public void removeEffect(String effectId) {
-        if (entity instanceof LivingEntity living && effectId != null && !effectId.isBlank()) {
-            ResourceLocation rl = effectId.contains(":") ? ResourceLocation.parse(effectId) : ResourceLocation.fromNamespaceAndPath(ResourceLocation.DEFAULT_NAMESPACE, effectId);
-            BuiltInRegistries.MOB_EFFECT.getHolder(rl).ifPresent(living::removeEffect);
+        if (entity instanceof LivingEntity living) {
+            ResourceLocation rl = parseEffectId(effectId);
+            if (rl != null) {
+                BuiltInRegistries.MOB_EFFECT.getHolder(rl).ifPresent(living::removeEffect);
+            }
         }
     }
 
@@ -277,9 +291,9 @@ public class MinecraftEntityWrapper implements IEntity {
 
     @Override
     public boolean hasEffect(String effectId) {
-        if (entity instanceof LivingEntity living && effectId != null && !effectId.isBlank()) {
-            ResourceLocation rl = effectId.contains(":") ? ResourceLocation.parse(effectId) : ResourceLocation.fromNamespaceAndPath(ResourceLocation.DEFAULT_NAMESPACE, effectId);
-            return BuiltInRegistries.MOB_EFFECT.getHolder(rl).map(living::hasEffect).orElse(false);
+        if (entity instanceof LivingEntity living) {
+            ResourceLocation rl = parseEffectId(effectId);
+            return rl != null && BuiltInRegistries.MOB_EFFECT.getHolder(rl).map(living::hasEffect).orElse(false);
         }
         return false;
     }
@@ -327,7 +341,12 @@ public class MinecraftEntityWrapper implements IEntity {
     @Override
     public void spawnParticle(String particleId, int count, double speed) {
         if (entity != null && entity.level() instanceof ServerLevel serverLevel && particleId != null) {
-            ResourceLocation rl = particleId.contains(":") ? ResourceLocation.parse(particleId) : ResourceLocation.fromNamespaceAndPath(ResourceLocation.DEFAULT_NAMESPACE, particleId);
+            ResourceLocation rl = particleId.contains(":")
+                    ? ResourceLocation.tryParse(particleId)
+                    : ResourceLocation.tryParse(ResourceLocation.DEFAULT_NAMESPACE + ":" + particleId);
+            if (rl == null) {
+                return;
+            }
             var pType = BuiltInRegistries.PARTICLE_TYPE.get(rl);
             if (pType instanceof net.minecraft.core.particles.SimpleParticleType simple) {
                 serverLevel.sendParticles(simple, entity.getX(), entity.getY() + 1.0, entity.getZ(), Math.max(1, count), 0.2, 0.2, 0.2, speed);

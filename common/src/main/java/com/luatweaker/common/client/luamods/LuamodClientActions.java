@@ -91,9 +91,10 @@ public final class LuamodClientActions {
                         Component.literal("§e[LuaTweaker] Reloading LuaMods..."), false);
             }
             server.execute(() -> {
-                com.luatweaker.common.LuaTweakerCommon.reloadLuaRuntime(server);
+                com.luatweaker.common.LuaTweakerCommon.reloadLuaRuntime();
                 server.reloadResources(server.getPackRepository().getSelectedIds())
                         .thenRun(() -> server.execute(() -> {
+                            com.luatweaker.common.LuaTweakerCommon.syncLuaCommandsAfterReload(server);
                             if (minecraft.player != null) {
                                 minecraft.player.displayClientMessage(
                                         Component.literal("§a[LuaTweaker] Reload complete. Reopen the manager to refresh."),

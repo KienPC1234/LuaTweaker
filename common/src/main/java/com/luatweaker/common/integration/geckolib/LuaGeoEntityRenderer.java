@@ -11,5 +11,6 @@ import software.bernie.geckolib.renderer.GeoEntityRenderer;
 public class LuaGeoEntityRenderer extends GeoEntityRenderer<LuaGeoMob> {
     public LuaGeoEntityRenderer(EntityRendererProvider.Context context, @NotNull GeoModelSpec geoSpec) {
         super(context, new LuaDynamicGeoModel<>(geoSpec, "entity"));
+        GeoRendererSetup.apply(this, geoSpec);
     }
 }

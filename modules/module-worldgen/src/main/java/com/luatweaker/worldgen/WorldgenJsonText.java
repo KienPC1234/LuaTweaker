@@ -5,23 +5,23 @@ import org.jetbrains.annotations.NotNull;
 import java.util.List;
 import java.util.Locale;
 
-/**
- * Small JSON text helpers shared by the feature/modifier builders. The datapack emits
- * hand-built JSON (validated by the platform tests) instead of pulling a full serializer
- * into the hot registration path.
- */
-final class WorldgenJson {
+/** Low-level JSON string/file-id helpers shared by the worldgen builders. */
+final class WorldgenJsonText {
 
-    private WorldgenJson() {}
+    private WorldgenJsonText() {
+    }
 
+    /** Escapes a value inserted inside a hand-built JSON string literal. */
     static @NotNull String escapeJson(@NotNull String raw) {
         return raw.replace("\\", "\\\\").replace("\"", "\\\"");
     }
 
+    /** Normalizes a resource-location / feature id into a safe datapack filename stem. */
     static @NotNull String sanitizeFileId(@NotNull String id) {
         return id.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9_.-]", "_");
     }
 
+    /** Appends comma-separated JSON string literals (without surrounding brackets). */
     static void appendStringList(@NotNull StringBuilder target, @NotNull List<String> values) {
         for (int i = 0; i < values.size(); i++) {
             if (i > 0) {
@@ -31,6 +31,7 @@ final class WorldgenJson {
         }
     }
 
+    /** Renders a JSON array of escaped strings. */
     static @NotNull String biomeSelector(@NotNull List<String> biomes) {
         StringBuilder list = new StringBuilder("[");
         appendStringList(list, biomes);

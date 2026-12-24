@@ -44,7 +44,14 @@ final class EnchantmentJsonConverter {
     }
 
     private static JsonPrimitive convertNumber(double num) {
+        requireFinite(num, "Lua number in enchantment effects");
         return num == (long) num ? new JsonPrimitive((long) num) : new JsonPrimitive(num);
+    }
+
+    private static void requireFinite(double value, String label) {
+        if (!Double.isFinite(value)) {
+            throw new IllegalArgumentException(label + " must be finite, got: " + value);
+        }
     }
 
     private static JsonElement convertTable(ILuaTable tbl) {
@@ -60,7 +67,13 @@ final class EnchantmentJsonConverter {
     }
 
     static void addValueEffect(JsonObject effects, String componentId, double base, double perLevel) {
-        JsonArray list = effects.has(componentId) && effects.get(componentId).isJsonArray()
+        requireFinite(base, "Enchantment " + componentId + " base");
+        requireFinite(perLevel, "Enchantment " + componentId + " per-level value");
+        if (effects.has(componentId) && !effects.get(componentId).isJsonArray()) {
+            throw new IllegalArgumentException(
+                    "Enchantment effects entry '" + componentId + "' must be a JSON array of effect entries");
+        }
+        JsonArray list = effects.has(componentId)
                 ? effects.getAsJsonArray(componentId) : new JsonArray();
         JsonObject entry = new JsonObject();
         JsonObject effect = new JsonObject();

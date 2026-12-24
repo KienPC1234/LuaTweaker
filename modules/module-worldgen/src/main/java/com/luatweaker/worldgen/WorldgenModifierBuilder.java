@@ -16,13 +16,13 @@ final class WorldgenModifierBuilder {
                                                     @NotNull List<String> features,
                                                     @NotNull String step) {
         StringBuilder list = new StringBuilder("[");
-        WorldgenJson.appendStringList(list, features);
+        WorldgenJsonText.appendStringList(list, features);
         list.append(']');
         return "{"
             + "\"type\":\"neoforge:add_features\","
-            + "\"biomes\":" + WorldgenJson.biomeSelector(biomes) + ","
+            + "\"biomes\":" + WorldgenJsonText.biomeSelector(biomes) + ","
             + "\"features\":" + list + ","
-            + "\"step\":\"" + WorldgenJson.escapeJson(step) + "\""
+            + "\"step\":\"" + WorldgenJsonText.escapeJson(step) + "\""
             + "}";
     }
 
@@ -30,14 +30,14 @@ final class WorldgenModifierBuilder {
                                                         @NotNull List<String> features,
                                                         @NotNull List<String> steps) {
         StringBuilder featureList = new StringBuilder("[");
-        WorldgenJson.appendStringList(featureList, features);
+        WorldgenJsonText.appendStringList(featureList, features);
         featureList.append(']');
         StringBuilder stepList = new StringBuilder("[");
-        WorldgenJson.appendStringList(stepList, steps);
+        WorldgenJsonText.appendStringList(stepList, steps);
         stepList.append(']');
         return "{"
             + "\"type\":\"neoforge:remove_features\","
-            + "\"biomes\":" + WorldgenJson.biomeSelector(biomes) + ","
+            + "\"biomes\":" + WorldgenJsonText.biomeSelector(biomes) + ","
             + "\"features\":" + featureList + ","
             + "\"steps\":" + stepList
             + "}";

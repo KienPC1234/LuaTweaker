@@ -35,12 +35,10 @@ final class WorldBlockQueryBinding {
 
     private static BlockTarget readBlockTarget(ILuaValue[] args, int off, int count) {
         if (args[off].isTable()) {
-            ILuaTable pos = args[off].asTable();
-            int[] xyz = InteractionParse.tablePosition(pos);
-            if (xyz.length == 0) {
-                return null;
-            }
-            return new BlockTarget(readTableDimension(pos), xyz[0], xyz[1], xyz[2]);
+            return readTableTarget(args[off], null);
+        }
+        if (count >= 2 && args[off].toJavaObject() instanceof String && args[off + 1].isTable()) {
+            return readTableTarget(args[off + 1], args[off].asString());
         }
         if (count >= 4 && args[off].isString()) {
             return new BlockTarget(args[off].asString(),
@@ -51,6 +49,19 @@ final class WorldBlockQueryBinding {
                     args[off].asInt(), args[off + 1].asInt(), args[off + 2].asInt());
         }
         return null;
+    }
+
+    private static BlockTarget readTableTarget(ILuaValue value, String dimensionOverride) {
+        if (!value.isTable()) {
+            return null;
+        }
+        ILuaTable pos = value.asTable();
+        int[] xyz = InteractionParse.tablePosition(pos);
+        if (xyz.length == 0) {
+            return null;
+        }
+        String dimension = dimensionOverride != null ? dimensionOverride : readTableDimension(pos);
+        return new BlockTarget(dimension, xyz[0], xyz[1], xyz[2]);
     }
 
     static String readTableDimension(ILuaTable pos) {

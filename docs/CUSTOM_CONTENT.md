@@ -144,6 +144,12 @@ Datapack.AddLootTable("mymod:blocks/custom_ruby_ore", '{"type":"minecraft:block"
 Datapack.AddAdvancement("mymod:story/ruby_master", '{"display":{"title":"Ruby Master"}}')
 Datapack.AddFunction("mymod:utility/heal_all", "effect give @a minecraft:regeneration 10 2")
 
+-- Binary virtual assets (textures, sounds, NBT): pass raw bytes as base64.
+-- Served verbatim from RAM by the virtual resource/data pack (textures/*.png, sounds/*.ogg, ...).
+Datapack.AddAssetBase64("assets/mymod/textures/block/ruby.png", base64PngData)
+Datapack.AddAssetBase64("assets/mymod/sounds/cast.ogg", base64OggData)
+-- HasData/ListData include binary entries; GetData returns nil for them; RemoveData removes both.
+
 -- Read / manage your own virtual files (low-level primitives)
 if Datapack:HasData("mymod/recipe/ruby_gear.json") then
     local json = Datapack:GetData("mymod/recipe/ruby_gear.json")
@@ -174,6 +180,16 @@ Files placed inside `lua/assets/` are automatically mounted into Minecraft's cli
 - **Item Texture:** `lua/assets/luatweaker/textures/item/custom_ruby.png`
 - **Block Texture:** `lua/assets/luatweaker/textures/block/custom_ruby_block.png`
 - **Language File:** `lua/assets/luatweaker/lang/en_us.json`
+
+Static `data/` and `assets/` trees inside folder or `.zip` LuaMods are mounted
+automatically; physical files win over generated fallback models/blockstates
+(virtual files registered through `Datapack:AddData`/`AddAssetBase64` still win
+because they are checked first). Generated language entries are written per
+namespace to `assets/<namespace>/lang/en_us.json` and merged with any existing
+virtual or physical language file at the same path (existing keys keep their
+values, missing keys are filled in). On an integrated server
+`/lt reload resources` reloads the client resource pack immediately; on a
+dedicated server it notifies players to press F3+T.
 
 ---
 
@@ -372,7 +388,7 @@ Low-level primitives for checking multiblock shapes, querying redstone power, an
 | `World:GetRedstoneSignal(level, x, y, z, [dir])` | `level: str, x: int, y: int, z: int, dir: str?` | `integer` | Returns redstone signal level (0 to 15) |
 | `World:TransferEnergy(level, from, to, amount, sim)` | `level: str, from: {X,Y,Z}, to: {X,Y,Z}, amount: int, sim: bool` | `integer` | Transfers FE between blocks |
 | `World:TransferFluid(level, from, to, amount, sim)` | `level: str, from: {X,Y,Z}, to: {X,Y,Z}, amount: int, sim: bool` | `integer` | Transfers fluid (mB) between blocks |
-| `World:TransferItem(level, from, to, slotFrom, slotTo, maxCount, sim)` | `level: str, from: {X,Y,Z}, to: {X,Y,Z}, slotFrom: int, slotTo: int, maxCount: int, sim: bool` | `integer` | Transfers items between container slots |
+| `World:TransferItem(level, from, to, slotFrom, slotTo, maxCount, sim)` | `level: str, from: {X,Y,Z}, to: {X,Y,Z}, slotFrom: int, slotTo: int, maxCount: int, sim: bool` | `integer` | Transfers items between container slots (also accepts `from, fromSlot, to, toSlot, maxCount, sim`) |
 
 ```lua
 local World = require("LuaTweaker.World")

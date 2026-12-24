@@ -2,7 +2,11 @@ package com.luatweaker.common.command.core;
 
 import com.luatweaker.api.command.ICommandSender;
 import com.luatweaker.api.command.ILuaTweakerCommand;
+import com.luatweaker.common.command.CommandSuggestionSupport;
 import com.luatweaker.common.config.LuaTweakerConfig;
+import org.jetbrains.annotations.NotNull;
+
+import java.util.List;
 
 /**
  * /luatweaker debug [on|off]
@@ -20,6 +24,12 @@ public class DebugCommand implements ILuaTweakerCommand {
 
     @Override
     public int getPermissionLevel() { return 4; } // server owner only
+
+    @Override
+    public @NotNull List<String> suggest(@NotNull ICommandSender sender, @NotNull String typedTail) {
+        return CommandSuggestionSupport.completingIndex(typedTail) == 0
+                ? CoreCommandSuggestions.DEBUG_MODES : List.of();
+    }
 
     @Override
     public int execute(ICommandSender sender, String[] args) {

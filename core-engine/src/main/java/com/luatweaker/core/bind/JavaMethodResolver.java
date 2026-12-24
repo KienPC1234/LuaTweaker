@@ -3,16 +3,18 @@ package com.luatweaker.core.bind;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.luava.binding.JavaAccessPolicy;
+import org.luava.runtime.LuaException;
 import org.luava.runtime.LuaState;
 
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
-import org.luava.runtime.LuaException;
 
 /**
  * Cached reflection lookup behind {@link DynamicJavaProxy}, plus the security
@@ -27,7 +29,7 @@ final class JavaMethodResolver {
     private JavaMethodResolver() {}
 
     /** Method cache: class to method name to single best method (empty when absent). */
-    private static final Map<Class<?>, Map<String, java.util.Optional<Method>>> METHOD_CACHE =
+    private static final Map<Class<?>, Map<String, Optional<Method>>> METHOD_CACHE =
             new ConcurrentHashMap<>();
     /** Overload cache: class to method name to every candidate, including remapped ones. */
     private static final Map<Class<?>, Map<String, List<Method>>> OVERLOAD_CACHE = new ConcurrentHashMap<>();
@@ -91,10 +93,19 @@ final class JavaMethodResolver {
         if (METHOD_BLACKLIST.contains(methodName)) {
             return null;
         }
-        return METHOD_CACHE
-                .computeIfAbsent(clazz, key -> new ConcurrentHashMap<>())
-                .computeIfAbsent(methodName, name -> java.util.Optional.ofNullable(resolveMethod(clazz, name)))
-                .orElse(null);
+        Map<String, Optional<Method>> classCache =
+                METHOD_CACHE.computeIfAbsent(clazz, key -> new ConcurrentHashMap<>());
+        Optional<Method> cached = classCache.get(methodName);
+        if (cached != null) {
+            return cached.orElse(null);
+        }
+        // Only cache hits: caching misses lets a script grow the static map with
+        // arbitrary property names ("obj['p'..i]") forever.
+        Method resolved = resolveMethod(clazz, methodName);
+        if (resolved != null) {
+            classCache.put(methodName, Optional.of(resolved));
+        }
+        return resolved;
     }
 
     /** Every overload for the name, or an empty list when absent or blocked. */
@@ -103,7 +114,15 @@ final class JavaMethodResolver {
             return List.of();
         }
         Map<String, List<Method>> classCache = OVERLOAD_CACHE.computeIfAbsent(clazz, key -> new ConcurrentHashMap<>());
-        return classCache.computeIfAbsent(methodName, name -> collectOverloads(clazz, name));
+        List<Method> cached = classCache.get(methodName);
+        if (cached != null) {
+            return cached;
+        }
+        List<Method> collected = collectOverloads(clazz, methodName);
+        if (!collected.isEmpty()) {
+            classCache.put(methodName, collected);
+        }
+        return collected;
     }
 
     private static @NotNull List<Method> collectOverloads(@NotNull Class<?> clazz, @NotNull String name) {
@@ -114,8 +133,7 @@ final class JavaMethodResolver {
             }
         }
         Method remapped = com.luatweaker.core.remap.RuntimeRemapper.getInstance().resolveMethod(clazz, name);
-        if (remapped != null && remapped.getName().equals(name)
-                && methods.stream().noneMatch(known -> sameSignature(known, remapped))) {
+        if (remapped != null && methods.stream().noneMatch(known -> sameSignature(known, remapped))) {
             methods.add(remapped);
         }
         return List.copyOf(methods);
@@ -127,7 +145,7 @@ final class JavaMethodResolver {
             && !METHOD_BLACKLIST.contains(methodName)
             && PUBLIC_METHOD_NAMES
                 .computeIfAbsent(clazz, key -> {
-                    Set<String> names = new java.util.HashSet<>();
+                    Set<String> names = new HashSet<>();
                     for (Method method : key.getMethods()) {
                         names.add(method.getName());
                     }

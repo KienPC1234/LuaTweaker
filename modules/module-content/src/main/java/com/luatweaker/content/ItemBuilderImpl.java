@@ -330,18 +330,56 @@ public class ItemBuilderImpl implements IItemBuilder {
         return this;
     }
 
-    private com.luatweaker.integration.geo.GeoModelSpec geoModelSpec;
+    private final GeoBuilderState geoState = new GeoBuilderState();
 
     @Override
-    public IItemBuilder geoModel(String modelPath, String texturePath, String animationPath, @org.jetbrains.annotations.Nullable String defaultAnimation) {
-        this.geoModelSpec = new com.luatweaker.integration.geo.GeoModelSpec(modelPath, texturePath, animationPath, defaultAnimation);
+    public IItemBuilder geoModel(String modelPath, String texturePath, String animationPath,
+            @org.jetbrains.annotations.Nullable String defaultAnimation) {
+        geoState.geoModel(modelPath, texturePath, animationPath, defaultAnimation);
+        return this;
+    }
+
+    @Override
+    public IItemBuilder geoController(String name, @org.jetbrains.annotations.Nullable String defaultAnimation,
+            int transitionTicks) {
+        geoState.controller(name, defaultAnimation, transitionTicks);
+        return this;
+    }
+
+    @Override
+    public IItemBuilder geoGlow(boolean enabled) {
+        geoState.glow(enabled);
+        return this;
+    }
+
+    @Override
+    public IItemBuilder geoScale(double scale) {
+        geoState.scale(scale, scale);
+        return this;
+    }
+
+    @Override
+    public IItemBuilder geoScale(double width, double height) {
+        geoState.scale(width, height);
+        return this;
+    }
+
+    @Override
+    public IItemBuilder onGeoKeyframe(com.luatweaker.api.interaction.GeoKeyframeHandler handler) {
+        geoState.keyframeHandler(handler);
         return this;
     }
 
     @Override
     @org.jetbrains.annotations.Nullable
     public com.luatweaker.integration.geo.GeoModelSpec getGeoModel() {
-        return geoModelSpec;
+        return geoState.getSpec();
+    }
+
+    @Override
+    @org.jetbrains.annotations.Nullable
+    public com.luatweaker.api.interaction.GeoKeyframeHandler getGeoKeyframeHandler() {
+        return geoState.getKeyframeHandler();
     }
 
     @Override public String getId() { return id; }

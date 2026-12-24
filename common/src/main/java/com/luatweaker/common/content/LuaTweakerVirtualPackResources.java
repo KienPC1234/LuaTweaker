@@ -1,8 +1,6 @@
 package com.luatweaker.common.content;
 
 import com.luatweaker.api.content.IDatapackService;
-import com.luatweaker.api.log.LogStage;
-import com.luatweaker.api.log.LuaTweakerLog;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.AbstractPackResources;
 import net.minecraft.server.packs.PackLocationInfo;
@@ -16,7 +14,7 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.HashSet;
-import java.util.Map;
+import java.util.List;
 import java.util.Set;
 
 /**
@@ -93,11 +91,9 @@ public class LuaTweakerVirtualPackResources extends AbstractPackResources {
         // Priority 1: Virtual files from Lua scripts (in-memory, highest priority)
         String virtualKey = type.getDirectory() + "/" + location.getNamespace() + "/" + location.getPath();
         if (datapackService != null) {
-            String content = datapackService.getVirtualFiles().get(virtualKey);
-            if (content != null) {
-                LuaTweakerLog.get().info(LogStage.SYSTEM,
-                        "[VirtualPack] Serving in-memory: " + virtualKey);
-                return utf8Supplier(content);
+            IoSupplier<InputStream> virtual = virtualSupplier(virtualKey);
+            if (virtual != null) {
+                return virtual;
             }
         }
 
@@ -149,14 +145,14 @@ public class LuaTweakerVirtualPackResources extends AbstractPackResources {
                                          ResourceOutput output) {
         if (datapackService == null) { return; }
         String dirPrefix = type.getDirectory() + "/" + namespace + "/";
-        for (Map.Entry<String, String> entry : datapackService.getVirtualFiles().entrySet()) {
-            acceptVirtualEntry(entry, dirPrefix, prefix, namespace, output);
+        List<String> keys = datapackService.listData(dirPrefix);
+        for (String key : keys) {
+            acceptVirtualEntry(key, dirPrefix, prefix, namespace, output);
         }
     }
 
-    private static void acceptVirtualEntry(Map.Entry<String, String> entry, String dirPrefix,
-                                           String prefix, String namespace, ResourceOutput output) {
-        String key = entry.getKey();
+    private void acceptVirtualEntry(String key, String dirPrefix, String prefix, String namespace,
+                                    ResourceOutput output) {
         if (!key.startsWith(dirPrefix)) { return; }
         String relativePath = key.substring(dirPrefix.length());
         // Directory-segment prefix match: "dimension" must NOT match
@@ -165,26 +161,25 @@ public class LuaTweakerVirtualPackResources extends AbstractPackResources {
         if (!VirtualPackDirectoryScanner.matchesPrefix(relativePath, prefix)) { return; }
         ResourceLocation rl = VirtualPackDirectoryScanner.safeResourceLocation(namespace, relativePath);
         if (rl == null) { return; }
-        output.accept(rl, utf8Supplier(entry.getValue()));
+        IoSupplier<InputStream> supplier = virtualSupplier(key);
+        if (supplier != null) {
+            output.accept(rl, supplier);
+        }
+    }
+
+    @Nullable
+    private IoSupplier<InputStream> virtualSupplier(String key) {
+        byte[] binary = datapackService.getBinaryFiles().get(key);
+        if (binary != null) {
+            return () -> new ByteArrayInputStream(binary);
+        }
+        String content = datapackService.getVirtualFiles().get(key);
+        return content != null ? utf8Supplier(content) : null;
     }
 
     private void collectVirtualNamespaces(PackType type, Set<String> namespaces) {
         if (datapackService == null) { return; }
-        String prefix = type.getDirectory() + "/";
-        for (String key : datapackService.getVirtualFiles().keySet()) {
-            String namespace = virtualNamespace(key, prefix);
-            if (namespace != null) { namespaces.add(namespace); }
-        }
-    }
-
-    /** Namespace segment of a virtual key ({@code luatweaker/loot_table/...}), if any. */
-    @Nullable
-    private static String virtualNamespace(String key, String prefix) {
-        if (!key.startsWith(prefix)) { return null; }
-        String rest = key.substring(prefix.length());
-        int slash = rest.indexOf('/');
-        if (slash <= 0) { return null; }
-        return rest.substring(0, slash);
+        namespaces.addAll(datapackService.listNamespaces(type.getDirectory()));
     }
 
     private static IoSupplier<InputStream> utf8Supplier(String content) {

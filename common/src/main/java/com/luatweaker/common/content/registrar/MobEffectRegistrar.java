@@ -23,6 +23,7 @@ import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.item.alchemy.Potion;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -56,6 +57,19 @@ public final class MobEffectRegistrar {
         for (RegisteredEffectTexture entry : EFFECT_TEXTURES) {
             entry.effect().toOptional().ifPresent(effect -> consumer.accept(effect, entry.textureLocation()));
         }
+    }
+
+    /** Custom icon texture registered for {@code effect}, or {@code null} for vanilla icons. */
+    public static @Nullable ResourceLocation textureLocationFor(@Nullable MobEffect effect) {
+        if (effect == null) {
+            return null;
+        }
+        for (RegisteredEffectTexture entry : EFFECT_TEXTURES) {
+            if (entry.effect().toOptional().filter(candidate -> candidate.equals(effect)).isPresent()) {
+                return entry.textureLocation();
+            }
+        }
+        return null;
     }
 
     public void registerPotions() {

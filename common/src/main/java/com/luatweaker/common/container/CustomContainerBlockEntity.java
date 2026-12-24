@@ -47,7 +47,7 @@ public class CustomContainerBlockEntity extends BlockEntity implements Container
             software.bernie.geckolib.util.GeckoLibUtil.createInstanceCache(this);
     private final CustomContainerBlock containerBlock;
     private final ContainerSpec spec;
-    private final software.bernie.geckolib.animation.RawAnimation defaultAnimation;
+    private final String defaultAnimation;
 
     @Override
     public software.bernie.geckolib.animatable.instance.AnimatableInstanceCache getAnimatableInstanceCache() {
@@ -56,12 +56,19 @@ public class CustomContainerBlockEntity extends BlockEntity implements Container
 
     @Override
     public void registerControllers(software.bernie.geckolib.animation.AnimatableManager.ControllerRegistrar controllers) {
-        controllers.add(new software.bernie.geckolib.animation.AnimationController<>(this, "controller", 0, state -> {
-            if (this.defaultAnimation != null) {
-                return state.setAndContinue(this.defaultAnimation);
-            }
-            return software.bernie.geckolib.animation.PlayState.STOP;
-        }).receiveTriggeredAnimations());
+        ContainerSpec liveSpec = resolveSpec();
+        com.luatweaker.integration.geo.GeoModelSpec geoSpec = liveSpec == null ? null : liveSpec.geoModel();
+        if (geoSpec == null) {
+            com.luatweaker.common.integration.geckolib.GeoControllerSupport.registerDefaultController(
+                    controllers, this, this.defaultAnimation);
+            return;
+        }
+        com.luatweaker.common.integration.geckolib.GeoControllerSupport.registerControllers(
+                controllers, this, geoSpec,
+                () -> {
+                    ContainerSpec current = resolveSpec();
+                    return current == null ? null : current.geoKeyframeHandler();
+                });
     }
 
     private static final String TAG_EXTRA = "LuaData";
@@ -99,7 +106,7 @@ public class CustomContainerBlockEntity extends BlockEntity implements Container
         this.spec = resolveInitialSpec(this.containerBlock);
         int size = this.containerBlock != null ? this.containerBlock.getSlotCount() : DEFAULT_SLOT_COUNT;
         this.items = NonNullList.withSize(size, ItemStack.EMPTY);
-        this.defaultAnimation = resolveDefaultAnim(this.spec);
+        this.defaultAnimation = resolveDefaultAnimName(this.spec);
     }
 
     private static CustomContainerBlock resolveContainer(BlockState state) {
@@ -116,11 +123,12 @@ public class CustomContainerBlockEntity extends BlockEntity implements Container
         return null;
     }
 
-    private static software.bernie.geckolib.animation.RawAnimation resolveDefaultAnim(ContainerSpec spec) {
+    @Nullable
+    private static String resolveDefaultAnimName(@Nullable ContainerSpec spec) {
         if (spec != null && spec.geoModel() != null) {
             String def = spec.geoModel().defaultAnimation();
             if (def != null && !def.isBlank()) {
-                return software.bernie.geckolib.animation.RawAnimation.begin().thenLoop(def);
+                return def;
             }
         }
         return null;
@@ -205,6 +213,14 @@ public class CustomContainerBlockEntity extends BlockEntity implements Container
     }
 
     private ContainerSpec resolveSpec() {
+        // Prefer the block's live spec: /lt reload swaps it via CustomContainerBlock.rebind,
+        // while this.spec is the snapshot captured when the block entity was constructed.
+        if (this.containerBlock != null) {
+            ContainerSpec live = this.containerBlock.getSpec();
+            if (live != null) {
+                return live;
+            }
+        }
         if (this.spec != null) {
             return this.spec;
         }
@@ -540,7 +556,8 @@ public class CustomContainerBlockEntity extends BlockEntity implements Container
         if (incoming == null || incoming.isEmpty() || getFluidCapacity() <= 0 || amount <= 0) {
             return 0;
         }
-        if (!fluidId.isEmpty() && !fluidId.equals(incoming)) {
+        String normalized = incoming.contains(":") ? incoming : "minecraft:" + incoming;
+        if (!fluidId.isEmpty() && !fluidId.equals(normalized)) {
             return 0;
         }
         int space = getFluidCapacity() - fluidAmount;
@@ -549,7 +566,7 @@ public class CustomContainerBlockEntity extends BlockEntity implements Container
             return 0;
         }
         if (execute) {
-            fluidId = incoming;
+            fluidId = normalized;
             fluidAmount += accepted;
             setChanged();
         }
@@ -578,6 +595,11 @@ public class CustomContainerBlockEntity extends BlockEntity implements Container
             result[i] = i;
         }
         return result;
+    }
+
+    @Override
+    public boolean canPlaceItem(int slot, ItemStack stack) {
+        return isItemValid(slot, stack);
     }
 
     @Override

@@ -87,9 +87,13 @@ class CommandAliasTest {
         results.add(CommandTestFixture.register(engine, NAME, "{ Aliases = { 'reload' }, Handler = function() end }"));
         results.add(CommandTestFixture.register(engine, NAME, "{ Aliases = 'hi', Handler = function() end }"));
         results.add(CommandTestFixture.register(engine, NAME, "{ Aliases = { 42 }, Handler = function() end }"));
+        results.add(CommandTestFixture.register(engine, NAME,
+            "{ Aliases = { 'hello/sub' }, Handler = function() end }"));
+        results.add(CommandTestFixture.register(engine, NAME,
+            "{ Aliases = { 'hi', 'hi/sub' }, Handler = function() end }"));
 
-        assertEquals(List.of(false, false, false, false), results,
-            "invalid, reserved, non-table and non-string aliases must all be rejected");
+        assertEquals(List.of(false, false, false, false, false, false), results,
+            "invalid, reserved, non-table, non-string and prefix-conflicting aliases must all be rejected");
     }
 
 }

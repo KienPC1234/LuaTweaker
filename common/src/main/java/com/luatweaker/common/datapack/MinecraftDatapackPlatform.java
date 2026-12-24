@@ -61,10 +61,11 @@ public final class MinecraftDatapackPlatform implements IPlatformDatapack {
             return null;
         }
         try (InputStream in = resource.get().open()) {
-            byte[] bytes = in.readAllBytes();
+            byte[] bytes = in.readNBytes(MAX_READ_BYTES + 1);
             if (bytes.length > MAX_READ_BYTES) {
                 LuaTweakerLog.get().warn(LogStage.SYSTEM,
-                        "[Datapack] Refusing to read oversized loaded file '" + relPath + "' (" + bytes.length + " bytes)");
+                        "[Datapack] Refusing to read oversized loaded file '" + relPath
+                                + "' (above " + MAX_READ_BYTES + " bytes)");
                 return null;
             }
             return strictUtf8(bytes);

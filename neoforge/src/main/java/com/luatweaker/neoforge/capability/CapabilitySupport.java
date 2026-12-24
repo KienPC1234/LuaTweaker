@@ -2,6 +2,7 @@ package com.luatweaker.neoforge.capability;
 
 import com.luatweaker.api.log.LogStage;
 import com.luatweaker.api.log.LuaTweakerLog;
+import com.luatweaker.common.interaction.ServerLevels;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -79,18 +80,25 @@ final class CapabilitySupport {
         return id;
     }
 
-    /** Drains the first tank holding {@code wanted} (any tank when {@code wanted} is null). */
+    /** Drains (or simulates draining) the first tank holding {@code wanted} (any when null). */
     static int drainFirstMatching(@NotNull ServerLevel level, int x, int y, int z, @Nullable String side,
-                                  @Nullable net.minecraft.world.level.material.Fluid wanted, int amount) {
+                                  @Nullable net.minecraft.world.level.material.Fluid wanted, int amount,
+                                  boolean simulate) {
+        BlockPos pos = new BlockPos(x, y, z);
+        if (!ServerLevels.hasLoadedChunk(level, pos)) {
+            return 0;
+        }
         IFluidHandler handler = level.getCapability(Capabilities.FluidHandler.BLOCK,
-                new BlockPos(x, y, z), parseSide(side));
+                pos, parseSide(side));
         if (handler == null) {
             return 0;
         }
+        IFluidHandler.FluidAction action = simulate
+                ? IFluidHandler.FluidAction.SIMULATE : IFluidHandler.FluidAction.EXECUTE;
         for (int tank = 0; tank < handler.getTanks(); tank++) {
             FluidStack current = handler.getFluidInTank(tank);
             if (!current.isEmpty() && (wanted == null || current.getFluid().isSame(wanted))) {
-                return handler.drain(current.copyWithAmount(amount), IFluidHandler.FluidAction.EXECUTE).getAmount();
+                return handler.drain(current.copyWithAmount(amount), action).getAmount();
             }
         }
         return 0;

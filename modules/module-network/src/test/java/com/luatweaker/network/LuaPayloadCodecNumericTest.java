@@ -58,6 +58,16 @@ class LuaPayloadCodecNumericTest {
     }
 
     @Test
+    void largeLongIntegersKeepFullPrecision() {
+        long big = 9_007_199_254_740_993L;
+
+        ILuaValue decoded = NetworkTestFixture.roundTrip(engine, engine.wrapNumber(big))[0];
+
+        assertEquals(big, decoded.asLong(),
+                "a 64-bit Lua integer above 2^53 must round-trip without double rounding");
+    }
+
+    @Test
     void emptyArgumentListRoundTrips() {
         assertEquals(0, NetworkTestFixture.roundTrip(engine).length,
             "an empty argument list must decode as an empty array");

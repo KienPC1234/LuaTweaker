@@ -12,7 +12,7 @@ public interface IPotionBuilder {
 
     @LuaDoc(description = "Adds one effect instance. durationTicks -1 means infinite; "
             + "amplifier is 0-based (0 = level I).",
-            params = {"effectId: string", "durationTicks: integer", "amplifier: integer"},
+            params = {"effectId: MobEffectId", "durationTicks: integer", "amplifier: integer"},
             returnType = "IPotionBuilder")
     @NotNull IPotionBuilder effect(@NotNull String effectId, int durationTicks, int amplifier);
 

@@ -2,6 +2,7 @@ package com.luatweaker.common.container;
 
 import com.luatweaker.api.event.EventNames;
 import com.luatweaker.api.log.LogStage;
+import com.luatweaker.common.entity.MinecraftPlayerWrapper;
 import com.luatweaker.common.util.CallbackFirewall;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -14,19 +15,13 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.OptionalInt;
 import java.util.function.BiConsumer;
-import java.util.function.BiFunction;
 
 /** Right-click/menu/drop behaviour shared by Lua blocks. */
 final class ContainerBlockActions {
 
     private static final String LOCKED_KEY = "container.luatweaker.locked";
-    private static @Nullable BiFunction<Player, BlockPos, Object[]> wrapperFactory;
 
     private ContainerBlockActions() {
-    }
-
-    public static void setWrapperFactory(@Nullable BiFunction<Player, BlockPos, Object[]> factory) {
-        wrapperFactory = factory;
     }
 
     static void fireRightClick(@Nullable BiConsumer<Object, Object> handler, @NotNull Player player,
@@ -35,10 +30,11 @@ final class ContainerBlockActions {
             return;
         }
         CallbackFirewall.run(() -> {
-            if (wrapperFactory != null) {
-                Object[] args = wrapperFactory.apply(player, pos);
-                handler.accept(args[0], args[1]);
-            }
+            String dimension = level.dimension().location().toString();
+            Object playerWrapper = new MinecraftPlayerWrapper(player);
+            Object blockWrapper = new com.luatweaker.common.interaction.MinecraftInteractableBlock(
+                    dimension, pos.getX(), pos.getY(), pos.getZ());
+            handler.accept(playerWrapper, blockWrapper);
         }, LogStage.SYSTEM, () -> "Failed right-click handler for " + blockId);
     }
 

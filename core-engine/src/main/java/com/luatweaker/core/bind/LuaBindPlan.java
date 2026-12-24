@@ -1,7 +1,14 @@
 package com.luatweaker.core.bind;
 
 import com.luatweaker.api.annotation.LuaDefault;
+import com.luatweaker.api.log.LogStage;
+import com.luatweaker.core.logger.AsyncFileLogger;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
+import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.MethodType;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.lang.reflect.Parameter;
@@ -24,7 +31,7 @@ final class LuaBindPlan {
 
     record BoundMethod(Method method, String camelName, String pascalName,
             Class<?>[] paramTypes, String[] defaultRaws, boolean[] defaultReadyFlags,
-            Object[] parsedDefaults, Class<?> returnType) {}
+            Object[] parsedDefaults, Class<?> returnType, @Nullable MethodHandle handle) {}
 
     private static final Map<Class<?>, List<BoundMethod>> CACHE = new ConcurrentHashMap<>();
 
@@ -32,6 +39,23 @@ final class LuaBindPlan {
 
     static List<BoundMethod> forInterface(Class<?> api) {
         return CACHE.computeIfAbsent(api, LuaBindPlan::computePlan);
+    }
+
+    /**
+     * Resolves an omitted bound argument from its {@code @LuaDefault} metadata,
+     * failing loudly when the parameter is required.
+     */
+    static @NotNull Object resolveDefault(@NotNull BoundMethod bound, int index) {
+        if (bound.defaultReadyFlags()[index]) {
+            return bound.parsedDefaults()[index];
+        }
+        String rawDefault = bound.defaultRaws()[index];
+        if (rawDefault != null) {
+            return LuaArgConverter.parseDefault(rawDefault, bound.paramTypes()[index],
+                    bound.method().getName(), index + 1);
+        }
+        throw new IllegalArgumentException(bound.method().getName() + " requires argument " + (index + 1)
+                + " (" + bound.paramTypes()[index].getSimpleName() + ")");
     }
 
     private static List<BoundMethod> computePlan(Class<?> api) {
@@ -91,6 +115,24 @@ final class LuaBindPlan {
                 ? methodName
                 : Character.toUpperCase(methodName.charAt(0)) + methodName.substring(1);
         return new BoundMethod(method, methodName, pascalName, paramTypes, defaultRaws,
-                defaultReadyFlags, parsedDefaults, method.getReturnType());
+                defaultReadyFlags, parsedDefaults, method.getReturnType(), buildHandle(method));
+    }
+
+    /**
+     * Builds the generic receiver-first handle used by the direct luava fast path.
+     * The receiver slot lets both bound services (fixed impl) and prototypes
+     * (per-call entity table) share one cached handle without binding allocations.
+     */
+    private static @Nullable MethodHandle buildHandle(Method method) {
+        try {
+            MethodHandle raw = MethodHandles.publicLookup().unreflect(method);
+            MethodType generic = MethodType.genericMethodType(method.getParameterCount() + 1);
+            return MethodHandles.explicitCastArguments(raw, generic);
+        } catch (IllegalAccessException e) {
+            AsyncFileLogger.get().warn(LogStage.SYSTEM,
+                    "LuaBinder: reflective fallback for " + method.getDeclaringClass().getName()
+                            + "." + method.getName() + ": " + e.getMessage());
+            return null;
+        }
     }
 }

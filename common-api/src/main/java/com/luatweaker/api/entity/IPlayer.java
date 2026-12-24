@@ -35,12 +35,12 @@ public interface IPlayer extends IEntity, IPlayerExtras {
     @LuaDoc(description = "Gives experience points to the player.", params = {"exp: integer"})
     void giveExperience(int exp);
 
-    @LuaDoc(description = "Applies a potion effect to the player.", params = {"effectId: string", "durationTicks: integer", "amplifier: integer"})
+    @LuaDoc(description = "Applies a potion effect to the player.", params = {"effectId: MobEffectId", "durationTicks: integer", "amplifier: integer"})
     @Override
     void addEffect(String effectId, @LuaDefault("200") int durationTicks, @LuaDefault("0") int amplifier);
 
     @LuaDoc(description = "Plays a sound event at the player's position. e.g. player:playSound('luatweaker:ruby_equip') or player:playSound('minecraft:entity.experience_orb.pickup', 1.0, 1.0)",
-            params = {"soundId: string — ResourceLocation of sound event", "volume: number (optional, default 1.0)", "pitch: number (optional, default 1.0)"})
+            params = {"soundId: SoundId — ResourceLocation of sound event", "volume: number (optional, default 1.0)", "pitch: number (optional, default 1.0)"})
     @Override
     void playSound(String soundId, @LuaDefault("1.0") float volume, @LuaDefault("1.0") float pitch);
 

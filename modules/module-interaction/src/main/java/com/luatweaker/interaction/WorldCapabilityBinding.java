@@ -43,10 +43,7 @@ final class WorldCapabilityBinding {
                 "FillFluid", "World:FillFluid", " requires (fluidId, amount)",
                 (capability, pos, fluidId, amount, side) -> capability.fillFluid(
                         pos.dimension(), pos.x(), pos.y(), pos.z(), fluidId, amount, side));
-        bindStringIntCapability(engine, workspaceTable, capabilityWarned,
-                "DrainFluid", "World:DrainFluid", " requires (fluidId, amount); use \"*\" for any fluid",
-                (capability, pos, fluidId, amount, side) -> capability.drainFluid(
-                        pos.dimension(), pos.x(), pos.y(), pos.z(), fluidId, amount, side));
+        bindDrainFluid(engine, workspaceTable, capabilityWarned);
         WorldTransferBinding.bindTransferCapabilities(engine, workspaceTable);
     }
 
@@ -149,6 +146,60 @@ final class WorldCapabilityBinding {
             return engine.wrapNumber(fetch.fetch(req.capability(), req.pos(), first, second, side.name()));
         });
         workspaceTable.rawset(lowerFirst(methodName), workspaceTable.rawget(methodName));
+    }
+
+    @FunctionalInterface
+    private interface FluidDrainCall {
+        int fetch(IPlatformCapability capability, InteractionBindingSupport.CoordinateArgs pos,
+                  String fluidId, int amount, String side);
+    }
+
+    private static void bindDrainFluid(ILuaEngine engine, ILuaTable workspaceTable, boolean... warned) {
+        FluidDrainCall fetch = (capability, pos, fluidId, amount, side) -> capability.drainFluid(
+                pos.dimension(), pos.x(), pos.y(), pos.z(), fluidId, amount, side);
+        workspaceTable.rawset("DrainFluid", args -> {
+            CapRequest req = prepareCapability(args, "World:DrainFluid", warned);
+            if (req == null) {
+                return engine.wrapNumber(0);
+            }
+            int cursor = req.pos().cursor();
+            if (cursor >= args.length) {
+                InteractionBindingSupport.warn(
+                        "World:DrainFluid requires (fluidId, amount) or (amount)");
+                return engine.wrapNumber(0);
+            }
+            String fluidId = "*";
+            int amountIndex;
+            if (args[cursor].isString()) {
+                fluidId = args[cursor].asString();
+                amountIndex = cursor + 1;
+                Integer amount = InteractionArgReaders.readIntArg(args, amountIndex, args.length);
+                if (amount == null) {
+                    InteractionBindingSupport.warn("World:DrainFluid requires an integer amount");
+                    return engine.wrapNumber(0);
+                }
+                return finishDrain(engine, args, req, fluidId, amount, amountIndex + 1, fetch);
+            }
+            Integer amount = InteractionArgReaders.readIntArg(args, cursor, args.length);
+            if (amount == null) {
+                InteractionBindingSupport.warn("World:DrainFluid requires an integer amount");
+                return engine.wrapNumber(0);
+            }
+            return finishDrain(engine, args, req, fluidId, amount, cursor + 1, fetch);
+        });
+        workspaceTable.rawset("drainFluid", workspaceTable.rawget("DrainFluid"));
+    }
+
+    private static ILuaValue finishDrain(ILuaEngine engine, ILuaValue[] args, CapRequest req,
+                                         String fluidId, int amount, int sideIndex,
+                                         FluidDrainCall fetch) {
+        InteractionBindingSupport.SideParse side =
+                InteractionArgReaders.readSide(args, sideIndex, args.length);
+        if (side.error()) {
+            InteractionBindingSupport.warnSide("World:DrainFluid");
+            return engine.wrapNumber(0);
+        }
+        return engine.wrapNumber(fetch.fetch(req.capability(), req.pos(), fluidId, amount, side.name()));
     }
 
     private static void bindExtractItem(ILuaEngine engine, ILuaTable workspaceTable, boolean... warned) {

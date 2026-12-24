@@ -52,7 +52,8 @@ public record ModDependency(@NotNull String id,
         if (id.isEmpty()) {
             return null;
         }
-        return new ModDependency(id, optString(obj, "min_version"), optString(obj, "max_version"),
+        return new ModDependency(id, LuaModManifest.trimmedOrNull(obj, "min_version"),
+                LuaModManifest.trimmedOrNull(obj, "max_version"),
                 optBoolean(obj, "optional", defaultOptional));
     }
 
@@ -62,12 +63,6 @@ public record ModDependency(@NotNull String id,
         }
         // getAsBoolean() only reads the value or parses it; neither throws on a primitive.
         return obj.get(key).getAsBoolean();
-    }
-
-    private static @Nullable String optString(@NotNull JsonObject obj, @NotNull String key) {
-        if (!obj.has(key) || !obj.get(key).isJsonPrimitive()) { return null; }
-        String value = obj.get(key).getAsString().trim();
-        return value.isEmpty() ? null : value;
     }
 
     /** True when {@code installedVersion} exists and falls inside the version window. */

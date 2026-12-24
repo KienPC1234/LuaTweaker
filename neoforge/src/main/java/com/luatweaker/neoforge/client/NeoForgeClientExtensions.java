@@ -3,7 +3,7 @@ package com.luatweaker.neoforge.client;
 import com.luatweaker.common.LuaTweakerCommon;
 import com.luatweaker.common.content.registrar.FluidRegistrar;
 import com.luatweaker.common.content.registrar.MobEffectRegistrar;
-import com.luatweaker.common.integration.geckolib.LuaDynamicGeoModel;
+import com.luatweaker.common.integration.geckolib.LuaGeoArmorItem;
 import com.luatweaker.common.integration.geckolib.LuaGeoItem;
 import com.luatweaker.neoforge.client.effect.CustomMobEffectClientExtensions;
 import net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer;
@@ -14,10 +14,10 @@ import net.neoforged.neoforge.client.extensions.common.IClientItemExtensions;
 import net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent;
 import net.neoforged.neoforge.fluids.FluidType;
 import org.jetbrains.annotations.NotNull;
-import software.bernie.geckolib.renderer.GeoItemRenderer;
+import software.bernie.geckolib.animatable.client.GeoRenderProvider;
 
 /**
- * Registers NeoForge client extensions for GeckoLib items, Architectury custom fluids,
+ * Registers NeoForge client extensions for GeckoLib items/armor, Architectury custom fluids,
  * and custom status effect textures.
  */
 public final class NeoForgeClientExtensions {
@@ -31,8 +31,9 @@ public final class NeoForgeClientExtensions {
 
     private static void onRegisterClientExtensions(@NotNull RegisterClientExtensionsEvent event) {
         for (Item item : LuaTweakerCommon.getCreatedItems().values()) {
-            if (item instanceof LuaGeoItem geoItem && !event.isItemRegistered(geoItem)) {
-                registerGeoItemExtension(event, geoItem);
+            if ((item instanceof LuaGeoItem || item instanceof LuaGeoArmorItem)
+                    && !event.isItemRegistered(item)) {
+                registerGeoItemExtension(event, item);
             }
         }
         FluidRegistrar.forEachRegisteredFluid(fluid -> registerFluidTypeExtension(event, fluid));
@@ -55,24 +56,20 @@ public final class NeoForgeClientExtensions {
         }
     }
 
-    private static void registerGeoItemExtension(RegisterClientExtensionsEvent event, LuaGeoItem geoItem) {
-        event.registerItem(new GeoItemExtension(geoItem), geoItem);
+    private static void registerGeoItemExtension(RegisterClientExtensionsEvent event, Item item) {
+        event.registerItem(new GeoItemExtension(item), item);
     }
 
     private static final class GeoItemExtension implements IClientItemExtensions {
-        private final LuaGeoItem item;
-        private BlockEntityWithoutLevelRenderer renderer;
+        private final Item item;
 
-        GeoItemExtension(LuaGeoItem item) {
+        GeoItemExtension(Item item) {
             this.item = item;
         }
 
         @Override
         public BlockEntityWithoutLevelRenderer getCustomRenderer() {
-            if (this.renderer == null) {
-                this.renderer = new GeoItemRenderer<>(new LuaDynamicGeoModel<>(this.item.getGeoSpec(), "item"));
-            }
-            return this.renderer;
+            return GeoRenderProvider.of(this.item).getGeoItemRenderer();
         }
     }
 }

@@ -22,7 +22,7 @@ final class ContentEntityBinding {
         bindEntityOnDeath(engine, table, builder);
         bindEntityOnInteract(engine, table, builder);
         bindEntityBossBar(table, builder);
-        bindEntityGeo(table, builder);
+        bindEntityGeo(engine, table, builder);
     }
 
     private static void bindEntityBasics(ILuaTable table, IEntityBuilder builder) {
@@ -291,7 +291,8 @@ final class ContentEntityBinding {
         });
     }
 
-    private static void bindEntityGeo(ILuaTable table, IEntityBuilder builder) {
+    private static void bindEntityGeo(ILuaEngine engine, ILuaTable table, IEntityBuilder builder) {
+        ContentGeoBinding.bindEntity(engine, table, builder);
         ContentBindingSupport.bindMethod(table, "geoModel", args -> {
             int off = LuaBinder.getOffset(args);
             String[] geo = GeoModelArgs.parse(args, off, "entity:geoModel");

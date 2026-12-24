@@ -19,7 +19,7 @@ final class ItemTableBinding {
             if (!InteractionBindingSupport.hasMinArgs(args, off, 1)) {
                 throw new IllegalArgumentException("Item:UseItem requires (actor)");
             }
-            Object actor = resolveActor(args[off]);
+            Object actor = InteractionBindingSupport.resolveActor(args[off]);
             return engine.wrapBoolean(actor != null && item.useItem(actor));
         });
         methods.rawset("useItem", methods.rawget("UseItem"));
@@ -29,7 +29,7 @@ final class ItemTableBinding {
             if (!InteractionBindingSupport.hasMinArgs(args, off, 1)) {
                 throw new IllegalArgumentException("Item:Drop requires (actor, [count])");
             }
-            Object actor = resolveActor(args[off]);
+            Object actor = InteractionBindingSupport.resolveActor(args[off]);
             int count = InteractionBindingSupport.hasMinArgs(args, off, 2)
                     ? args[off + 1].asInt() : item.getCount();
             return engine.wrapBoolean(actor != null && item.drop(actor, count));
@@ -64,17 +64,6 @@ final class ItemTableBinding {
         methods.rawset("setAttribute", methods.rawget(InteractionBindingSupport.METHOD_SET_ATTRIBUTE));
     }
 
-    private static Object resolveActor(ILuaValue actorVal) {
-        Object actor = actorVal.toJavaObject();
-        if (actorVal.isTable()) {
-            ILuaValue inner = actorVal.asTable().rawget(InteractionBindingSupport.ENTITY_MARKER);
-            if (inner != null && !inner.isNil()) {
-                actor = inner.toJavaObject();
-            }
-        }
-        return actor;
-    }
-
     static void bindItemData(ILuaTable methods, ILuaEngine engine, IInteractableItem item) {
         methods.rawset("GetCustomData", args -> {
             int off = LuaBinder.getOffset(args);
@@ -98,16 +87,16 @@ final class ItemTableBinding {
         methods.rawset("setCustomData", methods.rawget("SetCustomData"));
 
         methods.rawset(InteractionBindingSupport.METHOD_PLAY_ANIMATION, args -> {
-            int off = LuaBinder.getOffset(args);
-            if (!InteractionBindingSupport.hasMinArgs(args, off, 1)) {
+            GeoTriggerArgs trigger = GeoTriggerArgs.parse(args, 0);
+            if (trigger == null) {
                 return engine.wrapBoolean(false);
             }
-            String animName = args[off].asString();
-            String ctrl = InteractionBindingSupport.hasMinArgs(args, off, 2)
-                    ? args[off + 1].asString() : InteractionBindingSupport.CTRL_DEFAULT;
-            return engine.wrapBoolean(item.playAnimation(animName, ctrl));
+            return engine.wrapBoolean(item.triggerAnimation(trigger.animName(), trigger.controller(),
+                    trigger.speed(), trigger.loop(), trigger.transition()));
         });
         methods.rawset("playAnimation", methods.rawget(InteractionBindingSupport.METHOD_PLAY_ANIMATION));
+        methods.rawset("TriggerAnimation", methods.rawget(InteractionBindingSupport.METHOD_PLAY_ANIMATION));
+        methods.rawset("triggerAnimation", methods.rawget(InteractionBindingSupport.METHOD_PLAY_ANIMATION));
 
         methods.rawset(InteractionBindingSupport.METHOD_STOP_ANIMATION, args -> {
             int off = LuaBinder.getOffset(args);

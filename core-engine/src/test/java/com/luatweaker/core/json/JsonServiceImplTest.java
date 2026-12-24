@@ -308,6 +308,29 @@ class JsonServiceImplTest {
     }
 
     @Nested
+    class NumericStrings {
+
+        @Test
+        void encodesNumericStringsAsJsonStrings() {
+            ILuaTable table = engine.createTable();
+            table.rawset("count", "42");
+            table.rawset("hex", "0xFF");
+
+            assertEquals("{\"count\":\"42\",\"hex\":\"0xFF\"}", jsonService.encode(table, false),
+                    "numeric-looking Lua strings must stay JSON strings, not numbers");
+        }
+
+        @Test
+        void encodesTableWithNumericStringKeyAsObject() {
+            ILuaTable table = engine.createTable();
+            table.rawset("1", "first");
+
+            assertEquals("{\"1\":\"first\"}", jsonService.encode(table, false),
+                    "a table keyed by the string '1' must stay a JSON object, not an array");
+        }
+    }
+
+    @Nested
     class IsValid {
 
         private static final String JSON_NUMBER = "42";
@@ -387,6 +410,8 @@ class JsonServiceImplTest {
 
                     local encoded = Json:Encode(obj)
                     assert(type(encoded) == 'string', 'encoded string')
+                    local dotEncoded = Json.Encode(obj)
+                    assert(type(dotEncoded) == 'string', 'dot call with a table must also encode')
                     local roundtrip = Json.Decode(encoded)
                     assert(roundtrip.x == 10, 'roundtrip x')
 

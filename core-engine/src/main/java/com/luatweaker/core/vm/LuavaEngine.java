@@ -30,6 +30,7 @@ import org.luava.runtime.bytecode.BytecodeVM;
 import org.luava.runtime.bytecode.LuaClosure;
 import org.luava.runtime.concurrency.LuaCoroutine;
 import org.luava.runtime.eval.CallStack;
+import org.luava.runtime.jit.JitCompiler;
 
 import java.io.File;
 import java.io.IOException;
@@ -1214,6 +1215,11 @@ public class LuavaEngine implements ILuaEngine {
     }
 
     @Override
+    public @NotNull ILuaValue wrapNumber(long value) {
+        return new LuavaLuaValue(LuaValue.valueOf(value));
+    }
+
+    @Override
     public @NotNull ILuaValue wrapBoolean(boolean value) {
         return value ? LuavaLuaValue.TRUE : LuavaLuaValue.FALSE;
     }
@@ -1271,7 +1277,7 @@ public class LuavaEngine implements ILuaEngine {
 
     @Override
     public @NotNull ILuaValue wrapDynamicJavaObject(@NotNull Object obj) {
-        return new LuavaLuaValue(DynamicJavaProxy.createLuava(state, obj));
+        return new LuavaLuaValue(DynamicJavaProxy.createLuava(obj));
     }
 
     /**
@@ -1283,16 +1289,7 @@ public class LuavaEngine implements ILuaEngine {
      * Lua integers; everything else stays a float.</p>
      */
     private @NotNull ILuaValue wrapNumberValue(@NotNull Number number) {
-        if (number instanceof Byte || number instanceof Short
-                || number instanceof Integer || number instanceof Long) {
-            return new LuavaLuaValue(LuaValue.valueOf(number.longValue()));
-        }
-        double value = number.doubleValue();
-        if (Double.isFinite(value) && value == Math.rint(value)
-                && Math.abs(value) <= 9_007_199_254_740_992.0) {
-            return new LuavaLuaValue(LuaValue.valueOf((long) value));
-        }
-        return wrapNumber(value);
+        return new LuavaLuaValue(LuavaValues.wrapNumber(number));
     }
 
     @Override
@@ -1309,10 +1306,15 @@ public class LuavaEngine implements ILuaEngine {
     @Override
     public @NotNull String describeDiagnostics() {
         Stats stats = state.stats();
+        JitCompiler.Telemetry jit = JitCompiler.telemetry();
         return "luava 0.3.0 | JIT=" + (state.isJitEnabled() ? "ON" : "OFF")
                 + " | calls=" + stats.calls
+                + ", instructions=" + stats.instructions
                 + ", jitHits=" + stats.jitHits
                 + ", deopts=" + stats.deoptCount
+                + ", compiled=" + jit.compiledCount()
+                + ", jitFailed=" + jit.failedCount()
+                + ", jitQueue=" + jit.queueSize()
                 + ", protos=" + state.cachedProtoCount()
                 + " (" + (state.cachedProtoBytes() / BYTES_PER_KIB) + " KB)"
                 + ", alloc=" + (stats.allocBytes / BYTES_PER_KIB) + " KB";
@@ -1323,32 +1325,45 @@ public class LuavaEngine implements ILuaEngine {
         if (!closed.compareAndSet(false, true)) {
             return;
         }
-        pruneFinishedCoroutines();
-        for (LuaCoroutine coroutine : liveCoroutines) {
-            if (coroutine.getStatus() != LuaCoroutine.Status.SUSPENDED) {
-                continue;
+        // Wait for any in-flight execution before tearing down the shared LuaState so a
+        // render/server thread holding the gate never runs bytecode against a closed VM.
+        boolean acquiredGate = false;
+        if (!isCoroutineThread() && externalDepth.get()[0] == 0) {
+            executionGate.acquireUninterruptibly();
+            acquiredGate = true;
+        }
+        try {
+            pruneFinishedCoroutines();
+            for (LuaCoroutine coroutine : liveCoroutines) {
+                if (coroutine.getStatus() != LuaCoroutine.Status.SUSPENDED) {
+                    continue;
+                }
+                LuaInvocationGuard.call(
+                        () -> {
+                            coroutine.close();
+                            return null;
+                        },
+                        null,
+                        failure -> AsyncFileLogger.get().warn(LogStage.RUNTIME_ERROR,
+                                "Failed to close deferred coroutine during shutdown: " + failure.getMessage()));
             }
+            liveCoroutines.clear();
+            moduleCache.clear();
+            activeModuleStack.remove();
+            externalDepth.remove();
             LuaInvocationGuard.call(
                     () -> {
-                        coroutine.close();
+                        state.close();
                         return null;
                     },
                     null,
                     failure -> AsyncFileLogger.get().warn(LogStage.RUNTIME_ERROR,
-                            "Failed to close deferred coroutine during shutdown: " + failure.getMessage()));
+                            "Failed to close LuaState during shutdown: " + failure.getMessage()));
+        } finally {
+            if (acquiredGate) {
+                executionGate.release();
+            }
         }
-        liveCoroutines.clear();
-        moduleCache.clear();
-        activeModuleStack.remove();
-        externalDepth.remove();
-        LuaInvocationGuard.call(
-                () -> {
-                    state.close();
-                    return null;
-                },
-                null,
-                failure -> AsyncFileLogger.get().warn(LogStage.RUNTIME_ERROR,
-                        "Failed to close LuaState during shutdown: " + failure.getMessage()));
     }
 
     /**

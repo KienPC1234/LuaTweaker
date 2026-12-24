@@ -24,7 +24,7 @@ Custom effects must be registered during startup scripts.
 | `:tickInterval(ticks)` | `ticks: integer` | Ticking frequency in ticks (fires `MobEffectTick`). Default is 0 (no tick event). |
 | `:curable(bool)` | `bool: boolean` | Whether milk bucket clears this effect. Default is `true`. |
 | `:attribute(id, val, op)` | `id: string, val: number, op: string` | Applies attribute modifier while active. Operations: `"ADD_VALUE"`, `"ADD_MULTIPLIED_BASE"`, `"ADD_MULTIPLIED_TOTAL"`. |
-| `:register()` | none | Finalizes registration into NeoForge registry. |
+| `:register()` / `:Register()` | none | Finalizes registration into NeoForge registry. |
 
 ### Example
 
@@ -82,13 +82,15 @@ In Minecraft 1.21.1, enchantments are data-driven JSON components. LuaTweaker pr
 | `:supportedItems(tag)` | `tag: string` | Items that can accept this enchantment (e.g. `"#minecraft:enchantable/sword"`). |
 | `:primaryItems(tag)` | `tag: string` | Items that receive this in enchanting table. |
 | `:slots(slotList)` | `slots: table` | Valid equipment slots (e.g. `{"mainhand"}`). |
-| `:exclusiveWith(tag)` | `tag: string` | Mutually exclusive enchantment tag. |
+| `:exclusiveWith(tag)` / `:exclusiveSet(tag)` | `tag: string` | Mutually exclusive enchantment tag (e.g. `"#minecraft:exclusive_set/damage"`). |
+| `:tag(tagId)` / `:tags(table\|string)` | `tagId: string` or table of ids | Adds this enchantment to one or more enchantment tags. Short names default to `minecraft:` (e.g. `"in_enchanting_table"`). |
 | `:damage(base, [perLvl])` | `base: number, perLvl: number` | Convenience helper for `minecraft:damage` value effect. |
 | `:damageProtection(base, [perLvl])` | `base: number, perLvl: number` | Convenience helper for `minecraft:damage_protection`. |
-| `:knockback(amount)` | `amount: number` | Convenience helper for `minecraft:knockback`. |
-| `:curse([bool])` | `bool: boolean` | Marks enchantment as a curse and adds `#minecraft:curse` tag. |
+| `:knockback(amount, [perLvl])` | `amount: number, perLvl: number` | Convenience helper for `minecraft:knockback`. |
+| `:curse([bool])` | `bool: boolean` | Marks enchantment as a curse and adds the `minecraft:curse` tag. |
 | `:effects(tableOrJson)` | `table\|string` | Full data-driven effects definition using native Lua tables. |
-| `:register()` | none | Finalizes enchantment into virtual datapack and tags. |
+| `:toJson()` | none | Returns the rendered enchantment JSON without registering (validation still runs). |
+| `:register()` / `:Register()` | none | Finalizes enchantment into the virtual datapack and tags. |
 
 ### Example
 
@@ -119,5 +121,26 @@ Content.NewEnchantment("luatweaker:frost_edge")
             }
         }
     })
+    :tag("in_enchanting_table")  -- vanilla tag; makes it available at enchanting tables
+    :tag("non_treasure")
+    :tag("tradeable")
+    :tag("on_random_loot")
     :register()
+```
+
+**Game-source tags:** a data-driven enchantment only appears where its vanilla tags allow.
+Use `:tag(...)` or `:tags({...})` with `in_enchanting_table`, `non_treasure` / `treasure`,
+`tradeable`, `on_random_loot` or `on_mob_spawn_equipment`; custom namespaced tags are
+accepted too (e.g. `"mymod:exclusive_set/frost"`). Full ids with a namespace work as-is.
+`description(text)` writes a literal text component; `descriptionTranslate(key)` writes a
+translation key and expects a language entry from your mod's `assets/` pack.
+
+**Runtime item enchantment primitives:** item tables (from `World:GetItemSlots` /
+`Inventory` / `World:GetContainer`) expose:
+
+```lua
+local list = item:GetEnchantments()                  -- { ["minecraft:sharpness"] = 3, ... }
+local level = item:GetEnchantmentLevel("sharpness")  -- 0 when absent
+item:SetEnchantment("minecraft:sharpness", 5)        -- alias: item:ApplyEnchantment(...)
+item:RemoveEnchantment("minecraft:sharpness")        -- same as SetEnchantment(id, 0)
 ```

@@ -3,7 +3,6 @@ package com.luatweaker.common.dimension;
 import com.luatweaker.api.vm.ILuaEngine;
 import com.luatweaker.content.ContentServiceImpl;
 import com.luatweaker.content.DatapackServiceImpl;
-import com.luatweaker.content.StorageServiceImpl;
 import com.luatweaker.core.mod.LuaModManager;
 import com.luatweaker.core.service.LuaServiceRegistry;
 import com.luatweaker.core.vm.LuaEngineFactory;
@@ -62,10 +61,9 @@ final class DimensionShowcaseFixture {
             ILuaEngine engine = LuaEngineFactory.create(true);
             engine.setLuaDirectory(baseDir);
             contentService = new ContentServiceImpl();
-            StorageServiceImpl storageService = new StorageServiceImpl(new File(baseDir, "storage.json"));
             datapackService = new DatapackServiceImpl();
 
-            LuaServiceBootstrap.registerAllServices(engine, contentService, storageService, datapackService,
+            LuaServiceBootstrap.registerAllServices(engine, contentService, datapackService,
                     new CommonRecipeManager());
             LuaModManager.loadLuaMods(baseDir, engine, "universal");
 

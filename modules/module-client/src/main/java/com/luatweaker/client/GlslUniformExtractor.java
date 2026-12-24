@@ -18,8 +18,11 @@ final class GlslUniformExtractor {
 
     private static final Pattern UNIFORM_DECL = Pattern.compile(
             "\\buniform\\s+(?:(?:highp|mediump|lowp)\\s+)?"
-                    + "(float|int|vec2|vec3|vec4|ivec2|ivec3|ivec4)\\s+"
-                    + "([A-Za-z_][A-Za-z0-9_]*)\\s*(?:\\[[^\\]]*\\])?\\s*;");
+                    + "(float|int|bool|vec2|vec3|vec4|ivec2|ivec3|ivec4)\\s+"
+                    + "([^;]+);");
+
+    private static final Pattern IDENTIFIER = Pattern.compile(
+            "^\\s*([A-Za-z_][A-Za-z0-9_]*)\\s*(?:\\[[^\\]]*\\])?\\s*(?:=.*)?$");
 
     private static final Set<String> ENGINE_UNIFORMS = Set.of(
             "DiffuseSampler", "ProjMat", "InSize", "OutSize", "ScreenSize", "Time");
@@ -35,35 +38,34 @@ final class GlslUniformExtractor {
         List<String> entries = new ArrayList<>();
         while (matcher.find()) {
             String glslType = matcher.group(1);
-            String name = matcher.group(2);
-            if (seen.add(name)) {
-                entries.add(toJsonEntry(name, glslType));
+            String declarators = matcher.group(2);
+            for (String part : declarators.split(",")) {
+                Matcher idMatcher = IDENTIFIER.matcher(part);
+                if (idMatcher.matches()) {
+                    String name = idMatcher.group(1);
+                    if (seen.add(name)) {
+                        entries.add(toJsonEntry(name, glslType));
+                    }
+                }
             }
         }
         return entries;
     }
 
+    private static final java.util.Map<String, String> TYPE_TEMPLATES = java.util.Map.of(
+            "float", "float|1|0.0",
+            "vec2", "float|2|0.0, 0.0",
+            "vec3", "float|3|0.0, 0.0, 0.0",
+            "vec4", "float|4|0.0, 0.0, 0.0, 0.0",
+            "int", "int|1|0",
+            "bool", "int|1|0",
+            "ivec2", "int|2|0, 0",
+            "ivec3", "int|3|0, 0, 0",
+            "ivec4", "int|4|0, 0, 0, 0");
+
     private static String toJsonEntry(String name, String glslType) {
-        return switch (glslType) {
-            case "float" -> floatEntry(name, 1, "0.0");
-            case "vec2" -> floatEntry(name, 2, "0.0, 0.0");
-            case "vec3" -> floatEntry(name, 3, "0.0, 0.0, 0.0");
-            case "vec4" -> floatEntry(name, 4, "0.0, 0.0, 0.0, 0.0");
-            case "int" -> intEntry(name, 1, "0");
-            case "ivec2" -> intEntry(name, 2, "0, 0");
-            case "ivec3" -> intEntry(name, 3, "0, 0, 0");
-            case "ivec4" -> intEntry(name, 4, "0, 0, 0, 0");
-            default -> floatEntry(name, 1, "0.0");
-        };
-    }
-
-    private static String floatEntry(String name, int count, String values) {
-        return "{\"name\": \"" + name + "\", \"type\": \"float\", \"count\": "
-                + count + ", \"values\": [" + values + "]}";
-    }
-
-    private static String intEntry(String name, int count, String values) {
-        return "{\"name\": \"" + name + "\", \"type\": \"int\", \"count\": "
-                + count + ", \"values\": [" + values + "]}";
+        String[] spec = TYPE_TEMPLATES.getOrDefault(glslType, "float|1|0.0").split("\\|");
+        return "{\"name\": \"" + name + "\", \"type\": \"" + spec[0]
+                + "\", \"count\": " + spec[1] + ", \"values\": [" + spec[2] + "]}";
     }
 }

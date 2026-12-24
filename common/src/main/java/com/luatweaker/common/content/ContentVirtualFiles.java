@@ -41,7 +41,7 @@ public final class ContentVirtualFiles {
         CallbackFirewall.run(() -> ContentFluidAssets.rebuild(contentService, datapackService), LogStage.SYSTEM,
                 () -> "[ContentVirtualFiles] Failed fluid asset generation");
         CallbackFirewall.run(
-                () -> new LuaAssetsLangGenerator(contentService, datapackService, ContentAssetPaths.GSON)
+                () -> new LuaAssetsLangGenerator(luaDir, contentService, datapackService)
                         .injectLanguageFiles(),
                 LogStage.SYSTEM,
                 () -> "[ContentVirtualFiles] Failed language file generation");

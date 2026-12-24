@@ -78,9 +78,11 @@ public final class LootTableJsonBuilder {
 
     /**
      * Chance (0.0-1.0) as integer percentage points, truncating toward zero
-     * (so 0.999 never becomes 100).
+     * (so 0.999 never becomes 100). A tiny epsilon compensates for binary
+     * floating-point representation (0.29 * 100 == 28.999999999999996).
      */
     static int percentWeight(double chance) {
-        return Double.valueOf(chance * 100.0).intValue();
+        double clamped = Math.max(0.0, Math.min(1.0, chance));
+        return (int) Math.floor(clamped * 100.0 + 1.0E-9);
     }
 }

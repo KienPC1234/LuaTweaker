@@ -52,9 +52,7 @@ final class WorldRaycastBinding {
         int off = start;
         int dimOff = -1;
         if (InteractionBindingSupport.hasMinArgs(args, off, 1)
-                && args[off].toJavaObject() instanceof String
-                && (!InteractionBindingSupport.hasMinArgs(args, off, 2)
-                        || !args[off + 1].isTable())) {
+                && args[off].toJavaObject() instanceof String) {
             dimOff = off;
             off = off + 1;
         }

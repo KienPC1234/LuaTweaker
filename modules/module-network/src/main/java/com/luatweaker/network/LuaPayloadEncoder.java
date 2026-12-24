@@ -80,6 +80,16 @@ final class LuaPayloadEncoder {
     }
 
     private static void writeNumber(@NotNull BinaryWriter out, @NotNull Number number) {
+        if (number instanceof Long longValue) {
+            if (longValue >= Integer.MIN_VALUE && longValue <= Integer.MAX_VALUE) {
+                out.writeByte(LuaPayloadCodec.TAG_INT);
+                out.writeZigZagInt(longValue.intValue());
+            } else {
+                out.writeByte(LuaPayloadCodec.TAG_LONG);
+                BinaryVarLong.writeZigZagLong(out, longValue);
+            }
+            return;
+        }
         double value = number.doubleValue();
         boolean isFinite = !Double.isNaN(value) && !Double.isInfinite(value);
         // -0.0 must stay a double: casting it to int would silently lose the sign.

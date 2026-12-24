@@ -8,6 +8,7 @@ import com.luatweaker.api.vm.ILuaEngine;
 import com.luatweaker.api.vm.ILuaTable;
 import com.luatweaker.api.vm.ILuaValue;
 import com.luatweaker.common.bootstrap.LuaRuntimeReloader;
+import com.luatweaker.common.bootstrap.LuaStubSynchronizer;
 import com.luatweaker.common.command.LuaTweakerCommandRegistry;
 import com.luatweaker.common.content.BowItemProperties;
 import com.luatweaker.common.content.ContentRendererRegistrar;
@@ -29,6 +30,7 @@ import com.luatweaker.common.integration.IntegrationManager;
 import com.luatweaker.common.interaction.MinecraftInteractionPlatform;
 import com.luatweaker.common.network.CommonNetworkHandler;
 import com.luatweaker.common.network.MinecraftNetworkPlatform;
+import com.luatweaker.common.registry.MinecraftRegistryPlatform;
 import com.luatweaker.common.storage.MinecraftStoragePlatform;
 import com.luatweaker.common.structures.MinecraftStructuresPlatform;
 import com.luatweaker.common.worldgen.MinecraftWorldgenPlatform;
@@ -269,16 +271,19 @@ public final class LuaTweakerCommon {
         registerCommands(luaDir);
         CommonNetworkHandler.init();
         UniversalEventForwarder.registerAll();
-        registerLifecycle();
+        registerLifecycle(gameDir, isClient);
 
         LuaTweakerLog.get().info(LogStage.SYSTEM, "[LuaTweaker] Common initialization completed successfully.");
     }
 
     /**
-     * Hot-reloads all LuaMods, rebuilds virtual datapack/stub files, and registers any
-     * newly declared top-level Lua commands on the running server dispatcher.
+     * Hot-reloads all LuaMods and rebuilds virtual datapack/stub files. Command
+     * registration happens after the datapack reload finishes (Minecraft creates a
+     * fresh dispatcher and re-fires the registration event there); call
+     * {@link #syncLuaCommandsAfterReload(net.minecraft.server.MinecraftServer)}
+     * once {@code server.reloadResources(...)} completes.
      */
-    public static void reloadLuaRuntime(@Nullable net.minecraft.server.MinecraftServer server) {
+    public static void reloadLuaRuntime() {
         ContentServiceImpl contentService = CONTENT_SERVICE.get();
         DatapackServiceImpl datapackService = DATAPACK_SERVICE.get();
         if (contentService == null || datapackService == null) {
@@ -288,11 +293,19 @@ public final class LuaTweakerCommon {
         File luaDir = new File(gameDir, "luamods");
         boolean isClient = dev.architectury.platform.Platform.getEnvironment() == dev.architectury.utils.Env.CLIENT;
         LuaRuntimeReloader.loadOrReload(gameDir, luaDir, isClient, contentService, datapackService, false);
+    }
+
+    /**
+     * Ensures the active dispatcher contains the current Lua command tree (covers
+     * loaders where the registration event does not fire on reload) and broadcasts
+     * the freshly built command tree to every online player.
+     */
+    public static void syncLuaCommandsAfterReload(@NotNull net.minecraft.server.MinecraftServer server) {
         LuaTweakerCommandRegistry registry = COMMAND_REGISTRY.get();
-        if (server != null && registry != null) {
-            registry.registerNewLuaCommands(server.getCommands().getDispatcher());
-            server.getPlayerList().getPlayers().forEach(player -> server.getCommands().sendCommands(player));
+        if (registry != null) {
+            registry.build(server.getCommands().getDispatcher());
         }
+        server.getPlayerList().getPlayers().forEach(player -> server.getCommands().sendCommands(player));
     }
 
     private static void initPlatform(boolean isClient) {
@@ -305,6 +318,7 @@ public final class LuaTweakerCommon {
         Platform.setStructures(new MinecraftStructuresPlatform());
         Platform.setWorldgen(new MinecraftWorldgenPlatform());
         Platform.setDatapack(new MinecraftDatapackPlatform());
+        Platform.setRegistries(new MinecraftRegistryPlatform());
         com.luatweaker.common.dimension.MinecraftDimensionProvider.registerCodecs();
         com.luatweaker.common.worldgen.MixedVeinRegistrar.registerFeatures();
         com.luatweaker.common.worldgen.ArchitecturyWorldgenApplier.register();
@@ -373,10 +387,17 @@ public final class LuaTweakerCommon {
                 commandRegistry.build(dispatcher));
     }
 
-    private static void registerLifecycle() {
-        LifecycleEvent.SERVER_STARTING.register(CommonServerHolder::setServer);
+    private static void registerLifecycle(File gameDir, boolean isClient) {
+        LifecycleEvent.SERVER_STARTING.register(server -> {
+            CommonServerHolder.setServer(server);
+            LuaStubSynchronizer.exportIfEnabled(gameDir);
+        });
         LifecycleEvent.SERVER_STOPPING.register(server -> CommonServerHolder.setServer(null));
         LifecycleEvent.SERVER_STOPPING.register(server -> IntegrationManager.onServerStopping());
         TickEvent.SERVER_PRE.register(server -> tickActiveEngineTasks());
+        if (isClient) {
+            dev.architectury.event.events.client.ClientLifecycleEvent.CLIENT_SETUP.register(
+                    client -> LuaStubSynchronizer.exportIfEnabled(gameDir));
+        }
     }
 }

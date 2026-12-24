@@ -54,8 +54,6 @@ final class RecipeCustomBinding {
             if (RecipeBindingSupport.hasMinArgs(args, off, 3) && args[off + 2].isTable()) {
                 storedData[0] = args[off + 2].asTable();
                 ensureRecipeType(engine, storedData[0], recipeType);
-                String json = com.luatweaker.core.json.JsonServiceImpl.encodeJson(storedData[0], false);
-                service.registerCustom(recipeType, recipeId, json);
             }
             ILuaTable builder = engine.createTable();
             builder.rawset("Data", a -> {
@@ -69,10 +67,10 @@ final class RecipeCustomBinding {
             builder.rawset("data", builder.rawget("Data"));
 
             builder.rawset(RecipeBindingSupport.METHOD_REGISTER, a -> {
-                if (storedData[0] != null) {
-                    String json = com.luatweaker.core.json.JsonServiceImpl.encodeJson(storedData[0], false);
-                    service.registerCustom(recipeType, recipeId, json);
-                }
+                String desc = "Recipe.Custom('" + recipeType + "', '" + recipeId + "')";
+                RecipeBindingSupport.requireField(desc, "Data", storedData[0] != null);
+                String json = com.luatweaker.core.json.JsonServiceImpl.encodeJson(storedData[0], false);
+                service.registerCustom(recipeType, recipeId, json);
                 return builder;
             });
             builder.rawset("register", builder.rawget(RecipeBindingSupport.METHOD_REGISTER));

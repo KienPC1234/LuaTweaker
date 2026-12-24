@@ -41,13 +41,7 @@ final class WorldBulkOps {
                     "fillBlocks rejected: unknown block id '" + blockId + "'");
             return -1;
         }
-        long volume = boxVolume(x1, y1, z1, x2, y2, z2);
-        if (volume <= 0) {
-            return -1;
-        }
-        if (volume > MAX_FILL_VOLUME) {
-            LuaTweakerLog.get().error(LogStage.SYSTEM,
-                    "fillBlocks rejected: volume " + volume + " exceeds platform cap " + MAX_FILL_VOLUME);
+        if (!WorldBoxGuard.isVolumeAllowed("fillBlocks", MAX_FILL_VOLUME, x1, y1, z1, x2, y2, z2)) {
             return -1;
         }
         Counts counts = scanBox(level, x1, y1, z1, x2, y2, z2, pos -> level.setBlock(pos, state, 3));
@@ -75,13 +69,7 @@ final class WorldBulkOps {
                     "replaceBlocks rejected: unknown source block id '" + fromId + "'");
             return -1;
         }
-        long volume = boxVolume(x1, y1, z1, x2, y2, z2);
-        if (volume <= 0) {
-            return -1;
-        }
-        if (volume > MAX_FILL_VOLUME) {
-            LuaTweakerLog.get().error(LogStage.SYSTEM,
-                    "replaceBlocks rejected: volume " + volume + " exceeds platform cap " + MAX_FILL_VOLUME);
+        if (!WorldBoxGuard.isVolumeAllowed("replaceBlocks", MAX_FILL_VOLUME, x1, y1, z1, x2, y2, z2)) {
             return -1;
         }
         Counts counts = scanBox(level, x1, y1, z1, x2, y2, z2, pos ->
@@ -95,6 +83,9 @@ final class WorldBulkOps {
                                    @Nullable String filterBlockId, @NotNull Map<String, Object> properties) {
         if (properties.isEmpty()) {
             return 0;
+        }
+        if (!WorldBoxGuard.isVolumeAllowed("patchBlockStates", MAX_FILL_VOLUME, x1, y1, z1, x2, y2, z2)) {
+            return -1;
         }
         return ServerLevels.map(ServerLevels.resolve(dimension), 0,
                 level -> patchStatesIn(level, filterBlockId, properties, x1, y1, z1, x2, y2, z2));
@@ -182,11 +173,5 @@ final class WorldBulkOps {
         }
     }
 
-    private static long boxVolume(int x1, int y1, int z1, int x2, int y2, int z2) {
-        long dx = (long) Math.abs(x2 - x1) + 1;
-        long dy = (long) Math.abs(y2 - y1) + 1;
-        long dz = (long) Math.abs(z2 - z1) + 1;
-        return dx * dy * dz;
-    }
 }
 

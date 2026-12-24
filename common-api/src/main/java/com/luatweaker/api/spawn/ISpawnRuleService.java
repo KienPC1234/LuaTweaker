@@ -4,7 +4,6 @@ import com.luatweaker.api.annotation.LuaDoc;
 import com.luatweaker.api.doc.LuaDocFragments;
 import com.luatweaker.api.vm.ILuaValue;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 
 /**
  * Per-dimension custom spawn handler. The engine only provides the timing:
@@ -59,9 +58,9 @@ public interface ISpawnRuleService {
         params = {LuaDocFragments.Common.DIMENSION_ID},
         returnType = "table"
     )
-    @Nullable
+    @NotNull
     default Object getRules(@NotNull String dimensionId) {
-        return null;
+        return java.util.List.of();
     }
 
     @LuaDoc(

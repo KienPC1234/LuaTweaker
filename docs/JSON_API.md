@@ -58,11 +58,8 @@ local pretty  = Json.Encode(data, true)
 - **Parameters**: `value: any`, `pretty: boolean` (optional, default `false`)
 - **Returns**: `string`
 - **Aliases**: `encode`, `stringify`, `Stringify`
-- **Call syntax**: **must use the colon form** — `Json:Encode(t)`, `Json:Stringify(t)`.
-  When `value` is a table, the binder cannot tell it apart from the implicit
-  `self` of a colon call, so `Json.Encode(t)` is read as `self=t` with a missing
-  argument and fails with `encode requires argument 1`. Scalars are unambiguous,
-  so `Json.Encode(42)` also works.
+- **Call syntax**: both dot and colon forms work for tables and scalars:
+  `Json:Encode(t)`, `Json.Encode(t)`, `Json.Stringify(t)` and `Json.Encode(42)`.
 - **Behavior**:
   - Contiguous 1-based arrays (`1..N`) encode as JSON arrays `[...]`.
   - Key-value tables and empty tables `{}` encode as JSON objects `{...}`.

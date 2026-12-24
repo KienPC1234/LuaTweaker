@@ -3,16 +3,11 @@ package com.luatweaker.common.integration.geckolib;
 import com.luatweaker.integration.geo.GeoModelSpec;
 import com.luatweaker.api.content.IItemBuilder;
 import com.luatweaker.common.content.registrar.ItemRegistrar;
-import net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer;
 import org.jetbrains.annotations.NotNull;
 import software.bernie.geckolib.animatable.GeoItem;
 import software.bernie.geckolib.animatable.client.GeoRenderProvider;
 import software.bernie.geckolib.animatable.instance.AnimatableInstanceCache;
 import software.bernie.geckolib.animation.AnimatableManager;
-import software.bernie.geckolib.animation.AnimationController;
-import software.bernie.geckolib.animation.PlayState;
-import software.bernie.geckolib.animation.RawAnimation;
-import software.bernie.geckolib.renderer.GeoItemRenderer;
 import software.bernie.geckolib.util.GeckoLibUtil;
 
 import java.util.function.Consumer;
@@ -32,13 +27,8 @@ public class LuaGeoItem extends ItemRegistrar.CustomGenericItem implements GeoIt
 
     @Override
     public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
-        controllers.add(new AnimationController<>(this, "controller", 0, state -> {
-            String def = geoSpec.defaultAnimation();
-            if (def != null && !def.isBlank()) {
-                return state.setAndContinue(RawAnimation.begin().thenLoop(def));
-            }
-            return PlayState.STOP;
-        }).receiveTriggeredAnimations());
+        GeoControllerSupport.registerControllers(controllers, this, getGeoSpec(),
+                () -> getBuilder().getGeoKeyframeHandler());
     }
 
     @Override
@@ -48,21 +38,12 @@ public class LuaGeoItem extends ItemRegistrar.CustomGenericItem implements GeoIt
 
     @Override
     public void createGeoRenderer(Consumer<GeoRenderProvider> consumer) {
-        consumer.accept(new GeoRenderProvider() {
-            private GeoItemRenderer<?> renderer;
-
-            @Override
-            public BlockEntityWithoutLevelRenderer getGeoItemRenderer() {
-                if (this.renderer == null) {
-                    this.renderer = new GeoItemRenderer<>(new LuaDynamicGeoModel<>(geoSpec, "item"));
-                }
-                return this.renderer;
-            }
-        });
+        consumer.accept(new GeoRendererSetup.ItemRenderProvider(getGeoSpec(), false));
     }
 
     @NotNull
     public GeoModelSpec getGeoSpec() {
-        return this.geoSpec;
+        GeoModelSpec live = getBuilder().getGeoModel();
+        return live != null ? live : this.geoSpec;
     }
 }

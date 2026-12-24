@@ -1,6 +1,8 @@
 package com.luatweaker.common.content;
 
 import com.luatweaker.api.content.IDatapackService;
+import com.luatweaker.api.log.LogStage;
+import com.luatweaker.api.log.LuaTweakerLog;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.PackType;
 import net.minecraft.server.packs.resources.IoSupplier;
@@ -20,11 +22,18 @@ import java.util.zip.ZipFile;
 
 /**
  * Handles discovery and streaming of assets and data packed into .zip LuaMods.
+ *
+ * <p>Listing only inspects zip entry names; bytes are read lazily when Minecraft
+ * actually requests a resource, so large textures/sounds are never eagerly loaded
+ * during pack discovery.</p>
  */
 final class VirtualPackZipScanner {
 
     private static final String LUAMODS_DIR_NAME = "luamods";
     private static final byte[] EMPTY_BYTES = new byte[0];
+    private static final String LOG_PREFIX = "[VirtualPack] ";
+    private static final String ENTRY_SEPARATOR = "' entry '";
+    private static final String MESSAGE_TAIL = "': ";
 
     private VirtualPackZipScanner() {
     }
@@ -44,23 +53,43 @@ final class VirtualPackZipScanner {
         return Arrays.asList(zips);
     }
 
+    /** True when any zip LuaMod contains the given pack-root-relative path. */
+    static boolean hasEntry(File luaDir, String relativePath) {
+        for (File zipFile : zipFiles(luaDir)) {
+            if (zipHasEntry(zipFile, relativePath)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     @Nullable
     static IoSupplier<InputStream> openZipResource(File luaDir, String relativePath) {
         for (File zipFile : zipFiles(luaDir)) {
-            IoSupplier<InputStream> supplier = findZipSupplier(zipFile, relativePath);
-            if (supplier != null) {
-                return supplier;
+            if (zipHasEntry(zipFile, relativePath)) {
+                return () -> {
+                    byte[] bytes = tryReadZipEntry(zipFile, relativePath);
+                    return new ByteArrayInputStream(bytes != null ? bytes : EMPTY_BYTES);
+                };
             }
         }
         return null;
     }
 
-    private static IoSupplier<InputStream> findZipSupplier(File zipFile, String relativePath) {
-        byte[] bytes = tryReadZipEntry(zipFile, relativePath);
-        return bytes.length > 0 ? () -> new ByteArrayInputStream(bytes) : null;
+    private static boolean zipHasEntry(File zipFile, String entryName) {
+        try (ZipFile zip = new ZipFile(zipFile)) {
+            ZipEntry entry = zip.getEntry(entryName);
+            return entry != null && !entry.isDirectory();
+        } catch (IOException e) {
+            LuaTweakerLog.get().warn(LogStage.SYSTEM,
+                    LOG_PREFIX + "Failed to inspect zip '" + zipFile.getName() + MESSAGE_TAIL
+                            + e.getMessage());
+            return false;
+        }
     }
 
-    private static byte[] tryReadZipEntry(File zipFile, String entryName) {
+    @Nullable
+    static byte[] tryReadZipEntry(File zipFile, String entryName) {
         try (ZipFile zip = new ZipFile(zipFile)) {
             ZipEntry entry = zip.getEntry(entryName);
             if (entry != null && !entry.isDirectory()) {
@@ -68,10 +97,12 @@ final class VirtualPackZipScanner {
                     return in.readAllBytes();
                 }
             }
-        } catch (IOException ignored) {
-            // Ignored on purpose: skip corrupt zip entry.
+        } catch (IOException e) {
+            LuaTweakerLog.get().warn(LogStage.SYSTEM,
+                    LOG_PREFIX + "Failed to read zip '" + zipFile.getName() + ENTRY_SEPARATOR
+                            + entryName + MESSAGE_TAIL + e.getMessage());
         }
-        return EMPTY_BYTES;
+        return null;
     }
 
     static void collectZipNamespaces(File luaDir, PackType type, Set<String> namespaces) {
@@ -94,8 +125,11 @@ final class VirtualPackZipScanner {
                     }
                 }
             }
-        } catch (IOException ignored) {
+        } catch (IOException e) {
             // A corrupt zip must never break pack discovery for every other mod.
+            LuaTweakerLog.get().warn(LogStage.SYSTEM,
+                    LOG_PREFIX + "Skipping unreadable zip '" + zipFile.getName() + MESSAGE_TAIL
+                            + e.getMessage());
         }
     }
 
@@ -117,8 +151,11 @@ final class VirtualPackZipScanner {
                 ZipEntry entry = entries.nextElement();
                 handleZipEntry(zipFile, entry, dirPrefix, namespace, prefix, output, datapackService);
             }
-        } catch (IOException ignored) {
-            // Ignored on purpose: skip corrupt zip.
+        } catch (IOException e) {
+            // A corrupt zip must never break pack discovery for every other mod.
+            LuaTweakerLog.get().warn(LogStage.SYSTEM,
+                    LOG_PREFIX + "Skipping unreadable zip '" + zipFile.getName() + MESSAGE_TAIL
+                            + e.getMessage());
         }
     }
 
@@ -136,12 +173,15 @@ final class VirtualPackZipScanner {
         if (!VirtualPackDirectoryScanner.matchesPrefix(relativePath, prefix)) {
             return;
         }
-        if (datapackService != null && datapackService.getVirtualFiles().containsKey(name)) {
+        if (datapackService != null && datapackService.hasData(name)) {
             return;
         }
         ResourceLocation rl = VirtualPackDirectoryScanner.safeResourceLocation(namespace, relativePath);
         if (rl != null) {
-            output.accept(rl, findZipSupplier(zipFile, name));
+            output.accept(rl, () -> {
+                byte[] bytes = tryReadZipEntry(zipFile, name);
+                return new ByteArrayInputStream(bytes != null ? bytes : EMPTY_BYTES);
+            });
         }
     }
 }

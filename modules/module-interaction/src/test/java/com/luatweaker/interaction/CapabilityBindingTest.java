@@ -102,6 +102,38 @@ class CapabilityBindingTest {
     }
 
     @Test
+    void blockAndWorldDrainFluidAcceptAmountFirstAndOptionalFluidId() {
+        ILuaEngine engine = engineWithBindings();
+        IInteractableBlock mockBlock = new IInteractableBlock() {
+            @Override public String getId() { return "minecraft:furnace"; }
+            @Override public void setId(String id) { }
+            @Override public int getX() { return 12; }
+            @Override public int getY() { return 64; }
+            @Override public int getZ() { return -8; }
+            @Override public String getDimension() { return "minecraft:overworld"; }
+            @Override public boolean breakBlock() { return true; }
+            @Override public boolean useBlock(Object actor) { return true; }
+            @Override public Object getRawBlockState() { return this; }
+        };
+        engine.getGlobalEnvironment().rawset("TestBlock", InteractionLuaBinding.wrapBlock(engine, mockBlock));
+
+        engine.executeStringOrThrow("""
+                assert(TestBlock:DrainFluid(50, 'DOWN') == 125, 'amount+side form failed')
+                assert(TestBlock:DrainFluid('minecraft:water', 75, 'up') == 125, 'fluid+amount+side form failed')
+                assert(World:DrainFluid(4, 5, 6, 200, 'down') == 125, 'world amount-first form failed')
+                assert(World:DrainFluid(4, 5, 6, 'minecraft:water', 25) == 125, 'world fluid form failed')
+                """, "drain_fluid_overloads");
+
+        assertEquals(List.of(
+                        "drainFluid minecraft:overworld 12,64,-8 DOWN fluid=* amount=50",
+                        "drainFluid minecraft:overworld 12,64,-8 UP fluid=minecraft:water amount=75",
+                        "drainFluid minecraft:overworld 4,5,6 DOWN fluid=* amount=200",
+                        "drainFluid minecraft:overworld 4,5,6 null fluid=minecraft:water amount=25"),
+                capability.calls,
+                "both drain-fluid overload orders must reach the capability with the right side and amount");
+    }
+
+    @Test
     void blockInstanceDispatchesCapabilityMethods() {
         ILuaEngine engine = engineWithBindings();
         IInteractableBlock mockBlock = new IInteractableBlock() {

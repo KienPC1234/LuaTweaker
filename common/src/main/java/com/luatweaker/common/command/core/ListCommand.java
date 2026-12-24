@@ -2,8 +2,10 @@ package com.luatweaker.common.command.core;
 
 import com.luatweaker.api.command.ICommandSender;
 import com.luatweaker.api.command.ILuaTweakerCommand;
+import com.luatweaker.common.command.CommandSuggestionSupport;
 import com.luatweaker.core.mod.LuaModManager;
 import com.luatweaker.core.mod.ModSummary;
+import org.jetbrains.annotations.NotNull;
 
 import java.io.File;
 import java.io.IOException;
@@ -45,6 +47,12 @@ public class ListCommand implements ILuaTweakerCommand {
     @Override
     public int getPermissionLevel() {
         return 0;
+    }
+
+    @Override
+    public @NotNull List<String> suggest(@NotNull ICommandSender sender, @NotNull String typedTail) {
+        return CommandSuggestionSupport.completingIndex(typedTail) == 0
+                ? CoreCommandSuggestions.phaseAndModIds(luaRoot) : List.of();
     }
 
     @Override

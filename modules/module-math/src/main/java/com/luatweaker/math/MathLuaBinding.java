@@ -1,5 +1,6 @@
 package com.luatweaker.math;
 
+import com.luatweaker.api.util.IUtilsService;
 import com.luatweaker.api.vm.ILuaEngine;
 import com.luatweaker.api.vm.ILuaTable;
 import com.luatweaker.api.vm.ILuaValue;
@@ -12,7 +13,6 @@ public final class MathLuaBinding {
 
     private static final String NEW_KEY = "new";
     private static final int MIN_ONE_ARG = 1;
-    private static final int MIN_TWO_ARGS = 2;
     private static final int MIN_THREE_ARGS = 3;
 
     private MathLuaBinding() {}
@@ -24,6 +24,7 @@ public final class MathLuaBinding {
         registerInstance(engine);
         registerMathExtensions(engine);
         registerStringExtensions(engine);
+        registerUtils(engine);
         CurveLuaBinding.register(engine);
         Region3LuaBinding.register(engine);
 
@@ -97,15 +98,21 @@ public final class MathLuaBinding {
     private static void registerInstance(ILuaEngine engine) {
         ILuaTable instConstructor = engine.createTable();
         instConstructor.rawset(NEW_KEY, args -> {
-            if (args.length < MIN_TWO_ARGS) {
+            int off = LuaBinder.getOffset(args);
+            if (args.length - off < MIN_ONE_ARG) {
                 throw new IllegalArgumentException("Instance.new requires a className string");
             }
-            String className = args[1].asString();
-            LuaInstance parent = InstanceTables.parseInstanceParent(args);
+            String className = args[off].asString();
+            LuaInstance parent = InstanceTables.parseInstanceParent(args, off + 1);
             LuaInstance inst = new LuaInstance(className, parent);
             return InstanceTables.createInstance(engine, inst);
         });
         engine.registerGlobal("Instance", instConstructor);
+    }
+
+    private static void registerUtils(ILuaEngine engine) {
+        IUtilsService utilsService = new UtilsServiceImpl();
+        LuaBinder.bind(engine, "Utils", utilsService, IUtilsService.class);
     }
 
     private static void registerMathExtensions(ILuaEngine engine) {

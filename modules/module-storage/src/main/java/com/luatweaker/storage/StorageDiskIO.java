@@ -132,8 +132,17 @@ final class StorageDiskIO {
         Map<String, Object> players = StorageBsonCodec.newBsonDocument();
         for (Map.Entry<String, Map<String, Object>> entry : playerStore.entrySet()) {
             String uuid = entry.getKey();
-            Map<String, Object> pDoc = playerDocCache.computeIfAbsent(uuid,
-                    key -> StorageBsonCodec.toDocument(entry.getValue()));
+            Map<String, Object> playerMap = entry.getValue();
+            Map<String, Object> pDoc = playerDocCache.get(uuid);
+            if (pDoc == null) {
+                pDoc = StorageBsonCodec.toDocument(playerMap);
+                // Only cache when the map is still current: a concurrent SetAsync replaces
+                // the copy-on-write map and removes the cache entry, so publishing afterwards
+                // would resurrect a stale document.
+                if (java.util.Objects.equals(playerStore.get(uuid), playerMap)) {
+                    playerDocCache.put(uuid, pDoc);
+                }
+            }
             players.put(uuid, pDoc);
         }
         if (!saveDocument(dir, PLAYER_FILE, players)) {

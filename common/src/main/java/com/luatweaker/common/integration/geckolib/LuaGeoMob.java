@@ -1,17 +1,16 @@
 package com.luatweaker.common.integration.geckolib;
 
+import com.luatweaker.api.content.IEntityBuilder;
 import com.luatweaker.integration.geo.GeoModelSpec;
 import com.luatweaker.common.entity.LuaCustomMob;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.level.Level;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import software.bernie.geckolib.animatable.GeoEntity;
 import software.bernie.geckolib.animatable.instance.AnimatableInstanceCache;
 import software.bernie.geckolib.animation.AnimatableManager;
-import software.bernie.geckolib.animation.AnimationController;
-import software.bernie.geckolib.animation.PlayState;
-import software.bernie.geckolib.animation.RawAnimation;
 import software.bernie.geckolib.util.GeckoLibUtil;
 
 /**
@@ -20,22 +19,20 @@ import software.bernie.geckolib.util.GeckoLibUtil;
 public class LuaGeoMob extends LuaCustomMob implements GeoEntity {
     private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
     private final GeoModelSpec geoSpec;
+    private final IEntityBuilder builder;
 
     @SuppressWarnings({"unchecked", "rawtypes"})
-    public LuaGeoMob(EntityType<?> type, Level level, @NotNull GeoModelSpec geoSpec) {
+    public LuaGeoMob(EntityType<?> type, Level level, @NotNull GeoModelSpec geoSpec,
+                     @Nullable IEntityBuilder builder) {
         super((EntityType<? extends PathfinderMob>) (EntityType) type, level);
         this.geoSpec = geoSpec;
+        this.builder = builder;
     }
 
     @Override
     public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
-        controllers.add(new AnimationController<>(this, "controller", 0, state -> {
-            String def = geoSpec.defaultAnimation();
-            if (def != null && !def.isBlank()) {
-                return state.setAndContinue(RawAnimation.begin().thenLoop(def));
-            }
-            return PlayState.STOP;
-        }).receiveTriggeredAnimations());
+        GeoControllerSupport.registerControllers(controllers, this, getGeoSpec(),
+                builder == null ? null : builder::getGeoKeyframeHandler);
     }
 
     @Override
@@ -45,6 +42,12 @@ public class LuaGeoMob extends LuaCustomMob implements GeoEntity {
 
     @NotNull
     public GeoModelSpec getGeoSpec() {
+        if (this.builder != null) {
+            GeoModelSpec live = this.builder.getGeoModel();
+            if (live != null) {
+                return live;
+            }
+        }
         return this.geoSpec;
     }
 }

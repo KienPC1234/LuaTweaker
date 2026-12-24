@@ -16,8 +16,14 @@ public final class EntityAnimationHelper {
     private EntityAnimationHelper() {
     }
 
+    public static void stopAnimation(@NotNull IEntity entity, @NotNull String animName) {
+        com.luatweaker.api.pal.Platform.getInteraction().stopGeoAnimation(
+                entity, com.luatweaker.common.integration.geckolib.GeoControllerSupport.DEFAULT_CONTROLLER, animName);
+    }
+
     public static void playAnimation(@NotNull IEntity entity, @NotNull String animName, double speed, double transition) {
-        com.luatweaker.api.pal.Platform.getInteraction().triggerGeoAnimation(entity, null, animName, speed, false);
+        com.luatweaker.api.pal.Platform.getInteraction()
+                .triggerGeoAnimation(entity, null, animName, speed, false, transition);
         if (!(entity.getRawEntity() instanceof LivingEntity living)) {
             return;
         }

@@ -105,7 +105,7 @@ public class TweenImpl {
 
     // Called every frame
     public void tick(double deltaTime) {
-        if (state != TweenState.PLAYING) {
+        if (state != TweenState.PLAYING || !Double.isFinite(deltaTime)) {
             return;
         }
         timeElapsed += Math.max(0.0, deltaTime);

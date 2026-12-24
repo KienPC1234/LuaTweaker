@@ -37,6 +37,7 @@ dependencies {
     testImplementation "org.junit.jupiter:junit-jupiter-api:${rootProject.junit_version}"
     testRuntimeOnly "org.junit.jupiter:junit-jupiter-engine:${rootProject.junit_version}"
     testRuntimeOnly "org.junit.platform:junit-platform-launcher"
+    testImplementation "software.bernie.geckolib:geckolib-neoforge-${rootProject.minecraft_version}:${rootProject.geckolib_version}"
     testRuntimeOnly "software.bernie.geckolib:geckolib-neoforge-${rootProject.minecraft_version}:${rootProject.geckolib_version}"
     testRuntimeOnly "io.github.spair:imgui-java-natives-windows:${rootProject.imgui_version}"
     testRuntimeOnly "io.github.spair:imgui-java-natives-linux:${rootProject.imgui_version}"

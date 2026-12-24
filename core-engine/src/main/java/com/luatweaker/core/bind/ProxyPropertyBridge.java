@@ -2,167 +2,64 @@ package com.luatweaker.core.bind;
 
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import org.luava.runtime.LuaException;
-import org.luava.runtime.LuaFunction;
 import org.luava.runtime.LuaNil;
-import org.luava.runtime.LuaState;
+import org.luava.runtime.LuaUserdata;
 import org.luava.runtime.LuaValue;
 
 import java.lang.reflect.Method;
-import java.util.Locale;
 
 /**
- * Property read/write mapping for {@link DynamicJavaProxy}: Lua property
- * accesses become Java getter calls, assignments become setter calls, and
- * exact method names stay invokable.
+ * Shared {@code __index}/{@code __newindex} handlers for {@link DynamicJavaProxy}.
  *
- * <p>Lookup order for a read {@code obj.Key}: boolean {@code isKey} getter,
- * exact method name, decapitalized method name, then {@code getKey} /
- * {@code isKey}. A heuristic match (e.g. {@code "Entity"} to
- * {@code getEntity}) must never become a callable: property access has to
- * yield the value.</p>
+ * <p>Handlers derive the receiver from the userdata argument, consult the cached
+ * per-class target resolver, and delegate invocation to {@link ProxyInvoker}.</p>
  */
 final class ProxyPropertyBridge {
+
+    private static final int MIN_INDEX_ARGS = 2;
+    private static final int MIN_NEWINDEX_ARGS = 3;
+
     private ProxyPropertyBridge() {}
 
-    /** Builds the {@code __index} handler closing over one proxied object. */
-    static LuaFunction indexHandler(@NotNull LuaState state, @NotNull Class<?> clazz,
-            @NotNull Object javaObject) {
-        return LuaFunction.of(args -> {
-            if (args.length < 2 || args[1] == null || args[1].isNil()) {
-                return LuaNil.NIL;
-            }
-            if (JavaMethodResolver.isClassBlocked(state, clazz)) {
-                return LuaNil.NIL;
-            }
-            String key = args[1].toLuaString();
-            if (key.isEmpty()) {
-                return LuaNil.NIL;
-            }
-            LuaValue booleanResult = tryBooleanGetter(state, clazz, javaObject, key);
-            if (booleanResult != null) {
-                return booleanResult;
-            }
-            LuaValue methodResult = tryMethodReference(state, clazz, javaObject, key);
-            if (methodResult != null) {
-                return methodResult;
-            }
-            return tryPropertyGetter(state, clazz, javaObject, key);
-        });
+    static @Nullable LuaValue index(@NotNull LuaValue... args) {
+        if (args.length < MIN_INDEX_ARGS || args[1] == null || args[1].isNil()) {
+            return LuaNil.NIL;
+        }
+        LuaUserdata owner = args[0] instanceof LuaUserdata userdata ? userdata : null;
+        Object instance = owner != null ? owner.getJavaInstance() : null;
+        if (instance == null || JavaMethodResolver.isClassBlocked(null, instance.getClass())) {
+            return LuaNil.NIL;
+        }
+        String key = args[1].toLuaString();
+        return key.isEmpty() ? LuaNil.NIL : dispatchTarget(owner, instance, key);
     }
 
-    /**
-     * @return the getter result, or {@code null} when the key is not a
-     *         {@code isXxx} boolean getter
-     */
-    private static @Nullable LuaValue tryBooleanGetter(@NotNull LuaState state, @NotNull Class<?> clazz,
-            @NotNull Object javaObject, @NotNull String key) {
-        if (key.length() <= 2 || !(key.startsWith("is") || key.startsWith("Is"))) {
-            return null;
+    private static @NotNull LuaValue dispatchTarget(@NotNull LuaUserdata owner, @NotNull Object instance,
+                                                    @NotNull String key) {
+        ProxyTargetResolver.Target target = ProxyTargetResolver.resolveCached(instance.getClass(), key);
+        if (target == null) {
+            return LuaNil.NIL;
         }
-        Method booleanGetter = JavaMethodResolver.findMethodCached(clazz, "is" + key.substring(2));
-        if (booleanGetter == null || booleanGetter.getParameterCount() != 0
-                || !isBooleanReturn(booleanGetter)) {
-            return null;
+        if (target.kind() == ProxyTargetResolver.TargetKind.METHOD) {
+            return ProxyMethodCache.function(owner, instance, target.methodName());
         }
-        try {
-            return DynamicJavaProxy.wrapResultLuava(state, booleanGetter.invoke(javaObject));
-        } catch (ReflectiveOperationException e) {
-            throw LuaFunction.hostError("Error invoking getter for " + key + ": " + e.getMessage(), e);
-        }
+        Method getter = target.method();
+        return getter != null ? ProxyInvoker.invokeGetter(getter, instance, key) : LuaNil.NIL;
     }
 
-    private static boolean isBooleanReturn(@NotNull Method method) {
-        return method.getReturnType() == boolean.class || method.getReturnType() == Boolean.class;
-    }
-
-    /**
-     * @return a wrapped method, an eagerly-resolved property value, or
-     *         {@code null} when the key names no method at all
-     */
-    private static @Nullable LuaValue tryMethodReference(@NotNull LuaState state, @NotNull Class<?> clazz,
-            @NotNull Object javaObject, @NotNull String key) {
-        // Exact method name: a method-call intent (obj:getX() / obj:setX(...)).
-        if (JavaMethodResolver.hasPublicMethodNamed(clazz, key)) {
-            return DynamicJavaProxy.wrapMethod(state, javaObject, key);
+    static @Nullable LuaValue newIndex(@NotNull LuaValue... args) {
+        if (args.length < MIN_NEWINDEX_ARGS || args[1] == null || args[1].isNil()) {
+            return LuaNil.NIL;
         }
-        // PascalCase method name (obj:GetCustomData(...) -> getCustomData(...)).
-        if (!key.isEmpty() && Character.isUpperCase(key.charAt(0))) {
-            String decapitalized = Character.toLowerCase(key.charAt(0)) + key.substring(1);
-            if (JavaMethodResolver.hasPublicMethodNamed(clazz, decapitalized)) {
-                return tryEagerGetter(state, clazz, javaObject, key, decapitalized);
-            }
+        LuaUserdata owner = args[0] instanceof LuaUserdata userdata ? userdata : null;
+        Object instance = owner != null ? owner.getJavaInstance() : null;
+        if (instance == null || JavaMethodResolver.isClassBlocked(null, instance.getClass())) {
+            return LuaNil.NIL;
         }
-        return null;
-    }
-
-    /**
-     * A zero-argument non-void decapitalized method that is not a getter-style
-     * call is read eagerly (property access yields the value, not a callable).
-     */
-    private static @NotNull LuaValue tryEagerGetter(@NotNull LuaState state, @NotNull Class<?> clazz,
-            @NotNull Object javaObject, @NotNull String key, @NotNull String methodName) {
-        Method method = JavaMethodResolver.findMethodCached(clazz, methodName);
-        if (method != null && method.getParameterCount() == 0 && method.getReturnType() != void.class
-                && !key.startsWith("Get") && !key.startsWith("Set")) {
-            try {
-                Object result = method.invoke(javaObject);
-                return result == null ? LuaNil.NIL : DynamicJavaProxy.wrapResultLuava(state, result);
-            } catch (ReflectiveOperationException e) {
-                throw LuaFunction.hostError("Error invoking getter for " + key + ": " + e.getMessage(), e);
-            }
-        }
-        return DynamicJavaProxy.wrapMethod(state, javaObject, methodName);
-    }
-
-    /** Property-to-getter translation ({@code "Health"} to {@code getHealth} / {@code isHealth}). */
-    private static @NotNull LuaValue tryPropertyGetter(@NotNull LuaState state, @NotNull Class<?> clazz,
-            @NotNull Object javaObject, @NotNull String key) {
-        String capitalized = key.substring(0, 1).toUpperCase(Locale.ROOT) + key.substring(1);
-        Method getter = JavaMethodResolver.findMethodCached(clazz, "get" + capitalized);
-        if (getter == null) {
-            getter = JavaMethodResolver.findMethodCached(clazz, "is" + capitalized);
-        }
-        if (getter != null && getter.getParameterCount() == 0) {
-            try {
-                Object result = getter.invoke(javaObject);
-                return result == null ? LuaNil.NIL : DynamicJavaProxy.wrapResultLuava(state, result);
-            } catch (ReflectiveOperationException e) {
-                throw LuaFunction.hostError("Error invoking getter for " + key + ": " + e.getMessage(), e);
-            }
+        String key = args[1].toLuaString();
+        if (!key.isEmpty()) {
+            ProxyPropertySetter.assign(instance.getClass(), instance, key, args[2]);
         }
         return LuaNil.NIL;
-    }
-
-    /** Builds the {@code __newindex} handler closing over one proxied object. */
-    static LuaFunction newIndexHandler(@NotNull LuaState state, @NotNull Class<?> clazz,
-            @NotNull Object javaObject) {
-        return LuaFunction.of(args -> {
-            if (args.length < 3 || args[1] == null || args[1].isNil()) {
-                return LuaNil.NIL;
-            }
-            if (JavaMethodResolver.isClassBlocked(state, clazz)) {
-                return LuaNil.NIL;
-            }
-            String key = args[1].toLuaString();
-            if (key.isEmpty()) {
-                return LuaNil.NIL;
-            }
-            String capitalized = key.substring(0, 1).toUpperCase(Locale.ROOT) + key.substring(1);
-            Method setter = JavaMethodResolver.selectMethod(clazz, "set" + capitalized, args[2]);
-            if (setter == null) {
-                // Fail loudly: a silent no-op made `entity.Owner = x` disappear with no trace.
-                throw new LuaException("No Java setter for property '" + key + "' on "
-                        + clazz.getSimpleName());
-            }
-            try {
-                Object javaArg = LuaCoercion.coerceLuaToJava(args[2], setter.getParameterTypes()[0]);
-                setter.invoke(javaObject, javaArg);
-            } catch (ReflectiveOperationException e) {
-                throw LuaFunction.hostError(
-                    "Error invoking setter for " + key + ": " + e.getMessage(), e);
-            }
-            return LuaNil.NIL;
-        });
     }
 }

@@ -4,6 +4,7 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
 import com.luatweaker.api.log.LogStage;
 import com.luatweaker.api.log.LuaTweakerLog;
@@ -87,8 +88,9 @@ public final class LuaTweakerConfig {
                         INSTANCE.set(loaded);
                     }
                 }
-            } catch (IOException e) {
-                LuaTweakerLog.get().warn(LogStage.SYSTEM, "Failed to load config: " + e.getMessage());
+            } catch (IOException | JsonParseException e) {
+                LuaTweakerLog.get().warn(LogStage.SYSTEM,
+                        "Failed to load config (keeping defaults): " + e.getMessage());
             }
         } finally {
             LOCK.unlock();

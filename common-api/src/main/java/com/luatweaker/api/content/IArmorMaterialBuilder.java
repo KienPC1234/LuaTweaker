@@ -8,7 +8,7 @@ public interface IArmorMaterialBuilder {
     @LuaDoc(description = "Sets the texture layer location (e.g. 'luatweaker:ruby').", params = {"layerPath: string"}, returnType = LuaDocFragments.Builder.I_ARMOR_MATERIAL_BUILDER)
     IArmorMaterialBuilder layer(String layerPath);
 
-    @LuaDoc(description = "Sets armor equip sound event (e.g. 'minecraft:item.armor.equip_diamond').", params = {"soundId: string"}, returnType = LuaDocFragments.Builder.I_ARMOR_MATERIAL_BUILDER)
+    @LuaDoc(description = "Sets armor equip sound event (e.g. 'minecraft:item.armor.equip_diamond').", params = {"soundId: SoundId"}, returnType = LuaDocFragments.Builder.I_ARMOR_MATERIAL_BUILDER)
     IArmorMaterialBuilder equipSound(String soundId);
 
     @LuaDoc(description = "Sets defense value for armor piece ('helmet', 'chestplate', 'leggings', 'boots').", params = {"slot: string", "defense: integer"}, returnType = LuaDocFragments.Builder.I_ARMOR_MATERIAL_BUILDER)

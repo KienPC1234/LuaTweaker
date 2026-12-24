@@ -66,8 +66,20 @@ public interface IPlatformClient extends IPlatformImGui {
      */
     default void activateShaderPost(String chainLocation, String programName) {}
 
-    /** Closes the active post chain, if any. Default: no-op. */
+    /** Closes the active post chain stack, if any. Default: no-op. */
     default void deactivateShaderPost() {}
+
+    /**
+     * Appends a post-chain resource to the active stack (or moves it to the end
+     * if already present) so multiple passes compose in order. Default: no-op.
+     */
+    default void pushShaderPost(String chainLocation, String programName) {}
+
+    /**
+     * Removes one post-chain resource from the active stack without affecting
+     * other active chains. Default: no-op.
+     */
+    default void removeShaderPost(String chainLocation) {}
 
     /**
      * Sets one single-float uniform on the active post chain (mirrors the chain
@@ -84,4 +96,12 @@ public interface IPlatformClient extends IPlatformImGui {
     default void setShaderFloatVec(String uniformName, float... values) {}
 
     default void handleClientSyncData(String dataJson) {}
+
+    /**
+     * Reloads the client resource pack list (textures, models, languages, sounds)
+     * on the client thread. Called by {@code /lt reload resources|all} on an
+     * integrated server; dedicated servers have no client and skip this.
+     * Default: no-op.
+     */
+    default void reloadResources() {}
 }

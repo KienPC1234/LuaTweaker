@@ -61,17 +61,11 @@ public record ModIntegration(@Nullable String entry,
     }
 
     private static @Nullable ModIntegration parseObject(JsonObject obj) {
-        String entry = optString(obj, "entry");
-        String min = optString(obj, "min_version");
-        String max = optString(obj, "max_version");
+        String entry = LuaModManifest.trimmedOrNull(obj, "entry");
+        String min = LuaModManifest.trimmedOrNull(obj, "min_version");
+        String max = LuaModManifest.trimmedOrNull(obj, "max_version");
         if (entry == null && min == null && max == null) { return null; }
         return new ModIntegration(entry, min, max);
-    }
-
-    private static @Nullable String optString(@NotNull JsonObject obj, @NotNull String key) {
-        if (!obj.has(key) || !obj.get(key).isJsonPrimitive()) { return null; }
-        String value = obj.get(key).getAsString().trim();
-        return value.isEmpty() ? null : value;
     }
 
     /** Entry script to load, defaulting to {@code integrations/<id>.lua}. */

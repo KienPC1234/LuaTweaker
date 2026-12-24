@@ -127,7 +127,7 @@ final class VirtualPackDirectoryScanner {
                 String relToNs = nsRoot.relativize(child.toPath()).toString().replace('\\', '/');
                 String virtualKey = type.getDirectory() + "/" + namespace + "/" + relToNs;
                 // Virtual (RAM) content already registered by Lua wins over the file on disk.
-                if (datapackService != null && datapackService.getVirtualFiles().containsKey(virtualKey)) {
+                if (datapackService != null && datapackService.hasData(virtualKey)) {
                     continue;
                 }
                 ResourceLocation rl = safeResourceLocation(namespace, relToNs);

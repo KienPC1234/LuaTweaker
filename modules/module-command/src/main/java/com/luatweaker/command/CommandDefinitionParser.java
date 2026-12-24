@@ -9,10 +9,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.luava.runtime.LuaException;
 
-import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Optional;
-import java.util.Set;
 
 /**
  * Parses the definition table passed to {@code Commands:Register} into an
@@ -58,7 +55,7 @@ final class CommandDefinitionParser {
             if (usage == null) {
                 return null;
             }
-            List<String> aliases = parseAliases(modId, name, definition).orElse(null);
+            List<String> aliases = CommandAliasParser.parseAliases(modId, name, definition).orElse(null);
             if (aliases == null) {
                 return null;
             }
@@ -151,66 +148,8 @@ final class CommandDefinitionParser {
     }
 
     /**
-     * Parses the optional {@code Aliases} table: list of valid paths, deduplicated,
-     * never equal to the primary name. Empty means the registration is rejected
-     * (malformed aliases); an absent field yields an empty list.
-     */
-    static @NotNull Optional<List<String>> parseAliases(
-            @NotNull String modId,
-            @NotNull String name,
-            @NotNull ILuaTable definition
-    ) {
-        ILuaValue aliasesVal = definition.rawget("Aliases");
-        if (aliasesVal == null || aliasesVal.isNil()) {
-            aliasesVal = definition.rawget("aliases");
-        }
-        if (aliasesVal == null || aliasesVal.isNil()) {
-            return Optional.of(List.of());
-        }
-        if (!aliasesVal.isTable()) {
-            LuaTweakerLog.get().error(LogStage.COMMAND,
-                    REGISTER_PREFIX + name + BY_MOD_INFIX + modId + "': 'Aliases' must be a table of strings.");
-            return Optional.empty();
-        }
-
-        Set<String> aliases = new LinkedHashSet<>();
-        ILuaTable aliasesTable = aliasesVal.asTable();
-        int count = aliasesTable.length();
-        if (count == 0) {
-            return Optional.of(List.of());
-        }
-        for (int i = 1; i <= count; i++) {
-            if (!validateAliasEntry(aliasesTable, modId, name, i, aliases)) {
-                return Optional.empty();
-            }
-        }
-        return Optional.of(List.copyOf(aliases));
-    }
-
-    private static boolean validateAliasEntry(@NotNull ILuaTable aliasesTable, @NotNull String modId,
-                                              @NotNull String name, int index, Set<String> aliases) {
-        ILuaValue entryVal = aliasesTable.rawget(index);
-        Object entry = entryVal == null ? null : entryVal.toJavaObject();
-        if (!(entry instanceof String aliasPath) || !CommandPathValidator.isValidPath(aliasPath)) {
-            LuaTweakerLog.get().error(LogStage.COMMAND,
-                    REGISTER_PREFIX + name + BY_MOD_INFIX + modId + "': alias #" + index
-                            + " is not a valid command path.");
-            return false;
-        }
-        if (CommandPathValidator.isReservedPath(aliasPath)) {
-            LuaTweakerLog.get().error(LogStage.COMMAND,
-                    REGISTER_PREFIX + name + BY_MOD_INFIX + modId + "': alias '" + aliasPath + "' is reserved.");
-            return false;
-        }
-        if (!aliasPath.equals(name)) {
-            aliases.add(aliasPath);
-        }
-        return true;
-    }
-
-    /**
      * Parses the optional {@code Suggestions} field: a Lua function
-     * {@code (sender, args) -> table of strings}, or a static table of strings.
+     * {@code (sender, args, rawTail) -> table of strings}, or a static table of strings.
      * Returns null when absent; throws {@link IllegalArgumentException} with a
      * descriptive message when the field is present but invalid (the caller's
      * outer catch turns that into a rejected registration).

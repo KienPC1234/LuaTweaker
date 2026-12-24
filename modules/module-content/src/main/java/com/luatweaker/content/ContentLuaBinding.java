@@ -2,7 +2,6 @@ package com.luatweaker.content;
 
 import com.luatweaker.api.content.IContentService;
 import com.luatweaker.api.content.IDatapackService;
-import com.luatweaker.api.content.IStorageService;
 import com.luatweaker.api.vm.ILuaEngine;
 import com.luatweaker.api.vm.ILuaTable;
 
@@ -12,7 +11,7 @@ public final class ContentLuaBinding {
     }
 
     public static void registerBindings(ILuaEngine engine, IContentService contentService,
-            IStorageService storageService, IDatapackService datapackService) {
+            IDatapackService datapackService) {
         ILuaTable env = engine.getGlobalEnvironment();
 
         ILuaTable startupTable =
@@ -21,11 +20,6 @@ public final class ContentLuaBinding {
         env.rawset("Content", startupTable);
         engine.registerService("Startup", startupTable);
         engine.registerService("Content", startupTable);
-
-        ILuaTable storageTable = ContentStorageBinding.registerStorageBindings(engine, storageService);
-        env.rawset("storage", storageTable);
-        env.rawset("Storage", storageTable);
-        engine.registerService("Storage", storageService);
 
         ILuaTable datapackTable = ContentDatapackBinding.registerDatapackBindings(engine, datapackService);
         // Datapack is ALSO the Lua require target ("LuaTweaker.Datapack") and a

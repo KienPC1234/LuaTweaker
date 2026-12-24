@@ -21,21 +21,6 @@ public class MinecraftWorldgenProvider {
     private final WorldgenServiceImpl worldgenService;
     private final IDatapackService datapackService;
 
-    /** Vanilla placed-feature ids per vanilla ore block (verified in 1.21.1 data). */
-    private static final Map<String, List<String>> VANILLA_ORE_FEATURES = Map.ofEntries(
-            Map.entry("minecraft:coal_ore", List.of("minecraft:ore_coal_upper", "minecraft:ore_coal_lower")),
-            Map.entry("minecraft:iron_ore", List.of("minecraft:ore_iron_upper", "minecraft:ore_iron_middle", "minecraft:ore_iron_small")),
-            Map.entry("minecraft:gold_ore", List.of("minecraft:ore_gold", "minecraft:ore_gold_lower", "minecraft:ore_gold_extra")),
-            Map.entry("minecraft:redstone_ore", List.of("minecraft:ore_redstone", "minecraft:ore_redstone_lower")),
-            Map.entry("minecraft:lapis_ore", List.of("minecraft:ore_lapis", "minecraft:ore_lapis_buried")),
-            Map.entry("minecraft:diamond_ore", List.of("minecraft:ore_diamond", "minecraft:ore_diamond_medium", "minecraft:ore_diamond_large", "minecraft:ore_diamond_buried")),
-            Map.entry("minecraft:emerald_ore", List.of("minecraft:ore_emerald")),
-            Map.entry("minecraft:copper_ore", List.of("minecraft:ore_copper", "minecraft:ore_copper_large")),
-            Map.entry("minecraft:nether_quartz_ore", List.of("minecraft:ore_quartz_nether")),
-            Map.entry("minecraft:nether_gold_ore", List.of("minecraft:ore_gold_nether")),
-            Map.entry("minecraft:ancient_debris", List.of("minecraft:ore_ancient_debris_large", "minecraft:ore_debris_small"))
-    );
-
     public MinecraftWorldgenProvider(@NotNull WorldgenServiceImpl worldgenService, @NotNull IDatapackService datapackService) {
         this.worldgenService = worldgenService;
         this.datapackService = datapackService;
@@ -115,7 +100,7 @@ public class MinecraftWorldgenProvider {
                         + "' (supported: minecraft:overworld, minecraft:the_nether, minecraft:the_end)");
                 continue;
             }
-            String featureId = ore.blockId().replace(":", "_") + "_ore_" + i;
+            String featureId = WorldgenFeatureIds.ore(ore, i);
             datapackService.addData("luatweaker/worldgen/configured_feature/" + featureId + JSON_EXTENSION,
                     WorldgenJson.configuredOre(ore));
             datapackService.addData("luatweaker/worldgen/placed_feature/" + featureId + JSON_EXTENSION,
@@ -132,7 +117,7 @@ public class MinecraftWorldgenProvider {
         int emitted = 0;
         for (int i = 0; i < entries.size(); i++) {
             WorldgenServiceImpl.VegetationEntry veg = entries.get(i);
-            String baseFeatureId = veg.blockId().replace(":", "_") + "_veg_" + i;
+            String baseFeatureId = WorldgenFeatureIds.vegetationBase(veg, i);
             String configuredId = "luatweaker:" + baseFeatureId;
             datapackService.addData("luatweaker/worldgen/configured_feature/" + baseFeatureId + JSON_EXTENSION,
                     buildConfiguredFlowerFeature(veg));
@@ -158,11 +143,11 @@ public class MinecraftWorldgenProvider {
         int applied = 0;
         for (int i = 0; i < removals.size(); i++) {
             WorldgenServiceImpl.OreRemovalEntry removal = removals.get(i);
-            List<String> features = VANILLA_ORE_FEATURES.get(removal.blockId());
-            if (features == null) {
+            List<String> features = worldgenService.resolveRemovalFeatures(removal.blockId());
+            if (features.isEmpty()) {
                 LuaTweakerLog.get().error(LogStage.SYSTEM,
                         "[WorldgenProvider] Cannot remove '" + removal.blockId()
-                        + "': no known vanilla ore features for this block (supported: " + VANILLA_ORE_FEATURES.keySet() + ")");
+                        + "': no removal features registered for this block");
                 continue;
             }
             if (!isSupportedDimension(removal.dimension())) {

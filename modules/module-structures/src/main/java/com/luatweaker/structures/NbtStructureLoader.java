@@ -102,7 +102,8 @@ public final class NbtStructureLoader {
 
     private static void rejectTraversal(@NotNull String templateId, @NotNull String namespace,
                                         @NotNull String path) {
-        if (path.contains("..") || path.contains("\\") || path.startsWith("/") || namespace.contains("/")) {
+        if (path.contains("..") || path.contains("\\") || path.startsWith("/")
+                || namespace.contains("/") || namespace.contains("..")) {
             throw new IllegalArgumentException("template must not contain path traversal, got: " + templateId);
         }
     }

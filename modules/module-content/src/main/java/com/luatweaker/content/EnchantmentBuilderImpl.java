@@ -26,8 +26,12 @@ final class EnchantmentBuilderImpl {
     boolean register() {
         String json = toJson();
         datapack.addData(values.namespace + "/enchantment/" + values.path + ".json", json);
+        java.util.Set<String> allTags = new java.util.LinkedHashSet<>(values.tags);
         if (values.curse) {
-            datapack.addTag("enchantment", "minecraft:curse",
+            allTags.add("minecraft:curse");
+        }
+        for (String tag : allTags) {
+            datapack.addTag("enchantment", tag,
                     java.util.List.of(values.namespace + ":" + values.path));
         }
         LuaTweakerLog.get().info(LogStage.SYSTEM,

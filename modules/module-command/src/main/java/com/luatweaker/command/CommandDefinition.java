@@ -17,10 +17,10 @@ import java.util.List;
  * @param consoleAllowed    whether the server console may run it
  * @param usage             usage hint shown on handler failure
  * @param aliases           extra paths pointing to the same command (already validated, no self-duplicates)
- * @param suggestionProvider Lua function {@code (sender, args) -> table of strings},
- *                          or a static Lua table of strings, or null when no tab completion
+ * @param suggestionProvider Lua function {@code (sender, args, rawTail) -> table of strings},
+ *                          a static Lua table of strings, or null when no tab completion
  * @param engine            the Lua engine the handler belongs to (reloads replace it)
- * @param handler           the Lua handler {@code function(sender, args)}
+ * @param handler           the Lua handler {@code function(sender, args, raw)}
  */
 public record CommandDefinition(
         @NotNull String modId,

@@ -6,6 +6,7 @@ import org.jetbrains.annotations.Nullable;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Reflection scans behind {@link RuntimeRemapper}: exact-name, heuristic and
@@ -17,6 +18,10 @@ import java.util.List;
  */
 final class MethodCandidateCollector {
     private MethodCandidateCollector() {}
+
+    /** Object escape hatches that must never be reached through heuristic name matching. */
+    private static final Set<String> BLOCKED_HEURISTIC_NAMES = Set.of(
+        "getClass", "wait", "notify", "notifyAll", "clone", "finalize");
 
     /** Public methods whose name is exactly {@code methodName}. */
     static @NotNull List<Method> collectExact(@NotNull Class<?> clazz, @NotNull String methodName) {
@@ -31,19 +36,24 @@ final class MethodCandidateCollector {
         return candidates;
     }
 
-    /** Declared methods whose obfuscated name heuristically denotes {@code methodName}. */
+    /** Public methods whose name heuristically denotes {@code methodName} (no private access). */
     static @NotNull List<Method> collectHeuristic(@NotNull Class<?> clazz, @NotNull String methodName) {
         List<Method> candidates = new ArrayList<>();
         for (Class<?> current = clazz; current != null && current != Object.class; current = current.getSuperclass()) {
-            for (Method method : current.getDeclaredMethods()) {
+            for (Method method : current.getMethods()) {
                 if (!method.getName().equals(methodName)
+                        && isHeuristicCandidate(method)
                         && ObfuscationHeuristics.matchesHeuristic(method.getName(), methodName)) {
-                    method.trySetAccessible();
                     candidates.add(method);
                 }
             }
         }
         return candidates;
+    }
+
+    private static boolean isHeuristicCandidate(@NotNull Method method) {
+        return method.getDeclaringClass() != Object.class
+                && !BLOCKED_HEURISTIC_NAMES.contains(method.getName());
     }
 
     /**
@@ -82,7 +92,8 @@ final class MethodCandidateCollector {
                     return method;
                 }
                 candidates.add(method);
-            } else if (ObfuscationHeuristics.matchesHeuristic(method.getName(), baseName)) {
+            } else if (isHeuristicCandidate(method)
+                    && ObfuscationHeuristics.matchesHeuristic(method.getName(), baseName)) {
                 candidates.add(method);
             }
         }

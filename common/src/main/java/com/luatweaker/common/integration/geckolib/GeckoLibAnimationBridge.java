@@ -31,9 +31,14 @@ public final class GeckoLibAnimationBridge {
             @Nullable String controllerName,
             @NotNull String animName,
             double speed,
-            boolean loop
+            boolean loop,
+            double transitionTicks
     ) {
-        return animate(target, controllerName, animName, GeoEntity::triggerAnim, GeoItem::triggerAnim,
+        if (animName.isBlank() || !GeoControllerSupport.isValidPlayback(speed, transitionTicks)) {
+            return false;
+        }
+        String triggerKey = GeoControllerSupport.encodeTrigger(animName, speed, loop, transitionTicks);
+        return animate(target, controllerName, triggerKey, GeoEntity::triggerAnim, GeoItem::triggerAnim,
                 GeoBlockEntity::triggerAnim);
     }
 

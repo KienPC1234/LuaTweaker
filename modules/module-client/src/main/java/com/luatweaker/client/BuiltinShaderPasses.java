@@ -108,15 +108,17 @@ public final class BuiltinShaderPasses {
         all.put("blur", new BuiltinPass("builtin_blur",
                 "uniform float Radius;\n"
                         + MAIN_OPEN
-                        + "    vec2 px = vec2(max(Radius, 0.0)) / ScreenSize;\n"
-                        + "    vec3 c = texture(DiffuseSampler, texCoord).rgb * 0.2270270270;\n"
-                        + "    vec2 o1 = px * 1.3846153846;\n"
-                        + "    vec2 o2 = px * 3.2307692308;\n"
-                        + "    c += texture(DiffuseSampler, texCoord + vec2(o1.x, 0.0)).rgb * 0.3162162162;\n"
-                        + "    c += texture(DiffuseSampler, texCoord - vec2(o1.x, 0.0)).rgb * 0.3162162162;\n"
-                        + "    c += texture(DiffuseSampler, texCoord + vec2(o2.x, 0.0)).rgb * 0.0702702703;\n"
-                        + "    c += texture(DiffuseSampler, texCoord - vec2(o2.x, 0.0)).rgb * 0.0702702703;\n"
-                        + SAMPLE_BASE
+                        + "    vec2 px = vec2(max(Radius, 0.0)) / max(ScreenSize, vec2(1.0));\n"
+                        + "    vec4 base = texture(DiffuseSampler, texCoord);\n"
+                        + "    vec3 c = base.rgb * 0.25;\n"
+                        + "    c += texture(DiffuseSampler, texCoord + vec2(px.x, 0.0)).rgb * 0.125;\n"
+                        + "    c += texture(DiffuseSampler, texCoord - vec2(px.x, 0.0)).rgb * 0.125;\n"
+                        + "    c += texture(DiffuseSampler, texCoord + vec2(0.0, px.y)).rgb * 0.125;\n"
+                        + "    c += texture(DiffuseSampler, texCoord - vec2(0.0, px.y)).rgb * 0.125;\n"
+                        + "    c += texture(DiffuseSampler, texCoord + vec2(px.x, px.y)).rgb * 0.0625;\n"
+                        + "    c += texture(DiffuseSampler, texCoord + vec2(-px.x, px.y)).rgb * 0.0625;\n"
+                        + "    c += texture(DiffuseSampler, texCoord + vec2(px.x, -px.y)).rgb * 0.0625;\n"
+                        + "    c += texture(DiffuseSampler, texCoord + vec2(-px.x, -px.y)).rgb * 0.0625;\n"
                         + "    fragColor = vec4(c, base.a);\n"
                         + BODY_CLOSE,
                 List.of(uniform("radius", "Radius", 3.0, 0.0, 10.0))));
@@ -124,19 +126,19 @@ public final class BuiltinShaderPasses {
                 STRENGTH_UNIFORM
                         + MAIN_OPEN
                         + "    vec2 dir = texCoord - vec2(0.5);\n"
-                        + "    vec3 c = vec3(0.0);\n"
-                        + "    for (int i = 0; i < 8; i++) {\n"
+                        + SAMPLE_BASE
+                        + "    vec3 c = base.rgb;\n"
+                        + "    for (int i = 1; i < 8; i++) {\n"
                         + "        float scale = 1.0 - Strength * 0.15 * (float(i) / 7.0);\n"
                         + "        c += texture(DiffuseSampler, vec2(0.5) + dir * scale).rgb;\n"
                         + "    }\n"
-                        + SAMPLE_BASE
                         + "    fragColor = vec4(c / 8.0, base.a);\n"
                         + BODY_CLOSE,
                 List.of(strength(0.6))));
         all.put("chromaticAberration", new BuiltinPass("builtin_chromatic",
                 "uniform float Offset;\n"
                         + MAIN_OPEN
-                        + "    vec2 px = vec2(Offset) / ScreenSize;\n"
+                        + "    vec2 px = vec2(Offset) / max(ScreenSize, vec2(1.0));\n"
                         + "    float r = texture(DiffuseSampler, texCoord + px).r;\n"
                         + "    float b = texture(DiffuseSampler, texCoord - px).b;\n"
                         + SAMPLE_BASE
@@ -178,9 +180,10 @@ public final class BuiltinShaderPasses {
                 "uniform float Amplitude;\n"
                         + "uniform float Frequency;\n"
                         + MAIN_OPEN
+                        + "    vec2 safeSize = max(ScreenSize, vec2(1.0));\n"
                         + "    vec2 uv = texCoord;\n"
-                        + "    uv.x += sin(uv.y * Frequency + Time * 3.0) * Amplitude / ScreenSize.x;\n"
-                        + "    uv.y += cos(uv.x * Frequency + Time * 2.0) * Amplitude / ScreenSize.y;\n"
+                        + "    uv.x += sin(uv.y * Frequency + Time * 3.0) * Amplitude / safeSize.x;\n"
+                        + "    uv.y += cos(uv.x * Frequency + Time * 2.0) * Amplitude / safeSize.y;\n"
                         + "    fragColor = texture(DiffuseSampler, uv);\n"
                         + BODY_CLOSE,
                 List.of(uniform("amplitude", "Amplitude", 4.0, 0.0, 20.0),

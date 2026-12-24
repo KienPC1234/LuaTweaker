@@ -27,6 +27,8 @@ final class MockRecipeHandler implements InvocationHandler {
     private static final Set<String> CUSTOM_METHODS = Set.of("registerCustom");
     private static final Set<String> SHAPELESS_METHODS = Set.of("addShapeless");
     private static final Set<String> SHAPED_METHODS = Set.of("addShaped");
+    private static final Set<String> ANVIL_METHODS = Set.of("addAnvil");
+    private static final Set<String> BREWING_METHODS = Set.of("addBrewing");
 
     final List<String> removedOutputs = new ArrayList<>();
     final List<String> removedInputs = new ArrayList<>();
@@ -38,6 +40,8 @@ final class MockRecipeHandler implements InvocationHandler {
     final List<String> replacedInputs = new ArrayList<>();
     final List<String> replacedOutputs = new ArrayList<>();
     final List<String> customRecipes = new ArrayList<>();
+    final List<String> addedAnvils = new ArrayList<>();
+    final List<String> addedBrewings = new ArrayList<>();
     final Map<String, List<String>> removalSinks = new ConcurrentHashMap<>();
     final Map<String, List<String>> replacementSinks = new ConcurrentHashMap<>();
 
@@ -81,6 +85,17 @@ final class MockRecipeHandler implements InvocationHandler {
         }
         if (CUSTOM_METHODS.contains(name)) {
             customRecipes.add(safeArgs[0] + "|" + safeArgs[1] + "|" + safeArgs[2]);
+            return null;
+        }
+        if (ANVIL_METHODS.contains(name)) {
+            ItemCount output = (ItemCount) safeArgs[1];
+            addedAnvils.add(safeArgs[0] + ARROW + output.itemId() + "x" + output.count()
+                    + " cost=" + safeArgs[4]);
+            return null;
+        }
+        if (BREWING_METHODS.contains(name)) {
+            addedBrewings.add(safeArgs[0] + "|" + safeArgs[1] + "|" + safeArgs[2] + "|"
+                    + (IngredientWrapper) safeArgs[3]);
             return null;
         }
         return null;

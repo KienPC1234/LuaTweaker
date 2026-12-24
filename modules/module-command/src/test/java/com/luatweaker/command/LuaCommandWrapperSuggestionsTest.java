@@ -29,6 +29,21 @@ class LuaCommandWrapperSuggestionsTest {
         }
         """;
     private static final String PLAIN_DEF = "{ Handler = function() end }";
+    private static final String RAW_DEF = """
+        { Suggestions = function(sender, args, raw)
+            _G._suggestRaw = raw
+            return { 'alpha' }
+          end,
+          Handler = function() end
+        }
+        """;
+    private static final String MIXED_DEF = """
+        { Suggestions = function(sender, args)
+            return { 'valid', 42, true, { nested = true } }
+          end,
+          Handler = function() end
+        }
+        """;
 
     @BeforeEach
     void setUp() {
@@ -73,10 +88,26 @@ class LuaCommandWrapperSuggestionsTest {
     }
 
     @Test
+    void functionSuggestionReceivesRawTail() {
+        SuggestRun run = CommandWrapperFixture.suggest(SHOP_BUY, RAW_DEF, TYPED_TAIL);
+
+        assertEquals(TYPED_TAIL, CommandWrapperFixture.globalString(run.engine(), "_suggestRaw"),
+            "the suggestion function must receive the exact typed tail as its third argument");
+    }
+
+    @Test
     void commandWithoutSuggestionsReturnsEmptyList() {
         SuggestRun run = CommandWrapperFixture.suggest(PLAIN, PLAIN_DEF, "x");
 
         assertTrue(run.suggestions().isEmpty(),
             "a command with no Suggestions provider must complete with an empty list");
+    }
+
+    @Test
+    void nonStringSuggestionEntriesAreIgnored() {
+        SuggestRun run = CommandWrapperFixture.suggest(HELLO, MIXED_DEF, "x");
+
+        assertEquals(List.of("valid"), run.suggestions(),
+            "dynamic suggestion tables must only keep string entries instead of coercing other types");
     }
 }

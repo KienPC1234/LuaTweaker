@@ -21,7 +21,7 @@ public final class LuaTweakerLog {
 
     /** Register the concrete logger implementation (called once at mod init). */
     public static void set(ILuaTweakerLog logger) {
-        INSTANCE.set(logger);
+        INSTANCE.set(logger != null ? logger : new NoOpLog());
     }
 
     /** @return the active log implementation, never {@code null}. */

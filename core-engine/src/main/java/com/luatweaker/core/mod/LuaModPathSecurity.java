@@ -3,6 +3,7 @@ package com.luatweaker.core.mod;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.Files;
 import java.io.IOException;
@@ -94,18 +95,16 @@ public final class LuaModPathSecurity {
 
     /**
      * Lexical normalization does not stop a mod from placing a symlink inside
-     * its directory that points outside. Check the real path when the target
-     * exists, and otherwise check the nearest existing parent.
+     * its directory that points outside. Resolve the nearest component that
+     * exists (including dangling symlinks, which {@link Files#exists} hides
+     * because it follows links) and require its real target to stay inside
+     * the root.
      */
     private static void checkNoSymlinkEscape(@NotNull Path normalizedRoot, @NotNull Path candidate,
             @NotNull String relativePath) {
         try {
             Path realRoot = normalizedRoot.toRealPath();
-            Path existing = candidate;
-            while (existing != null && !Files.exists(existing)) {
-                existing = existing.getParent();
-            }
-            if (existing != null && !existing.toRealPath().startsWith(realRoot)) {
+            if (!resolveContainmentTarget(candidate).startsWith(realRoot)) {
                 throw new IllegalArgumentException(
                         "LuaMod path follows a symlink outside its root: " + relativePath);
             }
@@ -113,4 +112,31 @@ public final class LuaModPathSecurity {
             throw new IllegalArgumentException("Unable to validate LuaMod path: " + relativePath, e);
         }
     }
+
+    /** Resolves symlinks (including dangling ones) along {@code path} without requiring it to exist. */
+    private static Path resolveContainmentTarget(@NotNull Path path) throws IOException {
+        Path current = path.toAbsolutePath().normalize();
+        for (int depth = 0; depth < MAX_SYMLINK_DEPTH; depth++) {
+            Path existing = current;
+            while (existing != null && !Files.exists(existing, LinkOption.NOFOLLOW_LINKS)) {
+                existing = existing.getParent();
+            }
+            if (existing == null) {
+                return current;
+            }
+            if (Files.isSymbolicLink(existing)) {
+                Path target = Files.readSymbolicLink(existing);
+                Path resolvedTarget = (target.isAbsolute() ? target : existing.getParent().resolve(target))
+                        .normalize();
+                Path remainder = existing.relativize(current);
+                current = resolvedTarget.resolve(remainder).normalize();
+            } else {
+                Path realExisting = existing.toRealPath();
+                return realExisting.resolve(existing.relativize(current)).normalize();
+            }
+        }
+        throw new IOException("Too many levels of symbolic links while validating LuaMod path");
+    }
+
+    private static final int MAX_SYMLINK_DEPTH = 32;
 }

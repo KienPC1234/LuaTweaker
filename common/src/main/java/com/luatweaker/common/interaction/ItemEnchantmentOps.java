@@ -15,7 +15,6 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Enchantment read/write for one item stack. Extracted from the item facade so the facade keeps
@@ -36,7 +35,7 @@ final class ItemEnchantmentOps {
             return Map.of();
         }
         ItemEnchantments enchantments = EnchantmentHelper.getEnchantmentsForCrafting(stack);
-        Map<String, Integer> result = new ConcurrentHashMap<>();
+        var result = new java.util.LinkedHashMap<String, Integer>();
         for (Holder<Enchantment> holder : enchantments.keySet()) {
             String id = holder.unwrapKey()
                     .map(key -> key.location().toString())
@@ -53,7 +52,8 @@ final class ItemEnchantmentOps {
             return 0;
         }
         Holder.Reference<Enchantment> holder = find(enchantmentId);
-        return holder == null ? 0 : EnchantmentHelper.getItemEnchantmentLevel(holder, stack);
+        return holder == null ? 0
+                : EnchantmentHelper.getEnchantmentsForCrafting(stack).getLevel(holder);
     }
 
     boolean apply(@NotNull ItemStack stack, @NotNull String enchantmentId, int level) {

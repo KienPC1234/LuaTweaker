@@ -4,6 +4,7 @@ import com.luatweaker.api.command.ICommandSender;
 import com.luatweaker.api.command.ILuaTweakerCommand;
 import com.luatweaker.api.log.LogStage;
 import com.luatweaker.api.log.LuaTweakerLog;
+import com.luatweaker.common.command.CommandSuggestionSupport;
 import com.luatweaker.common.command.MinecraftCommandSender;
 import com.luatweaker.common.network.OpenGuiEditorPayload;
 import net.minecraft.commands.CommandSourceStack;
@@ -12,6 +13,8 @@ import net.minecraft.server.level.ServerPlayer;
 import dev.architectury.networking.NetworkManager;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+
+import java.util.List;
 
 /**
  * /luatweaker gui [title] [width] [height]
@@ -46,6 +49,12 @@ public class GuiCommand implements ILuaTweakerCommand {
     @Override
     public boolean isConsoleAllowed() {
         return false;
+    }
+
+    @Override
+    public @NotNull List<String> suggest(@NotNull ICommandSender sender, @NotNull String typedTail) {
+        return CommandSuggestionSupport.completingIndex(typedTail) == 0
+                ? CoreCommandSuggestions.GUI_MODES : List.of();
     }
 
     @Override

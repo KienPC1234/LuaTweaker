@@ -8,7 +8,6 @@ import com.luatweaker.client.ClientServiceImpl;
 import com.luatweaker.content.ContentLuaBinding;
 import com.luatweaker.content.ContentServiceImpl;
 import com.luatweaker.content.DatapackServiceImpl;
-import com.luatweaker.content.StorageServiceImpl;
 import com.luatweaker.entities.AIGoalLuaBinding;
 import com.luatweaker.events.EventLuaBinding;
 import com.luatweaker.interaction.InteractionLuaBinding;
@@ -54,12 +53,11 @@ public final class LuaServiceBootstrap {
     public static void registerAllServices(
             @NotNull ILuaEngine engine,
             @NotNull ContentServiceImpl contentService,
-            @NotNull StorageServiceImpl storageService,
             @NotNull DatapackServiceImpl datapackService,
             @NotNull CommonRecipeManager recipeManager
     ) {
         // 1. Content & Datapack Services
-        ContentLuaBinding.registerBindings(engine, contentService, storageService, datapackService);
+        ContentLuaBinding.registerBindings(engine, contentService, datapackService);
 
         // 2. Entities & AI Goals
         com.luatweaker.entities.EntitiesLuaBinding.registerBindings(engine);
@@ -152,6 +150,7 @@ public final class LuaServiceBootstrap {
                 ? new com.luatweaker.client.HeadlessGuiService()
                 : new com.luatweaker.common.client.MinecraftGuiService();
 
+        engine.registerService("GuiServiceImpl", guiService);
         ClientLuaBinding.registerBindings(engine, clientService, keyBindService, guiService);
 
         // 10c. Screen-space shader effects (named camera/overlay effects + custom

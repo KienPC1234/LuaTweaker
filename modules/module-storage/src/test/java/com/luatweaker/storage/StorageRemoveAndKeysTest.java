@@ -90,6 +90,28 @@ class StorageRemoveAndKeysTest extends StorageTestSupport {
     }
 
     @Test
+    void settingLuaNilRemovesWorldKey() {
+        try (StorageServiceImpl service = newService()) {
+            IRobloxStorageService.IDataStore world = service.GetWorldStorage();
+            world.SetAsync(KEY_DROP, 5);
+            world.SetAsync(KEY_DROP, engine.nilValue());
+            Assertions.assertNull(world.GetAsync(KEY_DROP),
+                    "setting a world key to Lua nil must remove it instead of throwing NPE");
+        }
+    }
+
+    @Test
+    void settingLuaNilRemovesSessionKey() {
+        try (StorageServiceImpl service = newService()) {
+            IRobloxStorageService.IDataStore session = service.GetSessionStorage();
+            session.SetAsync(KEY_DROP, 6);
+            session.SetAsync(KEY_DROP, engine.nilValue());
+            Assertions.assertNull(session.GetAsync(KEY_DROP),
+                    "setting a session key to Lua nil must remove it instead of throwing NPE");
+        }
+    }
+
+    @Test
     void untouchedPlayerStoreHasNoKeys() {
         try (StorageServiceImpl service = newService()) {
             Assertions.assertTrue(service.GetPlayerStorage("uuid-keys").GetKeys().isEmpty(),

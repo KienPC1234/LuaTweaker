@@ -49,7 +49,7 @@ final class ContentEnchantmentBinding {
             ILuaTable table = bindBuilder(engine, builder);
             ContentBindingSupport.invokeBuilderCallback(engine, "enchantment", id, callback, table);
             builder.register();
-            return null;
+            return engine.nilValue();
         });
         startupTable.rawset("registerEnchantment", startupTable.rawget("createEnchantment"));
     }
@@ -126,8 +126,23 @@ final class ContentEnchantmentBinding {
             config.exclusiveSet = args[off].asString();
             return table;
         });
+        table.rawset("exclusiveWith", table.rawget("exclusiveSet"));
+        table.rawset("ExclusiveWith", table.rawget("exclusiveSet"));
+        ContentBindingSupport.bindMethod(table, "tag", args -> {
+            int off = LuaBinder.getOffset(args);
+            ContentBindingSupport.requireArgs(args, off, 1, "enchantment:tag");
+            addTags(config, args[off], "enchantment:tag");
+            return table;
+        });
+        ContentBindingSupport.bindMethod(table, "tags", args -> {
+            int off = LuaBinder.getOffset(args);
+            ContentBindingSupport.requireArgs(args, off, 1, "enchantment:tags");
+            addTags(config, args[off], "enchantment:tags");
+            return table;
+        });
         ContentBindingSupport.bindMethod(table, "damage", args -> {
             int off = LuaBinder.getOffset(args);
+            ContentBindingSupport.requireArgs(args, off, 1, "enchantment:damage");
             double base = args[off].asDouble();
             double perLevel = ContentBindingSupport.hasMinArgs(args, off, 2) ? args[off + 1].asDouble() : 0.0;
             EnchantmentJsonConverter.addValueEffect(config.effects, "minecraft:damage", base, perLevel);
@@ -135,6 +150,7 @@ final class ContentEnchantmentBinding {
         });
         ContentBindingSupport.bindMethod(table, "damageProtection", args -> {
             int off = LuaBinder.getOffset(args);
+            ContentBindingSupport.requireArgs(args, off, 1, "enchantment:damageProtection");
             double base = args[off].asDouble();
             double perLevel = ContentBindingSupport.hasMinArgs(args, off, 2) ? args[off + 1].asDouble() : 0.0;
             EnchantmentJsonConverter.addValueEffect(config.effects, "minecraft:damage_protection", base, perLevel);
@@ -142,7 +158,10 @@ final class ContentEnchantmentBinding {
         });
         ContentBindingSupport.bindMethod(table, "knockback", args -> {
             int off = LuaBinder.getOffset(args);
-            EnchantmentJsonConverter.addValueEffect(config.effects, "minecraft:knockback", args[off].asDouble(), 0.0);
+            ContentBindingSupport.requireArgs(args, off, 1, "enchantment:knockback");
+            double base = args[off].asDouble();
+            double perLevel = ContentBindingSupport.hasMinArgs(args, off, 2) ? args[off + 1].asDouble() : 0.0;
+            EnchantmentJsonConverter.addValueEffect(config.effects, "minecraft:knockback", base, perLevel);
             return table;
         });
         ContentBindingSupport.bindMethod(table, "curse", args -> {
@@ -151,7 +170,12 @@ final class ContentEnchantmentBinding {
             return table;
         });
         ContentBindingSupport.bindMethod(table, "effects", args -> {
-            ILuaValue val = args[LuaBinder.getOffset(args)];
+            int off = LuaBinder.getOffset(args);
+            ContentBindingSupport.requireArgs(args, off, 1, "enchantment:effects");
+            ILuaValue val = args[off];
+            if (val == null || val.isNil()) {
+                throw new IllegalArgumentException("enchantment:effects requires a table or JSON string");
+            }
             JsonObject incoming = val.isTable()
                     ? EnchantmentJsonConverter.convertTableToJsonObject(val.asTable())
                     : readEffects(val.asString());
@@ -161,11 +185,33 @@ final class ContentEnchantmentBinding {
             return table;
         });
         ContentBindingSupport.bindMethod(table, "toJson", args -> engine.wrapString(builder.toJson()));
-        table.rawset("Register", args -> {
-            builder.register();
-            return table;
-        });
+        ContentBuilderMethods.bindRegister(table, builder::register);
         return table;
+    }
+
+    private static void addTags(EnchantmentConfig config, ILuaValue value, String usage) {
+        if (value == null || value.isNil()) {
+            throw new IllegalArgumentException(usage + " requires enchantment tag ids");
+        }
+        if (value.isTable()) {
+            ILuaTable tags = value.asTable();
+            int length = tags.length();
+            if (length == 0) {
+                throw new IllegalArgumentException(usage + " requires at least one enchantment tag id");
+            }
+            for (int index = 1; index <= length; index++) {
+                config.addTag(readTag(tags.rawget(index), usage));
+            }
+            return;
+        }
+        config.addTag(readTag(value, usage));
+    }
+
+    private static String readTag(ILuaValue value, String usage) {
+        if (value == null || value.isNil() || !value.isString()) {
+            throw new IllegalArgumentException(usage + " tag ids must be strings");
+        }
+        return value.asString();
     }
 
     private static List<String> readSlots(ILuaValue value) {

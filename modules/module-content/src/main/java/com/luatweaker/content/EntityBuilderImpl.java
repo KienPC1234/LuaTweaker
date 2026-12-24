@@ -151,7 +151,8 @@ public class EntityBuilderImpl implements IEntityBuilder {
 
     @Override
     public IEntityBuilder renderScale(double scale) {
-        if (scale <= RENDER_SCALE_MIN_EXCLUSIVE || scale > RENDER_SCALE_MAX_INCLUSIVE) {
+        if (!Double.isFinite(scale) || scale <= RENDER_SCALE_MIN_EXCLUSIVE
+                || scale > RENDER_SCALE_MAX_INCLUSIVE) {
             throw new IllegalArgumentException(ENTITY_MSG_PREFIX + id + "' renderScale must be in (0, 16], got: " + scale);
         }
         this.renderScaleValue = scale;
@@ -424,15 +425,49 @@ public class EntityBuilderImpl implements IEntityBuilder {
     @Override public @Nullable EntityTickHandler getOnTickHandler() { return onTickHandler; }
     @Override public @Nullable EntityHurtHandler getOnHurtHandler() { return onHurtHandler; }
     @Override public @Nullable EntityDeathHandler getOnDeathHandler() { return onDeathHandler; }
-    private com.luatweaker.integration.geo.GeoModelSpec geoModelSpec;
+    private final GeoBuilderState geoState = new GeoBuilderState();
 
     @Override
-    public IEntityBuilder geoModel(String modelPath, String texturePath, String animationPath, @Nullable String defaultAnimation) {
-        this.geoModelSpec = new com.luatweaker.integration.geo.GeoModelSpec(modelPath, texturePath, animationPath, defaultAnimation);
+    public IEntityBuilder geoModel(String modelPath, String texturePath, String animationPath,
+            @Nullable String defaultAnimation) {
+        geoState.geoModel(modelPath, texturePath, animationPath, defaultAnimation);
+        return this;
+    }
+
+    @Override
+    public IEntityBuilder geoController(String name, @Nullable String defaultAnimation, int transitionTicks) {
+        geoState.controller(name, defaultAnimation, transitionTicks);
+        return this;
+    }
+
+    @Override
+    public IEntityBuilder geoGlow(boolean enabled) {
+        geoState.glow(enabled);
+        return this;
+    }
+
+    @Override
+    public IEntityBuilder geoScale(double scale) {
+        geoState.scale(scale, scale);
+        return this;
+    }
+
+    @Override
+    public IEntityBuilder geoScale(double width, double height) {
+        geoState.scale(width, height);
+        return this;
+    }
+
+    @Override
+    public IEntityBuilder onGeoKeyframe(com.luatweaker.api.interaction.GeoKeyframeHandler handler) {
+        geoState.keyframeHandler(handler);
         return this;
     }
 
     @Override public @Nullable EntityInteractHandler getOnInteractHandler() { return onInteractHandler; }
     @Override public String getCreativeTab() { return creativeTabId; }
-    @Override @Nullable public com.luatweaker.integration.geo.GeoModelSpec getGeoModel() { return geoModelSpec; }
+    @Override @Nullable public com.luatweaker.integration.geo.GeoModelSpec getGeoModel() { return geoState.getSpec(); }
+    @Override @Nullable public com.luatweaker.api.interaction.GeoKeyframeHandler getGeoKeyframeHandler() {
+        return geoState.getKeyframeHandler();
+    }
 }

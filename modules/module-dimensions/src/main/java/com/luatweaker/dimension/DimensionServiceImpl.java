@@ -636,23 +636,12 @@ public class DimensionServiceImpl implements IDimensionService {
         if (cfg == null || cfg.biomes().isEmpty()) {
             return null;
         }
-        int cellSize = cfg.biomeSize();
-        int cellX = Math.floorDiv(x, cellSize);
-        int cellZ = Math.floorDiv(z, cellSize);
-        long hash = (cellX * 0x9E3779B97F4A7C15L) ^ (cellZ * 0xBF58476D1CE4E5B9L);
-        hash ^= hash >>> 32;
-        int total = 0;
-        for (DimensionConfig.BiomeEntry entry : cfg.biomes()) {
-            total += entry.weight();
+        List<DimensionConfig.BiomeEntry> biomes = cfg.biomes();
+        int[] weights = new int[biomes.size()];
+        for (int i = 0; i < biomes.size(); i++) {
+            weights[i] = biomes.get(i).weight();
         }
-        int roll = (int) ((hash & 0x7FFFFFFFFFFFFFFFL) % Math.max(1, total));
-        for (DimensionConfig.BiomeEntry entry : cfg.biomes()) {
-            roll -= entry.weight();
-            if (roll < 0) {
-                return entry.id();
-            }
-        }
-        return cfg.biomes().get(0).id();
+        return biomes.get(BiomeWeightPicker.pickIndex(x, z, cfg.biomeSize(), weights)).id();
     }
 
     /**

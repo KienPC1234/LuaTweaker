@@ -23,6 +23,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class TweenFailureLoggingTest {
 
+    private static final String VALUE_KEY = "Value";
+
     /** Test double that records WARNING entries only; all other levels are intentionally ignored. */
     private static final class CapturingLog implements ILuaTweakerLog {
         final List<String> warnings = new ArrayList<>();
@@ -69,7 +71,7 @@ class TweenFailureLoggingTest {
         LuaTweakerLog.set(capture);
         engine = LuaEngineFactory.create(false);
         instance = engine.createTable();
-        instance.rawset("Value", engine.wrapNumber(0.0));
+        instance.rawset(VALUE_KEY, engine.wrapNumber(0.0));
     }
 
     @AfterEach
@@ -88,7 +90,7 @@ class TweenFailureLoggingTest {
         tweenInfo.rawset("EasingDirection", engine.wrapString("NO_SUCH_DIRECTION"));
 
         ILuaTable properties = engine.createTable();
-        properties.rawset("Value", engine.wrapNumber(10.0));
+        properties.rawset(VALUE_KEY, engine.wrapNumber(10.0));
 
         TweenImpl tween = new TweenImpl(engine, instance, tweenInfo, properties);
         tween.play();
@@ -115,7 +117,22 @@ class TweenFailureLoggingTest {
     @Test
     void invalidEnumsFallBackToLinearOut() {
         runTweenWithInvalidEnums();
-        assertEquals(5.0, instance.rawget("Value").asDouble(), 1e-9,
+        assertEquals(5.0, instance.rawget(VALUE_KEY).asDouble(), 1e-9,
                 "invalid enums must fall back to LINEAR/OUT interpolation (halfway after 0.5s)");
+    }
+
+    @Test
+    void nanDeltaTimeDoesNotPoisonTheTargetValue() {
+        ILuaTable tweenInfo = engine.createTable();
+        tweenInfo.rawset("Duration", engine.wrapNumber(1.0));
+        ILuaTable properties = engine.createTable();
+        properties.rawset(VALUE_KEY, engine.wrapNumber(10.0));
+        TweenImpl tween = new TweenImpl(engine, instance, tweenInfo, properties);
+
+        tween.play();
+        tween.tick(Double.NaN);
+
+        assertEquals(0.0, instance.rawget(VALUE_KEY).asDouble(), 1e-9,
+                "a NaN frame delta must not write NaN into the target table");
     }
 }

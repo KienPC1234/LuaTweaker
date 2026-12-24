@@ -47,7 +47,7 @@ final class WorldgenJsonBuilder {
             +       "\"type\":\"minecraft:simple_block\","
             +       "\"config\":{\"to_place\":{"
             +         "\"type\":\"minecraft:simple_state_provider\","
-            +         "\"state\":{\"Name\":\"" + WorldgenJson.escapeJson(veg.blockId()) + "\"}"
+            +         "\"state\":{\"Name\":\"" + WorldgenJsonText.escapeJson(veg.blockId()) + "\"}"
             +       "}}"
             +     "},"
             +     "\"placement\":[{\"type\":\"minecraft:block_predicate_filter\","
@@ -97,7 +97,7 @@ final class WorldgenJsonBuilder {
                 + (isBiased(placement.heightType()) ? ",\"inner\":" + placement.inner() : "")
                 + "}";
         return "{"
-            + "\"feature\":\"" + WorldgenJson.escapeJson(featureRef) + QUOTE_COMMA
+            + "\"feature\":\"" + WorldgenJsonText.escapeJson(featureRef) + QUOTE_COMMA
             + "\"placement\":["
             +   frequency + COMMA
             +   "{\"type\":\"minecraft:in_square\"},"
@@ -140,7 +140,7 @@ final class WorldgenJsonBuilder {
      * Stone/nether shapes verified against the client jar; end follows the provider convention.
      */
     private static @NotNull List<String> rockTargets(@NotNull String block, @NotNull String replace) {
-        String state = "\"state\":{\"Name\":\"" + WorldgenJson.escapeJson(block) + "\"}";
+        String state = "\"state\":{\"Name\":\"" + WorldgenJsonText.escapeJson(block) + "\"}";
         return switch (replace) {
             case "nether" -> List.of(
                     "{\"target\":{\"predicate_type\":\"minecraft:block_match\","
@@ -159,4 +159,5 @@ final class WorldgenJsonBuilder {
     private static boolean isBiased(@NotNull String heightType) {
         return "biased_to_bottom".equals(heightType) || "very_biased_to_bottom".equals(heightType);
     }
+
 }

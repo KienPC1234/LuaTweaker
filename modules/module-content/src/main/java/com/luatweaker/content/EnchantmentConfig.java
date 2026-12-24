@@ -19,6 +19,11 @@ final class EnchantmentConfig {
     private static final int DEFAULT_MAX_COST_BASE = 21;
     private static final int DEFAULT_ANVIL_COST = 1;
     private static final String DEFAULT_SLOT = "MAINHAND";
+    private static final String DEFAULT_NAMESPACE = "luatweaker";
+    private static final String TAG_PREFIX = "#";
+    private static final String VANILLA_NAMESPACE = "minecraft";
+    private static final String NAMESPACE_PATTERN = "[a-z0-9_.-]+";
+    private static final String PATH_PATTERN = "[a-z0-9/._-]+";
 
     final String namespace;
     final String path;
@@ -37,15 +42,45 @@ final class EnchantmentConfig {
     List<String> slots = List.of(DEFAULT_SLOT);
     String exclusiveSet;
     boolean curse;
+    final java.util.Set<String> tags = new java.util.LinkedHashSet<>();
     JsonObject effects = new JsonObject();
 
     EnchantmentConfig(@NotNull String id) {
         if (id == null || id.isBlank()) {
             throw new IllegalArgumentException("Enchantment id must not be blank");
         }
-        String[] parts = parseId(id);
+        String[] parts = parseId(id.trim());
+        validateResourceParts(parts[0], parts[1]);
         this.namespace = parts[0];
         this.path = parts[1];
+    }
+
+    static void validateResourceParts(@NotNull String namespace, @NotNull String path) {
+        requireSegment(namespace, "namespace", NAMESPACE_PATTERN);
+        requireSegment(path, "path", PATH_PATTERN);
+    }
+
+    private static void requireSegment(String value, String label, String pattern) {
+        if (value == null || value.isEmpty() || !value.matches(pattern)) {
+            throw new IllegalArgumentException(
+                    "Enchantment " + label + " is not a valid resource id segment: '" + value + "'");
+        }
+    }
+
+    void addTag(@NotNull String rawTag) {
+        String tag = rawTag.trim();
+        if (tag.startsWith(TAG_PREFIX)) {
+            tag = tag.substring(TAG_PREFIX.length());
+        }
+        if (tag.isEmpty()) {
+            throw new IllegalArgumentException("Enchantment tag id must not be blank");
+        }
+        if (!tag.contains(":")) {
+            tag = VANILLA_NAMESPACE + ":" + tag;
+        }
+        int colon = tag.indexOf(':');
+        validateResourceParts(tag.substring(0, colon), tag.substring(colon + 1));
+        tags.add(tag);
     }
 
     EnchantmentJson.Spec toSpec() {
@@ -65,9 +100,9 @@ final class EnchantmentConfig {
 
     private static String[] parseId(String raw) {
         int colon = raw.indexOf(':');
-        if (colon > 0 && colon < raw.length() - 1) {
+        if (colon >= 0) {
             return new String[] { raw.substring(0, colon), raw.substring(colon + 1) };
         }
-        return new String[] { "luatweaker", raw };
+        return new String[] { DEFAULT_NAMESPACE, raw };
     }
 }

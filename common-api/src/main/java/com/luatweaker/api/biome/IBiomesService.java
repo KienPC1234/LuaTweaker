@@ -20,7 +20,7 @@ public interface IBiomesService {
         description = "Add an entity spawn entry to a biome's spawners (e.g. crystal_golem spawns only in crystal_plains). The biome must already exist in the virtual datapack — create it with Define first; unknown ids fail fast instead of shadowing vanilla biomes.",
         params = {"biomeId: string - e.g. 'luatweaker:crystal_plains'",
                   "category: string - 'monster', 'creature', 'ambient', 'water_creature', 'misc' (default 'monster')",
-                  "entity: string - entity id",
+                  "entity: EntityId - entity id",
                   "weight: number (default 10)",
                   "minCount: number (default 1)",
                   "maxCount: number (default 3)"},
@@ -31,7 +31,7 @@ public interface IBiomesService {
 
     @LuaDoc(
         description = "Remove an entity spawn entry from a biome. The biome must already exist in the virtual datapack (see Define); unknown ids fail fast instead of writing empty files.",
-        params = {"biomeId: string", "category: string", "entity: string"},
+        params = {"biomeId: string", "category: string", "entity: EntityId"},
         returnType = "void"
     )
     void removeSpawn(@NotNull String biomeId, @NotNull String category, @NotNull String entity);

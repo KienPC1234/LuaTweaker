@@ -39,6 +39,7 @@ class ShaderTestFixture {
     void tearDown() {
         engine.shutdown();
         service.clearAll();
+        ShaderServiceImpl.PASS_REGISTRY.clear();
     }
 
     /** A fresh Lua table for effect parameters. */

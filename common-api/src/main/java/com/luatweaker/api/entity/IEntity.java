@@ -29,7 +29,7 @@ public interface IEntity {
     @LuaDoc(description = "Returns maximum health of the entity.", returnType = LuaDocFragments.Types.NUMBER)
     float getMaxHealth();
 
-    @LuaDoc(description = "Deals damage with specific Minecraft 1.21 DamageType and optional attacker.", params = {LuaDocFragments.Content.AMOUNT_NUMBER, "[damageTypeId: string]", "[attacker: IEntity]"})
+    @LuaDoc(description = "Deals damage with specific Minecraft 1.21 DamageType and optional attacker.", params = {LuaDocFragments.Content.AMOUNT_NUMBER, "[damageTypeId: DamageTypeId]", "[attacker: IEntity]"})
     default void applyDamage(float amount, @LuaDefault("minecraft:generic") String damageTypeId, @Nullable IEntity attacker) {
         damage(amount);
     }
@@ -39,7 +39,7 @@ public interface IEntity {
         addVelocity(vx, vy, vz);
     }
 
-    @LuaDoc(description = "Sets armor or hand equipment (mainhand, offhand, head, chest, legs, feet).", params = {"slot: string", "itemId: string", "[count: integer]"})
+    @LuaDoc(description = "Sets armor or hand equipment (mainhand, offhand, head, chest, legs, feet).", params = {"slot: string", "itemId: ItemId", "[count: integer]"})
     default void setEquipment(String slot, String itemId, @LuaDefault("1") int count) {}
 
     @LuaDoc(description = "Gets equipment item ID in slot (mainhand, offhand, head, chest, legs, feet).", params = {"slot: string"}, returnType = LuaDocFragments.Types.STRING)
@@ -81,11 +81,15 @@ public interface IEntity {
 
     @LuaDoc(
         description = "Triggers a GeckoLib skeletal animation on this entity.",
-        params = {LuaDocFragments.Content.ANIM_NAME, "[controllerName: string]"},
+        params = {LuaDocFragments.Content.ANIM_NAME, "[controllerName: string]",
+                "[speed: number]", "[loop: boolean]", "[transitionTicks: number]"},
         returnType = LuaDocFragments.Types.BOOLEAN
     )
-    default boolean triggerAnimation(String animName, @LuaDefault("controller") String controllerName) {
-        return com.luatweaker.api.pal.Platform.getInteraction().triggerGeoAnimation(this, controllerName, animName, 1.0, false);
+    default boolean triggerAnimation(String animName, @LuaDefault("controller") String controllerName,
+            @LuaDefault("1.0") double speed, @LuaDefault("false") boolean loop,
+            @LuaDefault("-1.0") double transitionTicks) {
+        return com.luatweaker.api.pal.Platform.getInteraction()
+                .triggerGeoAnimation(this, controllerName, animName, speed, loop, transitionTicks);
     }
 
     @LuaDoc(description = "Deals generic damage to the entity.", params = {LuaDocFragments.Content.AMOUNT_NUMBER})
@@ -99,16 +103,16 @@ public interface IEntity {
     @LuaDoc(description = "Kills the entity instantly.")
     default void kill() { remove(); }
 
-    @LuaDoc(description = "Applies a potion status effect to the entity (e.g. 'poison', 'slowness', 'glowing', 'levitation', 'wither', 'speed').", params = {"effectId: string", "[durationTicks: integer]", "[amplifier: integer]"})
+    @LuaDoc(description = "Applies a potion status effect to the entity (e.g. 'poison', 'slowness', 'glowing', 'levitation', 'wither', 'speed').", params = {"effectId: MobEffectId", "[durationTicks: integer]", "[amplifier: integer]"})
     default void addEffect(String effectId, @LuaDefault("200") int durationTicks, @LuaDefault("0") int amplifier) {}
 
-    @LuaDoc(description = "Removes a specific status effect from the entity.", params = {"effectId: string"})
+    @LuaDoc(description = "Removes a specific status effect from the entity.", params = {"effectId: MobEffectId"})
     default void removeEffect(String effectId) {}
 
     @LuaDoc(description = "Removes all status potion effects from the entity.")
     default void removeAllEffects() {}
 
-    @LuaDoc(description = "Checks if the entity has a active status effect.", params = {"effectId: string"}, returnType = LuaDocFragments.Types.BOOLEAN)
+    @LuaDoc(description = "Checks if the entity has a active status effect.", params = {"effectId: MobEffectId"}, returnType = LuaDocFragments.Types.BOOLEAN)
     default boolean hasEffect(String effectId) { return false; }
 
     @LuaDoc(description = "Checks if the entity is alive.", returnType = LuaDocFragments.Types.BOOLEAN)
@@ -120,30 +124,30 @@ public interface IEntity {
     @LuaDoc(description = "Extinguishes fire on the entity.")
     default void extinguish() {}
 
-    @LuaDoc(description = "Plays a sound at the entity's position.", params = {"soundId: string", "[volume: number]", "[pitch: number]"})
+    @LuaDoc(description = "Plays a sound at the entity's position.", params = {"soundId: SoundId", "[volume: number]", "[pitch: number]"})
     default void playSound(String soundId, @LuaDefault(LuaDocFragments.Defaults.ONE) float volume, @LuaDefault(LuaDocFragments.Defaults.ONE) float pitch) {}
 
     @LuaDoc(
         description = "Plays a sound at the entity's position in a specific Minecraft sound category "
                     + "(MASTER, MUSIC, RECORDS, WEATHER, BLOCKS, HOSTILE, NEUTRAL, PLAYERS, AMBIENT, VOICE), "
                     + "so it follows that category's volume slider. Unregistered ids are reported and skipped.",
-        params = {"soundId: string", "volume: number", "pitch: number", "source: string"}
+        params = {"soundId: SoundId", "volume: number", "pitch: number", "source: string"}
     )
     default void playSoundFrom(String soundId, @LuaDefault(LuaDocFragments.Defaults.ONE) float volume,
                                @LuaDefault(LuaDocFragments.Defaults.ONE) float pitch, @LuaDefault("NEUTRAL") String source) {
         playSound(soundId, volume, pitch);
     }
 
-    @LuaDoc(description = "Spawns particle effect at entity location.", params = {"particleId: string", "count: integer", "speed: number"})
+    @LuaDoc(description = "Spawns particle effect at entity location.", params = {"particleId: ParticleId", "count: integer", "speed: number"})
     default void spawnParticle(String particleId, @LuaDefault("1") int count, @LuaDefault(LuaDocFragments.Defaults.ZERO) double speed) {}
 
-    @LuaDoc(description = "Spawns an entity relative to this entity's position.", params = {"entityId: string", "offsetX: number", "offsetY: number", "offsetZ: number"}, returnType = LuaDocFragments.Types.TABLE)
+    @LuaDoc(description = "Spawns an entity relative to this entity's position.", params = {"entityId: EntityId", "offsetX: number", "offsetY: number", "offsetZ: number"}, returnType = LuaDocFragments.Types.TABLE)
     default IEntity spawnEntity(String entityId, @LuaDefault(LuaDocFragments.Defaults.ZERO) double offsetX, @LuaDefault(LuaDocFragments.Defaults.ZERO) double offsetY, @LuaDefault(LuaDocFragments.Defaults.ZERO) double offsetZ) { return null; }
 
-    @LuaDoc(description = "Fires a projectile from this entity's eye position toward where it is looking.", params = {"projectileType: string (e.g. 'luatweaker:ruby_orb', 'minecraft:small_fireball')", LuaDocFragments.Common.SPEED_OPTIONAL, "[inaccuracy: number]"})
+    @LuaDoc(description = "Fires a projectile from this entity's eye position toward where it is looking.", params = {"projectileType: EntityId (e.g. 'luatweaker:ruby_orb', 'minecraft:small_fireball')", LuaDocFragments.Common.SPEED_OPTIONAL, "[inaccuracy: number]"})
     default void shootProjectile(String projectileType, @LuaDefault("1.5") double speed, @LuaDefault(LuaDocFragments.Defaults.ZERO) double inaccuracy) {}
 
-    @LuaDoc(description = "Fires a projectile from this entity toward a target entity. Returns the spawned projectile so scripts can steer it.", params = {"projectileType: string", "target: table (entity)", LuaDocFragments.Common.SPEED_OPTIONAL}, returnType = "table | nil")
+    @LuaDoc(description = "Fires a projectile from this entity toward a target entity. Returns the spawned projectile so scripts can steer it.", params = {"projectileType: EntityId", "target: table (entity)", LuaDocFragments.Common.SPEED_OPTIONAL}, returnType = "table | nil")
     default IEntity shootProjectileAt(String projectileType, IEntity target, @LuaDefault("1.5") double speed) { return null; }
 
     @LuaDoc(description = "Plays a named animation on the entity (stored for client-side rendering).", params = {LuaDocFragments.Content.ANIM_NAME, LuaDocFragments.Common.SPEED_OPTIONAL, "[transition: number]"})
@@ -152,7 +156,9 @@ public interface IEntity {
     @LuaDoc(description = "Plays a custom item animation on this entity (e.g. 'recoil', 'thrust', 'cast', 'spin', 'inspect').",
             params = {LuaDocFragments.Content.ANIM_NAME, "[durationTicks: integer]", LuaDocFragments.Common.SPEED_OPTIONAL})
     default void playItemAnimation(String animName, @LuaDefault("20") int durationTicks, @LuaDefault(LuaDocFragments.Defaults.ONE) double speed) {
-        playAnimation(animName, speed, durationTicks);
+        // The animation transport reads its duration from the transition slot and falls
+        // back to 20 ticks for values <= 1, so pass at least 2.
+        playAnimation(animName, speed, Math.max(2, durationTicks));
     }
 
     /**
@@ -492,15 +498,6 @@ public interface IEntity {
 
     @LuaDoc(description = "Removes / kills the entity.")
     void remove();
-
-    @LuaDoc(
-        description = "Triggers a GeckoLib skeletal animation on this entity.",
-        params = {LuaDocFragments.Content.ANIM_NAME, "[controllerName: string]"},
-        returnType = LuaDocFragments.Types.BOOLEAN
-    )
-    default boolean playAnimation(@NotNull String animName, @LuaDefault("controller") String controllerName) {
-        return com.luatweaker.api.pal.Platform.getInteraction().triggerGeoAnimation(this, controllerName, animName, 1.0, false);
-    }
 
     @LuaDoc(
         description = "Stops a triggered GeckoLib animation on this entity.",

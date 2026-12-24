@@ -18,11 +18,11 @@ abstract class AbstractWorldgenFilePlan extends AbstractWorldgenConfig {
         Map<String, String> files = new ConcurrentHashMap<>();
         for (WorldgenServiceImpl.RawConfigured raw : getPendingRawConfigured()) {
             files.put(WorldgenDefaults.CONFIGURED_FEATURE_DIR
-                    + WorldgenJson.sanitizeFileId(raw.featureId()) + WorldgenDefaults.JSON_SUFFIX, raw.json());
+                    + WorldgenJsonText.sanitizeFileId(raw.featureId()) + WorldgenDefaults.JSON_SUFFIX, raw.json());
         }
         for (WorldgenServiceImpl.RawPlaced raw : getPendingRawPlaced()) {
             files.put(WorldgenDefaults.PLACED_FEATURE_DIR
-                    + WorldgenJson.sanitizeFileId(raw.featureId()) + WorldgenDefaults.JSON_SUFFIX, raw.json());
+                    + WorldgenJsonText.sanitizeFileId(raw.featureId()) + WorldgenDefaults.JSON_SUFFIX, raw.json());
         }
         return files;
     }
@@ -32,11 +32,11 @@ abstract class AbstractWorldgenFilePlan extends AbstractWorldgenConfig {
         List<WorldgenServiceImpl.BiomeModification> mods = getPendingBiomeMods();
         for (int i = 0; i < mods.size(); i++) {
             WorldgenServiceImpl.BiomeModification mod = mods.get(i);
-            String safe = WorldgenJson.sanitizeFileId(mod.biomeId());
+            String safe = WorldgenJsonText.sanitizeFileId(mod.biomeId());
             if (!mod.added().isEmpty()) {
                 Map<String, List<String>> byStep = groupByStep(mod.added());
                 for (Map.Entry<String, List<String>> group : byStep.entrySet()) {
-                    String stepSafe = WorldgenJson.sanitizeFileId(group.getKey());
+                    String stepSafe = WorldgenJsonText.sanitizeFileId(group.getKey());
                     files.put(WorldgenDefaults.BIOME_MODIFIER_DIR + "modify_" + safe + "_" + i + "_"
                             + stepSafe + WorldgenDefaults.JSON_SUFFIX,
                             WorldgenModifierBuilder.buildAddFeaturesModifier(
@@ -51,7 +51,7 @@ abstract class AbstractWorldgenFilePlan extends AbstractWorldgenConfig {
             }
         }
         for (WorldgenServiceImpl.CustomFeature feature : getPendingFeatures()) {
-            String safe = WorldgenJson.sanitizeFileId(feature.featureId());
+            String safe = WorldgenJsonText.sanitizeFileId(feature.featureId());
             files.put(WorldgenDefaults.CONFIGURED_FEATURE_DIR + safe + WorldgenDefaults.JSON_SUFFIX,
                     WorldgenJsonBuilder.buildConfiguredOreFeature(feature));
             files.put(WorldgenDefaults.PLACED_FEATURE_DIR + safe + WorldgenDefaults.JSON_SUFFIX,
@@ -79,7 +79,7 @@ abstract class AbstractWorldgenFilePlan extends AbstractWorldgenConfig {
     public @NotNull Map<String, String> buildMixedVeinFiles() {
         Map<String, String> files = new ConcurrentHashMap<>();
         for (WorldgenServiceImpl.MixedVein vein : getPendingMixedVeins()) {
-            String safe = WorldgenJson.sanitizeFileId(vein.veinId());
+            String safe = WorldgenJsonText.sanitizeFileId(vein.veinId());
             files.put(WorldgenDefaults.CONFIGURED_FEATURE_DIR + safe + WorldgenDefaults.JSON_SUFFIX,
                     WorldgenJsonBuilder.buildMixedVeinConfiguredJson(vein));
             files.put(WorldgenDefaults.PLACED_FEATURE_DIR + safe + WorldgenDefaults.JSON_SUFFIX,

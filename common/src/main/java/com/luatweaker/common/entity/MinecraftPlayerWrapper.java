@@ -13,6 +13,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 public class MinecraftPlayerWrapper extends MinecraftEntityWrapper implements IPlayer {
     private static final String AIR_ITEM_ID = "minecraft:air";
@@ -135,15 +136,15 @@ public class MinecraftPlayerWrapper extends MinecraftEntityWrapper implements IP
         return player.isCreative() ? "CREATIVE" : "SURVIVAL";
     }
 
-    private static ResourceLocation parseItemLocation(String itemId) {
+    private static @Nullable ResourceLocation parseItemLocation(String itemId) {
         if (itemId.contains(":")) {
-            return ResourceLocation.parse(itemId);
+            return ResourceLocation.tryParse(itemId);
         }
-        ResourceLocation mcLoc = ResourceLocation.fromNamespaceAndPath("minecraft", itemId);
-        if (BuiltInRegistries.ITEM.containsKey(mcLoc)) {
+        ResourceLocation mcLoc = ResourceLocation.tryParse("minecraft:" + itemId);
+        if (mcLoc != null && BuiltInRegistries.ITEM.containsKey(mcLoc)) {
             return mcLoc;
         }
-        return ResourceLocation.fromNamespaceAndPath("luatweaker", itemId);
+        return ResourceLocation.tryParse("luatweaker:" + itemId);
     }
 
     @Override
@@ -152,6 +153,9 @@ public class MinecraftPlayerWrapper extends MinecraftEntityWrapper implements IP
             return;
         }
         ResourceLocation rl = parseItemLocation(itemId);
+        if (rl == null) {
+            return;
+        }
         Item item = BuiltInRegistries.ITEM.get(rl);
         if (item == null || item == Items.AIR) {
             return;
@@ -201,6 +205,9 @@ public class MinecraftPlayerWrapper extends MinecraftEntityWrapper implements IP
     public void setMainHandItem(String itemId, int count) {
         if (player != null && itemId != null) {
             ResourceLocation rl = parseItemLocation(itemId);
+            if (rl == null) {
+                return;
+            }
             Item item = BuiltInRegistries.ITEM.get(rl);
             if (item != null) {
                 player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(item, Math.max(1, count)));
@@ -244,7 +251,11 @@ public class MinecraftPlayerWrapper extends MinecraftEntityWrapper implements IP
         if (player == null || itemId == null) {
             return 0;
         }
-        Item item = BuiltInRegistries.ITEM.get(parseItemLocation(itemId));
+        ResourceLocation rl = parseItemLocation(itemId);
+        if (rl == null) {
+            return 0;
+        }
+        Item item = BuiltInRegistries.ITEM.get(rl);
         if (item == Items.AIR) {
             return 0;
         }
@@ -264,7 +275,11 @@ public class MinecraftPlayerWrapper extends MinecraftEntityWrapper implements IP
         if (player == null || itemId == null || count <= 0) {
             return 0;
         }
-        Item item = BuiltInRegistries.ITEM.get(parseItemLocation(itemId));
+        ResourceLocation rl = parseItemLocation(itemId);
+        if (rl == null) {
+            return 0;
+        }
+        Item item = BuiltInRegistries.ITEM.get(rl);
         if (item == Items.AIR) {
             return 0;
         }
@@ -293,6 +308,9 @@ public class MinecraftPlayerWrapper extends MinecraftEntityWrapper implements IP
     public void dropItem(String itemId, int count) {
         if (player != null && itemId != null) {
             ResourceLocation rl = parseItemLocation(itemId);
+            if (rl == null) {
+                return;
+            }
             Item item = BuiltInRegistries.ITEM.get(rl);
             if (item != null && item != Items.AIR) {
                 player.drop(new ItemStack(item, Math.max(1, count)), false);
@@ -531,7 +549,7 @@ public class MinecraftPlayerWrapper extends MinecraftEntityWrapper implements IP
     }
 
     @Override
-    public @org.jetbrains.annotations.Nullable java.util.Map<String, Object> getInventorySlot(int slot) {
+    public @Nullable java.util.Map<String, Object> getInventorySlot(int slot) {
         if (player != null && slot >= 0 && slot < player.getInventory().getContainerSize()) {
             ItemStack stack = player.getInventory().getItem(slot);
             return stack.isEmpty() ? null : describeStack(stack);

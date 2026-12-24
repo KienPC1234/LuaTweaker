@@ -5,7 +5,6 @@ import com.luatweaker.api.interaction.IInteractableEntity;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.Mob;
 
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -18,29 +17,13 @@ public final class EntityInteractionHelper {
 
     public static void lookAt(@NotNull IEntity actor, double x, double y, double z) {
         if (actor.getRawEntity() instanceof Entity entity) {
-            if (entity instanceof Mob mob) {
-                mob.getLookControl().setLookAt(x, y, z);
-            } else {
-                double dx = x - entity.getX();
-                double dy = y - (entity.getY() + entity.getEyeHeight());
-                double dz = z - entity.getZ();
-                double dh = Math.sqrt(dx * dx + dz * dz);
-                float yaw = (float) (Math.toDegrees(Math.atan2(dz, dx)) - 90.0);
-                float pitch = (float) -Math.toDegrees(Math.atan2(dy, dh));
-                entity.setYRot(yaw);
-                entity.setXRot(pitch);
-                entity.setYHeadRot(yaw);
-            }
+            EntityLookControl.lookAt(entity, x, y, z);
         }
     }
 
     public static void lookAt(@NotNull IEntity actor, @NotNull IEntity target) {
         if (actor.getRawEntity() instanceof Entity entity && target.getRawEntity() instanceof Entity targetEntity) {
-            if (entity instanceof Mob mob) {
-                mob.getLookControl().setLookAt(targetEntity, 10.0f, (float) mob.getMaxHeadXRot());
-            } else {
-                lookAt(actor, targetEntity.getX(), targetEntity.getY() + targetEntity.getEyeHeight(), targetEntity.getZ());
-            }
+            EntityLookControl.lookAt(entity, targetEntity);
         }
     }
 
@@ -105,8 +88,10 @@ public final class EntityInteractionHelper {
                 ProjectileFactory.create(level, living, projectileType);
         projectile.setOwner(living);
         projectile.setPos(spawnPos.x, spawnPos.y, spawnPos.z);
+        // Aim at the target's body center, not the partial-tick interpolated feet position.
+        double targetY = targetLiving.getY() + targetLiving.getBbHeight() * 0.5;
         projectile.shoot(targetLiving.getX() - spawnPos.x,
-                targetLiving.getY(0.5) - spawnPos.y,
+                targetY - spawnPos.y,
                 targetLiving.getZ() - spawnPos.z, (float) speed, 1.0F);
         level.addFreshEntity(projectile);
         com.luatweaker.api.log.LuaTweakerLog.get().info(

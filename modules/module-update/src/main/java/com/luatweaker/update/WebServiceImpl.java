@@ -80,6 +80,9 @@ public class WebServiceImpl implements IWebService {
             return errorTable("Net:HttpGet() rejected: url must not be empty.");
         }
 
+        if (!Double.isFinite(timeoutSeconds)) {
+            return errorTable("Net:HttpGet() rejected: timeoutSeconds must be a finite number.");
+        }
         int timeoutMs = (int) (Math.max(MIN_TIMEOUT_SECONDS,
                 Math.min(MAX_TIMEOUT_SECONDS, timeoutSeconds)) * 1000.0);
         return fetchUrl(modId, url, timeoutMs);

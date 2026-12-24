@@ -18,12 +18,15 @@ final class ObfuscationHeuristics {
 
     /** Length of the {@code get}/{@code set}/{@code is} accessor prefixes. */
     private static final int ACCESSOR_PREFIX_LENGTH = 3;
+    /**
+     * Minimum length before substring matching is allowed. Short stems like the
+     * {@code x} of {@code getX()} used to match any method containing that letter
+     * and call an unrelated public method (e.g. {@code box}).
+     */
+    private static final int MIN_FUZZY_LENGTH = 4;
 
     /** True when the actual name plausibly denotes the requested one. */
     static boolean matchesHeuristic(@NotNull String actualName, @NotNull String requestedName) {
-        if (OBFUSCATED_ANY.matcher(actualName).matches()) {
-            return false;
-        }
         if (actualName.equalsIgnoreCase(requestedName)) {
             return true;
         }
@@ -34,13 +37,16 @@ final class ObfuscationHeuristics {
         }
         String stripped = requestedName;
         if (stripped.startsWith("get") || stripped.startsWith("set") || stripped.startsWith("is")) {
-            // A bare "is" has nothing to strip: no match instead of a substring crash.
             if (stripped.length() <= ACCESSOR_PREFIX_LENGTH) {
                 return false;
             }
             stripped = stripped.substring(ACCESSOR_PREFIX_LENGTH);
         }
-        return lowerActual.contains(stripped.toLowerCase(Locale.ROOT));
+        String lowerStripped = stripped.toLowerCase(Locale.ROOT);
+        if (lowerStripped.length() < MIN_FUZZY_LENGTH) {
+            return lowerActual.equals(lowerStripped);
+        }
+        return lowerActual.contains(lowerStripped);
     }
 
     /** True when a primitive and a wrapper (or two wrappers) box-compatibly overlap. */

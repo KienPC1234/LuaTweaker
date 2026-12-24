@@ -139,6 +139,11 @@ public final class AsyncFileLogger implements ILuaTweakerLog {
         ModLogSink.append(modId, level, message);
     }
 
+    /** Closes cached per-mod writers at the start of a load cycle so removed mods drop handles. */
+    public void closeModLogs() {
+        ModLogSink.closeAll();
+    }
+
     // -- ILuaTweakerLog implementation ---
 
     @Override
@@ -188,7 +193,9 @@ public final class AsyncFileLogger implements ILuaTweakerLog {
     @Override
     public void section(String title) {
         String line = "=== " + title + " " + "=".repeat(Math.max(0, 56 - title.length()));
-        queue.offer(line);
+        if (running.get()) {
+            queue.offer(line);
+        }
         CONSOLE.info("[LuaTweaker] " + line);
     }
 
@@ -223,6 +230,12 @@ public final class AsyncFileLogger implements ILuaTweakerLog {
         String text = message == null ? "" : message;
         String location = (fileLine != null && !"system".equalsIgnoreCase(fileLine)) ? fileLine : null;
         String formatted = LogLineFormatter.formatLine(stage, level, location, text);
+        if (!running.get()) {
+            // Logger is shutting down: keep console visibility but never queue lines no
+            // worker will ever drain.
+            LogLineFormatter.mirrorToConsole(stage, level, location, text);
+            return;
+        }
         if (!queue.offer(formatted)) {
             long dropped = droppedLines.incrementAndGet();
             if (dropped == 1 || dropped % 1000 == 0) {
@@ -250,11 +263,14 @@ public final class AsyncFileLogger implements ILuaTweakerLog {
     }
 
     public void shutdown() {
-        running.set(false);
-        flushTimer.cancel();
-        batchWriter.drain();
         INSTANCE_LOCK.lock();
         try {
+            if (!running.compareAndSet(true, false)) {
+                return;
+            }
+            flushTimer.cancel();
+            batchWriter.drainAll();
+            ModLogSink.closeAll();
             INSTANCE_HOLDER.compareAndSet(this, null);
         } finally {
             INSTANCE_LOCK.unlock();

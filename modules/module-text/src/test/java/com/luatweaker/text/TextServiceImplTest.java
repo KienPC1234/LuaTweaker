@@ -79,6 +79,14 @@ class TextServiceImplTest {
                 "a non-hex color must raise through the binding");
     }
 
+    @Test
+    void blankClickActionFailsLoudly() {
+        assertThrows(IllegalStateException.class,
+                () -> engine.executeStringOrThrow(
+                        "Text:Click(Text:Literal('x'), '   ', '/say hi')", "TextBlankClick"),
+                "a blank click action must be rejected instead of silently returning the node");
+    }
+
     private TextSpec runAndRead(String script) {
         engine.executeStringOrThrow(script, "TextTest");
         ILuaValue value = engine.getGlobalEnvironment().rawget("_t");

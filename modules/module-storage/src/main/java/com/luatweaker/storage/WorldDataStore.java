@@ -34,10 +34,11 @@ final class WorldDataStore implements IRobloxStorageService.IDataStore {
 
     @Override
     public void SetAsync(String key, Object value) {
-        if (value == null) {
+        Object stored = value == null ? null : StorageValueCodec.toStorableValue(key, value);
+        if (stored == null) {
             worldStore.remove(key);
         } else {
-            worldStore.put(key, StorageValueCodec.toStorableValue(key, value));
+            worldStore.put(key, stored);
         }
         worldDirty.set(true);
         scheduleFlush.run();

@@ -3,7 +3,6 @@ package com.luatweaker.common;
 import com.luatweaker.api.vm.ILuaEngine;
 import com.luatweaker.content.ContentServiceImpl;
 import com.luatweaker.content.DatapackServiceImpl;
-import com.luatweaker.content.StorageServiceImpl;
 import com.luatweaker.core.service.LuaServiceRegistry;
 import com.luatweaker.core.vm.LuaEngineFactory;
 import com.luatweaker.common.bootstrap.LuaServiceBootstrap;
@@ -42,13 +41,12 @@ class NbtConversionTest {
         ILuaEngine engine = LuaEngineFactory.create(true);
         engine.setLuaDirectory(baseDir);
         ContentServiceImpl contentService = new ContentServiceImpl();
-        StorageServiceImpl storageService = new StorageServiceImpl(new File(baseDir, "storage.json"));
         DatapackServiceImpl datapackService = new DatapackServiceImpl();
         CommonRecipeManager recipeManager = new CommonRecipeManager();
         LuaServiceRegistry.clear();
         FakePlatform.installPermissive("IntegrationTest", data -> lastWrittenNbt = data);
-        LuaServiceBootstrap.registerAllServices(engine, contentService, storageService,
-                datapackService, recipeManager);
+        LuaServiceBootstrap.registerAllServices(engine, contentService,
+                    datapackService, recipeManager);
 
         // No server is running in tests: block-state/NBT calls must return
         // nil/false gracefully and never throw.

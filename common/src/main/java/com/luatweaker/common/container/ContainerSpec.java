@@ -40,6 +40,7 @@ public record ContainerSpec(
         List<BoxSpec> boxes,
         BiConsumer<Object, Object> renderHandler,
         com.luatweaker.integration.geo.GeoModelSpec geoModel,
+        com.luatweaker.api.interaction.GeoKeyframeHandler geoKeyframeHandler,
         boolean manualSlots) {
 
     /** Defaults for blocks that have a block entity but no container grid (pipes, simple machines). */
@@ -67,7 +68,7 @@ public record ContainerSpec(
             boolean manualSlots) {
         this(rows, cols, dropMode, texture, useDistance, slotPositions, lockedSlots, slotTexture,
                 energyCapacity, energyMaxReceive, energyMaxExtract, fluidCapacity, bars, booleanState,
-                connections, tickHandler, rows > 0, "NONE", List.of(), null, null, manualSlots);
+                connections, tickHandler, rows > 0, "NONE", List.of(), null, null, null, manualSlots);
     }
 
     public ContainerSpec(
@@ -94,7 +95,7 @@ public record ContainerSpec(
             boolean manualSlots) {
         this(rows, cols, dropMode, texture, useDistance, slotPositions, lockedSlots, slotTexture,
                 energyCapacity, energyMaxReceive, energyMaxExtract, fluidCapacity, bars, booleanState,
-                connections, tickHandler, isContainer, facing, boxes, renderHandler, null, manualSlots);
+                connections, tickHandler, isContainer, facing, boxes, renderHandler, null, null, manualSlots);
     }
 
     public boolean hasEnergy() {
@@ -121,7 +122,7 @@ public record ContainerSpec(
                 builder.getFluidCapacity(), builder.getGuiBars(), builder.getBooleanState(),
                 builder.isConnectionState(), builder.getTickHandler(),
                 builder.isContainer(), builder.getFacing(), builder.getBoxes(), builder.getRenderHandler(),
-                builder.getGeoModel(),
+                builder.getGeoModel(), builder.getGeoKeyframeHandler(),
                 builder.isContainer() && builder.isManualSlots());
     }
 
@@ -145,7 +146,7 @@ public record ContainerSpec(
                 previous.booleanState(), previous.connections(),
                 refreshed.tickHandler(), previous.isContainer(),
                 previous.facing(), previous.boxes(), refreshed.renderHandler(),
-                refreshed.geoModel(), refreshed.manualSlots());
+                refreshed.geoModel(), refreshed.geoKeyframeHandler(), refreshed.manualSlots());
     }
 
     /** True when a reload tried to change something a live block cannot rebuild. */

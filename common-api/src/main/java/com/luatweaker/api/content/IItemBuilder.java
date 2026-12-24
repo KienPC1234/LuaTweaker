@@ -130,6 +130,39 @@ public interface IItemBuilder {
         return geoModel(modelPath, texturePath, animationPath, null);
     }
 
+    @LuaDoc(description = "Adds (or replaces) a GeckoLib animation controller. Use the name in Entity/Item/Block/World animation calls.",
+            params = {"name: string", "[defaultAnimation: string]", "[transitionTicks: integer]"},
+            returnType = LuaDocFragments.Builder.I_ITEM_BUILDER)
+    IItemBuilder geoController(String name, @org.jetbrains.annotations.Nullable String defaultAnimation, int transitionTicks);
+
+    default IItemBuilder geoController(String name, @org.jetbrains.annotations.Nullable String defaultAnimation) {
+        return geoController(name, defaultAnimation, 0);
+    }
+
+    default IItemBuilder geoController(String name) {
+        return geoController(name, null, 0);
+    }
+
+    @LuaDoc(description = "Toggles GeckoLib's emissive glow layer (uses a sibling texture ending in _glowing.png).",
+            params = {"[enabled: boolean]"}, returnType = LuaDocFragments.Builder.I_ITEM_BUILDER)
+    IItemBuilder geoGlow(boolean enabled);
+
+    default IItemBuilder geoGlow() {
+        return geoGlow(true);
+    }
+
+    @LuaDoc(description = "Sets the GeckoLib renderer scale override.",
+            params = {"scale: number"}, returnType = LuaDocFragments.Builder.I_ITEM_BUILDER)
+    IItemBuilder geoScale(double scale);
+
+    @LuaDoc(description = "Sets the GeckoLib renderer scale override with separate width/height.",
+            params = {"width: number", "height: number"}, returnType = LuaDocFragments.Builder.I_ITEM_BUILDER)
+    IItemBuilder geoScale(double width, double height);
+
+    @LuaDoc(description = "Registers a client-side callback for GeckoLib sound/particle/custom keyframe instructions.",
+            params = {"handler: function(event)"}, returnType = LuaDocFragments.Builder.I_ITEM_BUILDER)
+    IItemBuilder onGeoKeyframe(com.luatweaker.api.interaction.GeoKeyframeHandler handler);
+
     String getId();
     String getType();
     String getMiningLevelName();
@@ -173,6 +206,9 @@ public interface IItemBuilder {
     BiConsumer<Object, Object> getOnSwingHandler();
     @org.jetbrains.annotations.Nullable
     GeoModelSpec getGeoModel();
+
+    @org.jetbrains.annotations.Nullable
+    com.luatweaker.api.interaction.GeoKeyframeHandler getGeoKeyframeHandler();
 }
 
 

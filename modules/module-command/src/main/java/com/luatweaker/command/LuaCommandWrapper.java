@@ -32,22 +32,27 @@ public final class LuaCommandWrapper implements ILuaTweakerCommand {
         return name;
     }
 
+    /** Whether a live definition still owns this path (primary name or alias). */
+    public boolean isRegistered() {
+        return CommandServiceImpl.getLive(name) != null;
+    }
+
     @Override
     public String getDescription() {
-        CommandDefinition def = CommandServiceImpl.get(name);
+        CommandDefinition def = CommandServiceImpl.getLive(name);
         return def != null ? "[" + def.modId() + "] " + def.description()
                 : "Lua command (no mod registered it)";
     }
 
     @Override
     public int getPermissionLevel() {
-        CommandDefinition def = CommandServiceImpl.get(name);
+        CommandDefinition def = CommandServiceImpl.getLive(name);
         return def != null ? def.permissionLevel() : 2;
     }
 
     @Override
     public boolean isConsoleAllowed() {
-        CommandDefinition def = CommandServiceImpl.get(name);
+        CommandDefinition def = CommandServiceImpl.getLive(name);
         return def == null || def.consoleAllowed();
     }
 
@@ -68,8 +73,9 @@ public final class LuaCommandWrapper implements ILuaTweakerCommand {
      * Computes tab-completion suggestions from the command's optional
      * {@code Suggestions} provider (a Lua function or a static table).
      */
+    @Override
     public @NotNull List<String> suggest(@NotNull ICommandSender sender, @NotNull String typedTail) {
-        CommandDefinition def = CommandServiceImpl.get(name);
+        CommandDefinition def = CommandServiceImpl.getLive(name);
         if (def == null) {
             return List.of();
         }
@@ -83,11 +89,18 @@ public final class LuaCommandWrapper implements ILuaTweakerCommand {
             if (provider.isFunction()) {
                 ILuaTable argsTable = CommandLuaTables.buildArgsTable(engine,
                         CommandLuaTables.tokenize(typedTail));
-                result = engine.callFunction(provider, CommandLuaTables.buildSenderTable(engine, sender), argsTable);
+                result = engine.callFunction(provider, CommandLuaTables.buildSenderTable(engine, sender),
+                        argsTable, engine.wrapString(typedTail));
+                String error = engine.getAndClearLastExecutionError();
+                if (error != null) {
+                    LuaTweakerLog.get().error(LogStage.COMMAND,
+                            "Error computing suggestions for '/" + name + "': " + error);
+                    return List.of();
+                }
             } else {
                 result = provider;
             }
-            return CommandLuaTables.readStringList(result);
+            return CommandLuaTables.readStringList(result, name);
         } catch (LuaException | IllegalStateException e) {
             LuaTweakerLog.get().error(LogStage.COMMAND,
                     "Error computing suggestions for '/" + name + "': " + e.getMessage());
@@ -96,7 +109,7 @@ public final class LuaCommandWrapper implements ILuaTweakerCommand {
     }
 
     private int dispatch(@NotNull ICommandSender sender, @NotNull String[] args, @NotNull String rawTail) {
-        CommandDefinition def = CommandServiceImpl.get(name);
+        CommandDefinition def = CommandServiceImpl.getLive(name);
         if (def == null) {
             sender.sendError("Lua command '/" + name + "' is not registered by any loaded mod.");
             return 0;

@@ -88,8 +88,8 @@ public interface LuaDocFragments {
     final class Content {
         public static final String AMOUNT_NUMBER = "amount: number";
         public static final String ANIM_NAME = "animName: string";
-        public static final String ATTRIBUTE_ID = "attributeId: string";
-        public static final String ITEM_ID = "itemId: string";
+        public static final String ATTRIBUTE_ID = "attributeId: AttributeId";
+        public static final String ITEM_ID = "itemId: ItemId";
         public static final String COUNT_INTEGER = "count: integer";
         public static final String TEXTURE_PATH = "texturePath: string";
         public static final String BUILDER_FUNCTION = "builder: function(item)";

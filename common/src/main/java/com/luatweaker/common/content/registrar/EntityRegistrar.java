@@ -152,7 +152,7 @@ public final class EntityRegistrar {
         if (builder.getGeoModel() != null) {
             var geoSpec = builder.getGeoModel();
             storeMobConfig(rl, "geo", builder);
-            return (type, level) -> new com.luatweaker.common.integration.geckolib.LuaGeoMob(type, level, geoSpec);
+            return (type, level) -> new com.luatweaker.common.integration.geckolib.LuaGeoMob(type, level, geoSpec, builder);
         }
         if (isGenericRig(rig)) {
             storeMobConfig(rl, rig, builder);

@@ -1,5 +1,6 @@
 package com.luatweaker.events;
 
+import com.luatweaker.api.event.EventNames;
 import com.luatweaker.api.event.IEventService;
 import com.luatweaker.api.vm.ILuaEngine;
 import com.luatweaker.api.vm.ILuaFunction;
@@ -24,6 +25,16 @@ public final class EventLuaBinding {
         table.rawset("connect", table.rawget("Listen"));
         table.rawset("Fire", table.rawget("Post"));
         table.rawset("fire", table.rawget("Post"));
+        table.rawset("Names", buildNamesTable(engine));
+    }
+
+    /** Event-name constants shared with Java posters, exposed as {@code Events.Names}. */
+    private static ILuaTable buildNamesTable(@NotNull ILuaEngine engine) {
+        ILuaTable names = engine.createTable();
+        names.rawset("OnScriptUnload", EventNames.ON_SCRIPT_UNLOAD);
+        names.rawset("ContainerOpened", EventNames.CONTAINER_OPENED);
+        names.rawset("ContainerItemRejected", EventNames.CONTAINER_ITEM_REJECTED);
+        return names;
     }
 
     public static ILuaTable wrapEventPayload(@NotNull ILuaEngine engine, @NotNull ILuaTable payload, @NotNull Runnable cancelAction) {

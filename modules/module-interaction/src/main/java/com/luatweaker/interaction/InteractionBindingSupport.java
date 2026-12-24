@@ -51,6 +51,18 @@ final class InteractionBindingSupport {
         return args.length - off >= min;
     }
 
+    /** Unwraps a Lua entity table ({@code {__entity = userdata}}) or returns the value as Java. */
+    static Object resolveActor(ILuaValue actorVal) {
+        Object actor = actorVal.toJavaObject();
+        if (actorVal.isTable()) {
+            ILuaValue inner = actorVal.asTable().rawget(ENTITY_MARKER);
+            if (inner != null && !inner.isNil()) {
+                actor = inner.toJavaObject();
+            }
+        }
+        return actor;
+    }
+
     static void warn(String message) {
         com.luatweaker.api.log.LuaTweakerLog.get().warn(
                 com.luatweaker.api.log.LogStage.SYSTEM, message);

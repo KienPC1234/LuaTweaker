@@ -3,6 +3,7 @@ package com.luatweaker.common.command.core;
 import com.luatweaker.api.command.ICommandSender;
 import com.luatweaker.api.command.ILuaTweakerCommand;
 import com.luatweaker.command.CommandDefinition;
+import com.luatweaker.command.CommandRejectionRegistry;
 import com.luatweaker.command.CommandServiceImpl;
 import com.luatweaker.core.mod.LuaMod;
 import com.luatweaker.core.mod.LuaModManager;
@@ -98,18 +99,16 @@ public class DoctorCommand implements ILuaTweakerCommand {
     }
 
     private void reportLuaCommands(@NotNull ICommandSender sender) {
-        Object cmdService = LuaServiceRegistry.get("CommandServiceImpl");
-        if (!(cmdService instanceof CommandServiceImpl commandService)) {
-            return;
-        }
-        Collection<CommandDefinition> luaCommands = commandService.getSnapshot();
+        Collection<CommandDefinition> luaCommands = CommandServiceImpl.getSnapshot();
         sender.sendMessage("§7Lua-registered commands: §e" + luaCommands.size());
         for (CommandDefinition def : luaCommands) {
+            List<String> rejectedPaths = CommandRejectionRegistry.rejectedPathsOf(def);
             sender.sendMessage("§7  - /§f" + def.name()
                     + " §7(mod:§f" + def.modId()
                     + "§7, op:§f" + def.permissionLevel()
                     + "§7, console:§f" + def.consoleAllowed()
                     + (def.aliases().isEmpty() ? "" : "§7, aliases:§f " + String.join(", ", def.aliases()))
+                    + (rejectedPaths.isEmpty() ? "" : "§7, rejected:§c " + String.join(", ", rejectedPaths))
                     + "§7)");
         }
     }

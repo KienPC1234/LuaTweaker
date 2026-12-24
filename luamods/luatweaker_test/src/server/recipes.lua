@@ -107,4 +107,4 @@ Recipe.Shapeless("mana_potion")
     :Output("luatweaker:mana_potion", 1)
     :Register()
 
-print("[LuaTweakerTest] Recipes registered: 10 shaped, 1 smelting, 1 shapeless")
+print("[LuaTweakerTest] Recipes registered: 8 shaped, 1 smelting, 1 shapeless")

@@ -109,9 +109,6 @@ function Skills:_castCrystalBolt(player, cfg)
 end
 
 function Skills:_castFrostNova(player, cfg)
-    local px = player:getX()
-    local py = player:getY()
-    local pz = player:getZ()
     local nearby = World:GetEntitiesInRadius(player, cfg.radius)
     local hitCount = 0
     for i = 1, #nearby do

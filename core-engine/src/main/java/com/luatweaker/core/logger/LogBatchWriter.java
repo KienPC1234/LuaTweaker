@@ -38,6 +38,13 @@ final class LogBatchWriter {
         }
     }
 
+    /** Drains the whole queue in bounded batches (shutdown path; no line is dropped). */
+    void drainAll() {
+        while (!queue.isEmpty()) {
+            drain();
+        }
+    }
+
     private void writeBatch(List<String> lines) {
         if (lines.isEmpty()) {
             return;

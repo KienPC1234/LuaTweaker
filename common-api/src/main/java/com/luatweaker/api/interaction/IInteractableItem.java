@@ -3,7 +3,7 @@ package com.luatweaker.api.interaction;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-public interface IInteractableItem extends IEnchantableItem {
+public interface IInteractableItem extends IEnchantableItem, IGeoAnimatable {
     @NotNull
     String getId();
 
@@ -37,22 +37,6 @@ public interface IInteractableItem extends IEnchantableItem {
 
     default @Nullable Object getCustomData(@NotNull String key) { return null; }
     default void setCustomData(@NotNull String key, @Nullable Object value) {}
-
-    default boolean playAnimation(@NotNull String animName, @NotNull String controllerName) {
-        return com.luatweaker.api.pal.Platform.getInteraction().triggerGeoAnimation(this, controllerName, animName, 1.0, false);
-    }
-
-    default boolean playAnimation(@NotNull String animName) {
-        return playAnimation(animName, "controller");
-    }
-
-    default boolean stopAnimation(@NotNull String animName, @NotNull String controllerName) {
-        return com.luatweaker.api.pal.Platform.getInteraction().stopGeoAnimation(this, controllerName, animName);
-    }
-
-    default boolean stopAnimation(@NotNull String animName) {
-        return stopAnimation(animName, "controller");
-    }
 
     default @NotNull java.util.List<String> getLore() { return java.util.List.of(); }
     default void setLore(@NotNull java.util.List<String> lore) {}

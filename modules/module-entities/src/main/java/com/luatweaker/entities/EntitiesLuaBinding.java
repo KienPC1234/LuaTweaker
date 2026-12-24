@@ -14,20 +14,14 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.luava.runtime.LuaException;
 
-import java.util.Collections;
 import java.util.List;
-import java.util.Map;
-import java.util.WeakHashMap;
 
 public final class EntitiesLuaBinding {
 
     private static final String DYNAMIC_GET_GLOBAL = "__luatweaker_dynamic_get";
     private static final String DYNAMIC_SET_GLOBAL = "__luatweaker_dynamic_set";
 
-    private record PrototypeMetatables(ILuaTable entityMeta, ILuaTable playerMeta) {}
-
-    private static final Map<ILuaEngine, PrototypeMetatables> PROTOTYPE_CACHE =
-            Collections.synchronizedMap(new WeakHashMap<>());
+    record PrototypeMetatables(ILuaTable entityMeta, ILuaTable playerMeta) {}
 
     private EntitiesLuaBinding() {}
 
@@ -55,14 +49,14 @@ public final class EntitiesLuaBinding {
     public static ILuaTable createPlayerLuaTable(ILuaEngine engine, IPlayer player) {
         ILuaTable table = engine.createTable();
         table.rawset("__entity", engine.wrapUserdata(player));
-        table.setMetatable(PROTOTYPE_CACHE.computeIfAbsent(engine, EntitiesLuaBinding::buildPrototypeMetatables).playerMeta());
+        table.setMetatable(EntityPrototypeCache.get(engine, EntitiesLuaBinding::buildPrototypeMetatables).playerMeta());
         return table;
     }
 
     public static ILuaTable createEntityLuaTable(ILuaEngine engine, IEntity entity) {
         ILuaTable table = engine.createTable();
         table.rawset("__entity", engine.wrapUserdata(entity));
-        table.setMetatable(PROTOTYPE_CACHE.computeIfAbsent(engine, EntitiesLuaBinding::buildPrototypeMetatables).entityMeta());
+        table.setMetatable(EntityPrototypeCache.get(engine, EntitiesLuaBinding::buildPrototypeMetatables).entityMeta());
         return table;
     }
 

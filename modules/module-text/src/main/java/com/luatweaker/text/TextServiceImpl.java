@@ -72,7 +72,11 @@ public final class TextServiceImpl implements ITextService {
     public @NotNull TextSpec click(@NotNull TextSpec node, @NotNull String action,
                                    @NotNull String value) {
         TextGuards.requireNode(node);
-        return node.withStyle(node.style().withClick(ClickSpec.from(action, value)));
+        TextGuards.requireKey(action, "click action");
+        if (value == null) {
+            throw new IllegalArgumentException("Text:Click requires a click value");
+        }
+        return node.withStyle(node.style().withClick(new ClickSpec(action, value)));
     }
 
     @Override

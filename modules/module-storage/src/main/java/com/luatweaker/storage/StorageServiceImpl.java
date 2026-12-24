@@ -70,6 +70,12 @@ public class StorageServiceImpl implements IRobloxStorageService, AutoCloseable 
         ACTIVE_INSTANCES.forEach(StorageServiceImpl::flushNow);
     }
 
+    /** Flushes and retires every live storage instance (engine reload teardown). */
+    public static void closeAllActive() {
+        flushAllActive();
+        ACTIVE_INSTANCES.clear();
+    }
+
     private void flushNow() {
         scheduler.flushNow();
     }

@@ -5,44 +5,21 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** Runtime storage and virtual datapack files work end to end through Lua. */
-class StorageDatapackTest extends ContentFixture {
+/** Runtime virtual datapack files work end to end through Lua. */
+class DatapackVirtualFilesTest extends ContentFixture {
 
-    private static final String STORAGE_CHUNK = "storage_chunk";
-    private static final String STORAGE_SCRIPT = """
-            storage:set("test_key", "hello_world")
-            storage:set("number_key", 42)
-        """;
     private static final String DATAPACK_CHUNK = "datapack_chunk";
     private static final String DATAPACK_SCRIPT = """
             datapack:addJsonRecipe("custom_crafting", '{"type":"minecraft:crafting_shapeless"}')
         """;
     private static final String RECIPE_FILE = "data/luatweaker/recipe/custom_crafting.json";
 
-    private void runStorageScript() throws IOException {
-        engine.executeScript(scriptFile(STORAGE_SCRIPT), STORAGE_CHUNK);
-    }
-
     private void runDatapackScript() throws IOException {
         engine.executeScript(scriptFile(DATAPACK_SCRIPT), DATAPACK_CHUNK);
-    }
-
-    @Test
-    void storageKeepsString() throws IOException {
-        runStorageScript();
-
-        assertEquals("hello_world", storageService.get("test_key", null),
-                "the stored string must round-trip");
-    }
-
-    @Test
-    void storageKeepsNumber() throws IOException {
-        runStorageScript();
-
-        assertEquals(42, ((Number) storageService.get("number_key", null)).intValue(),
-                "the stored number must round-trip");
     }
 
     @Test

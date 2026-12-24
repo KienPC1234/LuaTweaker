@@ -55,7 +55,7 @@ final class LuaCoercion {
             return (int) luaVal.toLong();
         }
         if (targetType == long.class || targetType == Long.class) {
-            return (long) luaVal.toDouble();
+            return coerceLong(luaVal);
         }
         if (targetType == double.class || targetType == Double.class) {
             return luaVal.toDouble();
@@ -64,6 +64,13 @@ final class LuaCoercion {
             return (float) luaVal.toDouble();
         }
         return null;
+    }
+
+    private static long coerceLong(@NotNull LuaValue luaVal) {
+        if (luaVal.isInteger()) {
+            return luaVal.toLong();
+        }
+        return (long) luaVal.toDouble();
     }
 
     private static @NotNull Object coerceToObject(@NotNull LuaValue luaVal) {

@@ -8,16 +8,18 @@ import java.io.PrintWriter;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardOpenOption;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.locks.ReentrantLock;
 
 /**
  * Per-LuaMod dedicated log files ({@code logs/luatweaker/mods/<modId>.log}).
  *
- * <p>Split from {@link AsyncFileLogger} because these writes are synchronous, bounded
- * and independent of the shared queue: a mod's log is created once per load and
- * appended during execution.</p>
+ * <p>One buffered writer per mod is kept open (closed on re-init, engine reload and logger
+ * shutdown) so a chatty {@code print} does not open/close the file for every line. A
+ * ReentrantLock serializes access so concurrent render/server threads cannot interleave.</p>
  */
 final class ModLogSink {
     private ModLogSink() {}
@@ -26,6 +28,8 @@ final class ModLogSink {
     private static final DateTimeFormatter TIME_FORMAT = DateTimeFormatter.ofPattern("HH:mm:ss");
     private static final String MODS_LOG_DIR = "logs/luatweaker/mods";
     private static final String HEADER_RULE = "=".repeat(72);
+    private static final ReentrantLock LOCK = new ReentrantLock();
+    private static final Map<String, ModLogWriter> WRITERS = new ConcurrentHashMap<>();
 
     /** Creates (truncates) the dedicated log for one mod, writing a dated header. */
     static void init(String modId) {
@@ -33,7 +37,16 @@ final class ModLogSink {
             return;
         }
         String safeModId = LuaModPathSecurity.validateModId(modId);
-        File modLogFile = logFile(safeModId);
+        LOCK.lock();
+        try {
+            closeWriter(safeModId);
+            writeHeader(logFile(safeModId), safeModId);
+        } finally {
+            LOCK.unlock();
+        }
+    }
+
+    private static void writeHeader(File modLogFile, String safeModId) {
         try (PrintWriter writer = new PrintWriter(
                 Files.newBufferedWriter(modLogFile.toPath(), StandardCharsets.UTF_8))) {
             writer.println(HEADER_RULE);
@@ -51,13 +64,50 @@ final class ModLogSink {
             return;
         }
         String safeModId = LuaModPathSecurity.validateModId(modId);
-        File modLogFile = logFile(safeModId);
-        try (PrintWriter writer = new PrintWriter(Files.newBufferedWriter(modLogFile.toPath(),
-                StandardCharsets.UTF_8, StandardOpenOption.CREATE, StandardOpenOption.APPEND))) {
-            String ts = TIME_FORMAT.format(LocalDateTime.now());
-            writer.printf("%s [%s] %s%n", ts, level.trim(), message != null ? message : "");
+        String line = TIME_FORMAT.format(LocalDateTime.now()) + " [" + level.trim() + "] "
+                + (message != null ? message : "");
+        LOCK.lock();
+        try {
+            ModLogWriter writer = WRITERS.get(safeModId);
+            if (writer == null) {
+                writer = openWriter(safeModId);
+                if (writer == null) {
+                    return;
+                }
+                WRITERS.put(safeModId, writer);
+            }
+            writer.writeLine(line);
+        } finally {
+            LOCK.unlock();
+        }
+    }
+
+    /** Closes every open per-mod writer (engine reload/log shutdown). */
+    static void closeAll() {
+        LOCK.lock();
+        try {
+            for (ModLogWriter writer : WRITERS.values()) {
+                writer.close();
+            }
+            WRITERS.clear();
+        } finally {
+            LOCK.unlock();
+        }
+    }
+
+    private static void closeWriter(String safeModId) {
+        ModLogWriter writer = WRITERS.remove(safeModId);
+        if (writer != null) {
+            writer.close();
+        }
+    }
+
+    private static ModLogWriter openWriter(String safeModId) {
+        try {
+            return new ModLogWriter(logFile(safeModId));
         } catch (IOException e) {
             LogLineFormatter.reportWriteFailure("AsyncFileLogger error", e);
+            return null;
         }
     }
 

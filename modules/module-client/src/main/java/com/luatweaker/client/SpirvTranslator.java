@@ -9,6 +9,10 @@ import org.lwjgl.util.spvc.Spvc;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.IntBuffer;
+import java.util.LinkedHashSet;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Translates user-authored SPIR-V (fragment stage) to desktop GLSL 150 via
@@ -29,6 +33,9 @@ public final class SpirvTranslator {
     private static final int WORD_BYTES = 4;
     private static final int GLSL_VERSION = 150;
     private static final long NO_CONTEXT = 0L;
+    private static final String DIFFUSE_SAMPLER = "DiffuseSampler";
+    private static final Pattern SAMPLER_DECL = Pattern.compile(
+            "\\buniform\\s+(?:(?:highp|mediump|lowp)\\s+)?sampler2D\\s+([A-Za-z_][A-Za-z0-9_]*)\\s*;");
 
     private SpirvTranslator() {}
 
@@ -70,7 +77,7 @@ public final class SpirvTranslator {
                         context, "install options");
                 PointerBuffer pSource = stack.mallocPointer(1);
                 check(Spvc.spvc_compiler_compile(compiler, pSource), context, "compile");
-                return MemoryUtil.memUTF8(pSource.get(0));
+                return remapPrimarySampler(MemoryUtil.memUTF8(pSource.get(0)));
             } finally {
                 Spvc.spvc_context_destroy(context);
             }
@@ -96,6 +103,25 @@ public final class SpirvTranslator {
             throw new IllegalArgumentException("not SPIR-V: bad magic 0x"
                     + Integer.toHexString(magic) + ".");
         }
+    }
+
+    /**
+     * Minecraft's generated program JSON binds a single sampler named
+     * {@code DiffuseSampler}. If a compiled SPIR-V module declares exactly one
+     * {@code sampler2D} under another name (e.g. {@code uTex}), remap it so the
+     * shader runs in {@code PostChain} without requiring manual renaming.
+     */
+    static @NotNull String remapPrimarySampler(@NotNull String glsl) {
+        Matcher matcher = SAMPLER_DECL.matcher(glsl);
+        Set<String> names = new LinkedHashSet<>();
+        while (matcher.find()) {
+            names.add(matcher.group(1));
+        }
+        if (names.size() != 1 || names.contains(DIFFUSE_SAMPLER)) {
+            return glsl;
+        }
+        String original = names.iterator().next();
+        return glsl.replaceAll("\\b" + Pattern.quote(original) + "\\b", DIFFUSE_SAMPLER);
     }
 
     private static void check(int code, long context, String step) {

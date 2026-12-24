@@ -13,7 +13,6 @@ import com.luatweaker.common.recipe.CommonRecipeManager;
 import com.luatweaker.common.recipe.InterceptionHelper;
 import com.luatweaker.content.ContentServiceImpl;
 import com.luatweaker.content.DatapackServiceImpl;
-import com.luatweaker.content.StorageServiceImpl;
 import com.luatweaker.core.mod.LuaModLoadObserver;
 import com.luatweaker.core.mod.LuaModManager;
 import com.luatweaker.core.vm.LuaEngineFactory;
@@ -62,14 +61,13 @@ public final class LuaRuntimeReloader {
         datapackService.clear();
         InterceptionHelper.clearPending();
 
-        StorageServiceImpl storageService = new StorageServiceImpl(new File(luaDir, "storage.json"));
         CommonRecipeManager recipeManager = new CommonRecipeManager(datapackService);
 
         ILuaEngine engine = LuaEngineFactory.create(
                 LuaTweakerConfig.isDebug(), LuaTweakerConfig.toEngineLimits());
         engine.setLuaDirectory(luaDir);
         LuaServiceBootstrap.registerAllServices(
-                engine, contentService, storageService, datapackService, recipeManager);
+                engine, contentService, datapackService, recipeManager);
 
         String dist = isClient ? "universal" : "server";
         LuaModLoadObserver observer = isStartup ? LOAD_OBSERVER.get() : LuaModLoadObserver.NONE;
@@ -79,6 +77,14 @@ public final class LuaRuntimeReloader {
         IntegrationManager.initEngine(engine);
 
         if (!isStartup) {
+            // Registries are frozen at runtime; re-point the live item/block objects at the
+            // builders the new engine just created, otherwise handlers call the dead VM.
+            com.luatweaker.common.content.registrar.ItemRegistrar.rebindAll(
+                    contentService, LuaTweakerCommon::parseLocation);
+            com.luatweaker.common.container.ContainerSpecRebinder.rebindAll(
+                    contentService, LuaTweakerCommon::parseLocation);
+            com.luatweaker.common.content.registrar.BlockShapeRebinder.rebindAll(
+                    contentService, LuaTweakerCommon::parseLocation);
             finalizeDatapackAndStubs(gameDir, luaDir, contentService, datapackService);
             LuaTweakerLog.get().info(LogStage.SYSTEM, "=== END RELOAD ===");
         }
@@ -99,6 +105,11 @@ public final class LuaRuntimeReloader {
             LuaModManager.fireModTeardownHooks(previous);
         }
         EventServiceImpl.fireTeardownHooks();
+        // Flush+close the old VM's storage before the new one loads from disk, otherwise
+        // each reload leaks the old instance (and its engine) forever.
+        com.luatweaker.storage.StorageServiceImpl.closeAllActive();
+        // Active client tweens hold closures from the old VM.
+        com.luatweaker.client.TweenServiceImpl.clearAll();
         if (previous != null) {
             previous.shutdown();
         }

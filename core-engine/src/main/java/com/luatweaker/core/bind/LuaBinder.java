@@ -5,6 +5,7 @@ import com.luatweaker.api.vm.ILuaFunction;
 import com.luatweaker.api.vm.ILuaTable;
 import com.luatweaker.api.vm.ILuaValue;
 import com.luatweaker.core.bind.LuaBindPlan.BoundMethod;
+import org.jetbrains.annotations.Nullable;
 
 import java.lang.reflect.InvocationTargetException;
 import java.util.function.Function;
@@ -33,7 +34,9 @@ public final class LuaBinder {
      * and optionally under additional alias names.
      */
     public static ILuaTable bind(ILuaEngine engine, String name, Object impl, Class<?> api, String... aliases) {
-        ILuaTable table = bindTable(engine, impl, api);
+        // Service tables know their own receiver, so a table passed as the first real
+        // argument (e.g. Utils.WeightedRandom(map)) is not mistaken for a colon self.
+        ILuaTable table = bindTable(engine, impl, api, true);
         engine.registerService(name, table);
         engine.getGlobalEnvironment().rawset(name, table);
         for (String alias : aliases) {
@@ -54,10 +57,18 @@ public final class LuaBinder {
 
     /** Binds the interface to a fresh Lua table without registering any service or global. */
     public static ILuaTable bindTable(ILuaEngine engine, Object impl, Class<?> api) {
+        return bindTable(engine, impl, api, false);
+    }
+
+    private static ILuaTable bindTable(ILuaEngine engine, Object impl, Class<?> api, boolean receiverAware) {
         ILuaTable table = engine.createTable();
+        if (LuavaBindingFastPath.bindTable(engine, table, impl, api, receiverAware)) {
+            return table;
+        }
+        ILuaTable receiver = receiverAware ? table : null;
 
         for (BoundMethod bound : LuaBindPlan.forInterface(api)) {
-            ILuaFunction fn = args -> invokeChecked(engine, impl, bound, args);
+            ILuaFunction fn = args -> invokeChecked(engine, impl, bound, receiver, args);
             registerBoundFunction(table, bound, fn);
         }
         return table;
@@ -70,13 +81,16 @@ public final class LuaBinder {
     public static ILuaTable bindPrototype(ILuaEngine engine, Class<?> api,
                                           Function<ILuaValue, Object> receiverExtractor) {
         ILuaTable prototype = engine.createTable();
+        if (LuavaBindingFastPath.bindPrototype(engine, prototype, api, receiverExtractor)) {
+            return prototype;
+        }
 
         for (BoundMethod bound : LuaBindPlan.forInterface(api)) {
             ILuaFunction fn = args -> {
                 Object target = (args != null && args.length > 0 && args[0] != null)
                         ? receiverExtractor.apply(args[0])
                         : null;
-                return invokeChecked(engine, target, bound, args);
+                return invokeChecked(engine, target, bound, null, args);
             };
             registerBoundFunction(prototype, bound, fn);
         }
@@ -90,9 +104,10 @@ public final class LuaBinder {
         }
     }
 
-    private static ILuaValue invokeChecked(ILuaEngine engine, Object impl, BoundMethod bound, ILuaValue... args) {
+    private static ILuaValue invokeChecked(ILuaEngine engine, Object impl, BoundMethod bound,
+                                           @Nullable ILuaTable receiver, ILuaValue... args) {
         try {
-            return invoke(engine, impl, bound, args);
+            return invoke(engine, impl, bound, receiver, args);
         } catch (InvocationTargetException e) {
             Throwable root = e.getCause() != null ? e.getCause() : e;
             String detail = root.getMessage() != null ? root.getMessage() : root.toString();
@@ -103,7 +118,8 @@ public final class LuaBinder {
         }
     }
 
-    private static ILuaValue invoke(ILuaEngine engine, Object impl, BoundMethod bound, ILuaValue... args)
+    private static ILuaValue invoke(ILuaEngine engine, Object impl, BoundMethod bound,
+                                    @Nullable ILuaTable receiver, ILuaValue... args)
             throws ReflectiveOperationException {
         if (impl == null) {
             return engine.nilValue();
@@ -113,7 +129,7 @@ public final class LuaBinder {
             Object result = bound.method().invoke(impl, EMPTY_CALL_ARGS);
             return LuaResultConverter.toLua(engine, bound.returnType(), result);
         }
-        int off = getOffset(args);
+        int off = resolveOffset(args, receiver);
         Object[] callArgs = new Object[paramTypes.length];
         for (int i = 0; i < paramTypes.length; i++) {
             callArgs[i] = resolveArg(bound, i, args, off);
@@ -123,20 +139,26 @@ public final class LuaBinder {
         return LuaResultConverter.toLua(engine, bound.returnType(), result);
     }
 
+    /**
+     * Service methods bound with {@link #bind} identify a colon call by the bound table
+     * itself, so a table-valued first argument passed with dot syntax stays argument 1.
+     * Unbound method tables keep the legacy first-table-is-self heuristic.
+     */
+    private static int resolveOffset(@Nullable ILuaValue[] args, @Nullable ILuaTable receiver) {
+        if (receiver == null) {
+            return getOffset(args);
+        }
+        if (args != null && args.length > 0 && args[0] != null && args[0].equals(receiver)) {
+            return 1;
+        }
+        return 0;
+    }
+
     private static Object resolveArg(BoundMethod bound, int index, ILuaValue[] args, int offset) {
         int argIndex = offset + index;
         if (argIndex < args.length && args[argIndex] != null && !args[argIndex].isNil()) {
             return LuaArgConverter.convertArg(bound.paramTypes()[index], args[argIndex]);
         }
-        if (bound.defaultReadyFlags()[index]) {
-            return bound.parsedDefaults()[index];
-        }
-        String rawDefault = bound.defaultRaws()[index];
-        if (rawDefault != null) {
-            return LuaArgConverter.parseDefault(rawDefault, bound.paramTypes()[index],
-                    bound.method().getName(), index + 1);
-        }
-        throw new IllegalArgumentException(bound.method().getName() + " requires argument " + (index + 1)
-                + " (" + bound.paramTypes()[index].getSimpleName() + ")");
+        return LuaBindPlan.resolveDefault(bound, index);
     }
 }

@@ -9,8 +9,8 @@ public interface IWorldgenService {
 
     @LuaDoc(
         description = "Add ore generation to a dimension.",
-        params = {"blockId: string - block to generate (e.g. 'mymod:ruby_ore')",
-                  "dimension: string - dimension ID (e.g. 'minecraft:overworld')",
+        params = {"blockId: BlockId - block to generate (e.g. 'mymod:ruby_ore')",
+                  "dimension: DimensionId - dimension ID (e.g. 'minecraft:overworld')",
                   "minHeight: number", "maxHeight: number",
                   "clusterSize: number - blocks per cluster",
                   "frequency: number - clusters per chunk"}
@@ -26,7 +26,7 @@ public interface IWorldgenService {
 
     @LuaDoc(
         description = "Add ore generation with biome filter.",
-        params = {"blockId: string", "dimension: string",
+        params = {"blockId: BlockId", "dimension: DimensionId",
                   "minHeight: number", "maxHeight: number",
                   "clusterSize: number", "frequency: number",
                   "biomes: table - list of biome IDs"}
@@ -43,7 +43,7 @@ public interface IWorldgenService {
 
     @LuaDoc(
         description = "Add vegetation (flowers, grass) to biomes.",
-        params = {"blockId: string", "chance: number - per-chunk chance (0.0-1.0)",
+        params = {"blockId: BlockId", "chance: number - per-chunk chance (0.0-1.0)",
                   "biomes: table - list of biome IDs"}
     )
     void addVegetation(
@@ -54,7 +54,7 @@ public interface IWorldgenService {
 
     @LuaDoc(
         description = "Remove vanilla ore from a dimension.",
-        params = {"blockId: string - ore block to remove", "dimension: string"},
+        params = {"blockId: BlockId - ore block to remove", "dimension: DimensionId"},
         returnType = "boolean"
     )
     boolean removeOre(@NotNull String blockId, @NotNull String dimension);
@@ -82,7 +82,7 @@ public interface IWorldgenService {
 
     @LuaDoc(
         description = "List the placed-feature IDs a removeOre call would strip for an ore block (user overrides first, then vanilla defaults). Empty when the block is unknown.",
-        params = {"blockId: string - ore block (e.g. 'minecraft:coal_ore')"},
+        params = {"blockId: BlockId - ore block (e.g. 'minecraft:coal_ore')"},
         returnType = "table"
     )
     @NotNull
@@ -90,7 +90,7 @@ public interface IWorldgenService {
 
     @LuaDoc(
         description = "Get the biome tag (or single biome) a dimension maps to for ore/feature placement, or nil when the dimension is not registered.",
-        params = {"dimension: string - dimension ID (e.g. 'minecraft:overworld')"},
+        params = {"dimension: DimensionId - dimension ID (e.g. 'minecraft:overworld')"},
         returnType = "string|nil"
     )
     @org.jetbrains.annotations.Nullable

@@ -82,7 +82,7 @@ public interface IRecipeManagerService {
 
     @LuaDoc(
         description = "Removes all recipes that use items belonging to the specified tag as input or output.",
-        params = {"tag: string"}
+        params = {"tag: ItemTag"}
     )
     void removeByTag(String tag);
 

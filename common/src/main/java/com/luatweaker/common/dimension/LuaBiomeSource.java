@@ -2,6 +2,7 @@ package com.luatweaker.common.dimension;
 
 import com.luatweaker.api.log.LogStage;
 import com.luatweaker.api.log.LuaTweakerLog;
+import com.luatweaker.dimension.BiomeWeightPicker;
 import com.luatweaker.dimension.DimensionConfig;
 import com.luatweaker.dimension.DimensionServiceImpl;
 import com.mojang.serialization.Codec;
@@ -208,24 +209,18 @@ public final class LuaBiomeSource extends BiomeSource {
      * Columns are grouped into cells of `biomeSize` blocks (from the config)
      * so biomes form regions instead of per-column speckle.
      */
-    private Holder<Biome> weightedPick(int x, int z) {        int cellSize = DimensionConfig.DEFAULT_BIOME_SIZE;
+    private Holder<Biome> weightedPick(int x, int z) {
+        int cellSize = DimensionConfig.DEFAULT_BIOME_SIZE;
         DimensionServiceImpl service = currentService();
         DimensionConfig config = service != null ? service.getConfig(dimensionId) : null;
         if (config != null) {
             cellSize = config.biomeSize();
         }
-        int cellX = Math.floorDiv(x, cellSize);
-        int cellZ = Math.floorDiv(z, cellSize);
-        long hash = (cellX * 0x9E3779B97F4A7C15L) ^ (cellZ * 0xBF58476D1CE4E5B9L);
-        hash ^= hash >>> 32;
-        int total = 0;
-        for (BiomeHolderEntry entry : biomes) { total += entry.weight(); }
-        int roll = (int) ((hash & 0x7FFFFFFFFFFFFFFFL) % Math.max(1, total));
-        for (BiomeHolderEntry entry : biomes) {
-            roll -= entry.weight();
-            if (roll < 0) { return entry.holder(); }
+        int[] weights = new int[biomes.size()];
+        for (int i = 0; i < biomes.size(); i++) {
+            weights[i] = biomes.get(i).weight();
         }
-        return biomes.get(0).holder();
+        return biomes.get(BiomeWeightPicker.pickIndex(x, z, cellSize, weights)).holder();
     }
 
     private static DimensionServiceImpl currentService() {

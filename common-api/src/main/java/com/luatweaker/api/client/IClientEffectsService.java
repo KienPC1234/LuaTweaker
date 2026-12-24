@@ -10,7 +10,7 @@ public interface IClientEffectsService {
         description = "Spawns a particle in the world on the client side. Only particles that are plain "
                     + "ParticleOptions (flame, heart, end_rod, ...) can be spawned by id; dust/block/item "
                     + "particles require options and are rejected with a warning.",
-        params = {"particleId: string", "x: number", "y: number", "z: number",
+        params = {"particleId: ParticleId", "x: number", "y: number", "z: number",
                   "vx: number", "vy: number", "vz: number"}
     )
     void spawnParticle(String particleId, double x, double y, double z, @LuaDefault("0.0") double vx, @LuaDefault("0.0") double vy, @LuaDefault("0.0") double vz);
@@ -19,7 +19,7 @@ public interface IClientEffectsService {
         description = "Plays a non-positional (UI) sound. Returns a handle when loop=true (0 otherwise) "
                     + "which must be passed to StopSound. source is a Minecraft sound category: "
                     + "MASTER, MUSIC, RECORDS, WEATHER, BLOCKS, HOSTILE, NEUTRAL, PLAYERS, AMBIENT, VOICE.",
-        params = {"soundId: string", "[volume: number]", "[pitch: number]", "[source: string]", "[loop: boolean]"},
+        params = {"soundId: SoundId", "[volume: number]", "[pitch: number]", "[source: string]", "[loop: boolean]"},
         returnType = LuaDocFragments.Types.INTEGER
     )
     long playSound(String soundId,
@@ -31,7 +31,7 @@ public interface IClientEffectsService {
     @LuaDoc(
         description = "Plays a positional world sound with distance attenuation. Returns a handle when "
                     + "loop=true (0 otherwise) which must be passed to StopSound.",
-        params = {"soundId: string", "x: number", "y: number", "z: number",
+        params = {"soundId: SoundId", "x: number", "y: number", "z: number",
                   "[volume: number]", "[pitch: number]", "[source: string]", "[loop: boolean]"},
         returnType = LuaDocFragments.Types.INTEGER
     )
@@ -51,7 +51,7 @@ public interface IClientEffectsService {
 
     @LuaDoc(
         description = "Stops every playing instance of one sound id in one category.",
-        params = {"soundId: string", "[source: string]"}
+        params = {"soundId: SoundId", "[source: string]"}
     )
     void stopSounds(String soundId, @LuaDefault("MASTER") String source);
 

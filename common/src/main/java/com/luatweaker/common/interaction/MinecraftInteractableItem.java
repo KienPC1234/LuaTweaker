@@ -2,6 +2,7 @@ package com.luatweaker.common.interaction;
 
 import com.luatweaker.api.interaction.IInteractableItem;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.Container;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.NotNull;
@@ -36,16 +37,35 @@ public class MinecraftInteractableItem implements IInteractableItem {
     }
 
     public ItemStack getItemStack() {
-        if (owner instanceof Player player) {
-            var inv = player.getInventory();
-            if (slot >= 0 && slot < inv.getContainerSize()) {
-                return inv.getItem(slot);
+        return ItemSlotAccess.stack(owner, slot, directStack);
+    }
+
+    /** Resolves a block/player/entity owner into an item wrapper for one slot. */
+    static @NotNull IInteractableItem forOwner(@NotNull Object entityOrBlock, int slot) {
+        Object owner = unwrapEntity(entityOrBlock);
+        if (owner instanceof com.luatweaker.api.interaction.IInteractableBlock block) {
+            Container container = resolveContainer(block);
+            if (container != null) {
+                return new MinecraftInteractableItem(container, slot);
             }
         }
-        if (directStack != null) {
-            return directStack;
+        return new MinecraftInteractableItem(owner, slot);
+    }
+
+    private static Object unwrapEntity(Object value) {
+        return value instanceof com.luatweaker.api.entity.IEntity entity && entity.getRawEntity() != null
+                ? entity.getRawEntity() : value;
+    }
+
+    @Nullable
+    private static Container resolveContainer(com.luatweaker.api.interaction.IInteractableBlock block) {
+        net.minecraft.server.level.ServerLevel level = ServerLevels.resolve(block.getDimension());
+        if (level == null) {
+            return null;
         }
-        return ItemStack.EMPTY;
+        net.minecraft.world.level.block.entity.BlockEntity blockEntity = level.getBlockEntity(
+                new net.minecraft.core.BlockPos(block.getX(), block.getY(), block.getZ()));
+        return blockEntity instanceof Container container ? container : null;
     }
 
     @Override
@@ -62,18 +82,7 @@ public class MinecraftInteractableItem implements IInteractableItem {
 
     @Override
     public void setCount(int count) {
-        ItemStack stack = getItemStack();
-        if (!stack.isEmpty()) {
-            if (count <= 0) {
-                if (owner instanceof Player player && slot >= 0 && slot < player.getInventory().getContainerSize()) {
-                    player.getInventory().setItem(slot, ItemStack.EMPTY);
-                } else {
-                    stack.setCount(0);
-                }
-            } else {
-                stack.setCount(count);
-            }
-        }
+        ItemSlotAccess.setCount(owner, slot, getItemStack(), count);
     }
 
     @Override
@@ -83,16 +92,31 @@ public class MinecraftInteractableItem implements IInteractableItem {
 
     @Override
     public void setSlot(int newSlot) {
-        if (owner instanceof Player player) {
-            var inv = player.getInventory();
-            if (newSlot >= 0 && newSlot < inv.getContainerSize()) {
-                ItemStack current = inv.getItem(slot);
-                ItemStack target = inv.getItem(newSlot);
-                inv.setItem(newSlot, current);
-                inv.setItem(slot, target);
-                this.slot = newSlot;
-            }
+        if (owner instanceof Container) {
+            this.slot = newSlot;
+            return;
         }
+        if (owner instanceof Player player) {
+            swapPlayerSlot(player, newSlot);
+        }
+    }
+
+    private void swapPlayerSlot(Player player, int newSlot) {
+        var inv = player.getInventory();
+        if (newSlot < 0 || newSlot >= inv.getContainerSize()) {
+            return;
+        }
+        if (slot < 0 || slot >= inv.getContainerSize()) {
+            // Slot-less wrapper (offhand/copied stack): adopt the requested slot
+            // instead of reading inv.getItem(-1).
+            this.slot = newSlot;
+            return;
+        }
+        ItemStack current = inv.getItem(slot);
+        ItemStack target = inv.getItem(newSlot);
+        inv.setItem(newSlot, current);
+        inv.setItem(slot, target);
+        this.slot = newSlot;
     }
 
     @Override
@@ -111,17 +135,7 @@ public class MinecraftInteractableItem implements IInteractableItem {
 
     @Override
     public boolean drop(@NotNull Object actorEntity, int count) {
-        if (owner instanceof Player player) {
-            var inv = player.getInventory();
-            ItemStack stack = (slot >= 0 && slot < inv.getContainerSize()) ? inv.getItem(slot) : directStack;
-            if (stack != null && !stack.isEmpty()) {
-                int toDrop = Math.min(count, stack.getCount());
-                ItemStack dropStack = stack.split(toDrop);
-                player.drop(dropStack, false);
-                return true;
-            }
-        }
-        return false;
+        return ItemSlotAccess.drop(owner, slot, directStack, actorEntity, count);
     }
 
     @Override
@@ -182,12 +196,20 @@ public class MinecraftInteractableItem implements IInteractableItem {
 
     @Override
     public boolean applyEnchantment(@NotNull String enchantmentId, int level) {
-        return enchantmentOps.apply(getItemStack(), enchantmentId, level);
+        boolean changed = enchantmentOps.apply(getItemStack(), enchantmentId, level);
+        if (changed) {
+            ItemSlotAccess.markChanged(owner, slot);
+        }
+        return changed;
     }
 
     @Override
     public boolean removeEnchantment(@NotNull String enchantmentId) {
-        return enchantmentOps.remove(getItemStack(), enchantmentId);
+        boolean changed = enchantmentOps.remove(getItemStack(), enchantmentId);
+        if (changed) {
+            ItemSlotAccess.markChanged(owner, slot);
+        }
+        return changed;
     }
 
     @Override

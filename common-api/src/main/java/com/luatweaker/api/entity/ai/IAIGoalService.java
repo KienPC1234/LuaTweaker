@@ -56,7 +56,7 @@ public interface IAIGoalService {
     @LuaDoc(description = "Adds door-breaking (zombie-style).", params = {LuaDocFragments.Common.ENTITY_TABLE, LuaDocFragments.Common.PRIORITY_INTEGER, "[hardOnly: boolean]"})
     default void addBreakDoorGoal(@NotNull IEntity entity, int priority, @LuaDefault("true") boolean hardOnly) {}
 
-    @LuaDoc(description = "Adds follow-item (tempt) behavior for the given item id.", params = {LuaDocFragments.Common.ENTITY_TABLE, LuaDocFragments.Common.PRIORITY_INTEGER, LuaDocFragments.Common.SPEED_OPTIONAL, "[itemId: string]"})
+    @LuaDoc(description = "Adds follow-item (tempt) behavior for the given item id.", params = {LuaDocFragments.Common.ENTITY_TABLE, LuaDocFragments.Common.PRIORITY_INTEGER, LuaDocFragments.Common.SPEED_OPTIONAL, "[itemId: ItemId]"})
     default void addTemptGoal(@NotNull IEntity entity, int priority, @LuaDefault(LuaDocFragments.Defaults.ONE) double speed, @LuaDefault("minecraft:wheat") @NotNull String itemId) {}
 
     @LuaDoc(description = "Adds move-toward-attack-target behavior (archers/creepers style approach).", params = {LuaDocFragments.Common.ENTITY_TABLE, LuaDocFragments.Common.PRIORITY_INTEGER, LuaDocFragments.Common.SPEED_OPTIONAL, "[maxDistance: number]"})

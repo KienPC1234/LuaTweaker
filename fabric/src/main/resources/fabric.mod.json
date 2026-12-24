@@ -19,13 +19,15 @@
     ]
   },
   "mixins": [
-    "luatweaker-common.mixins.json"
+    "luatweaker-common.mixins.json",
+    "luatweaker-fabric.mixins.json"
   ],
   "depends": {
     "fabricloader": ">=0.16.0",
     "minecraft": "~1.21.1",
     "java": ">=21",
     "fabric-api": "*",
-    "architectury": ">=13.0.0"
+    "architectury": ">=13.0.0",
+    "team_reborn_energy": ">=4.1.0"
   }
 }

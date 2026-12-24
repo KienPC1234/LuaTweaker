@@ -33,15 +33,8 @@ final class LootChestJson {
         rendered.addProperty(LootTableJsonBuilder.NAME_KEY, entry.itemId());
         if (entry.minCount() != LootTableJsonBuilder.SINGLE_COUNT
             || entry.maxCount() != LootTableJsonBuilder.SINGLE_COUNT) {
-            JsonObject count = new JsonObject();
-            count.addProperty(LootTableJsonBuilder.TYPE_KEY, LootTableJsonBuilder.UNIFORM_TYPE);
-            count.addProperty(LootTableJsonBuilder.MIN_KEY, entry.minCount());
-            count.addProperty(LootTableJsonBuilder.MAX_KEY, entry.maxCount());
-            JsonObject setCount = new JsonObject();
-            setCount.addProperty(LootTableJsonBuilder.FUNCTION_KEY, LootTableJsonBuilder.SET_COUNT_FUNCTION);
-            setCount.add(LootTableJsonBuilder.COUNT_KEY, count);
             JsonArray functions = new JsonArray();
-            functions.add(setCount);
+            functions.add(LootConditions.createSetCount(entry.minCount(), entry.maxCount()));
             rendered.add(LootTableJsonBuilder.FUNCTIONS_KEY, functions);
         }
         if (entry.chance() < LootTableJsonBuilder.FULL_CHANCE) {

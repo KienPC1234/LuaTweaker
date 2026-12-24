@@ -62,11 +62,33 @@ final class ContentDatapackBinding {
             return null;
         });
 
+        datapackTable.rawset("addAssetBase64", args -> {
+            int off = LuaBinder.getOffset(args);
+            if (!ContentBindingSupport.hasMinArgs(args, off, 2)) {
+                throw new IllegalArgumentException(
+                        "datapack:addAssetBase64 requires (relPath, base64String)");
+            }
+            String relPath = args[off].asString();
+            byte[] bytes;
+            try {
+                bytes = java.util.Base64.getDecoder().decode(args[off + 1].asString());
+            } catch (IllegalArgumentException e) {
+                throw new IllegalArgumentException(
+                        "datapack:addAssetBase64 received invalid base64 for '" + relPath
+                                + "': " + e.getMessage(), e);
+            }
+            datapackService.addBinaryData(relPath, bytes);
+            return null;
+        });
+
         // datapack:addTag("item", "luatweaker:ruby_items", {"luatweaker:custom_ruby", "luatweaker:ruby_block"})
         // datapack:addTag("block", "minecraft:beacon_base_blocks", {"luatweaker:ruby_block"})
-        bindDatapackTag(datapackTable, datapackService);
+        bindDatapackTag(engine, datapackTable, datapackService);
 
-        bindDatapackReads(engine, datapackTable, datapackService);
+        // Low-level read/remove primitives over virtual files (own registrations) and
+        // loaded packs (vanilla + other mods, read-only, null-safe outside a server).
+        bindVirtualReads(engine, datapackTable, datapackService);
+        bindPlatformReads(engine, datapackTable);
 
         // PascalCase aliases (AddData, AddLootTable, ...) so the Datapack API
         // follows the service naming convention; both styles work in Lua.
@@ -74,7 +96,8 @@ final class ContentDatapackBinding {
         return datapackTable;
     }
 
-    private static void bindDatapackTag(ILuaTable datapackTable, IDatapackService datapackService) {
+    private static void bindDatapackTag(ILuaEngine engine, ILuaTable datapackTable,
+                                        IDatapackService datapackService) {
         datapackTable.rawset("addTag", args -> {
             int off = LuaBinder.getOffset(args);
             if (!ContentBindingSupport.hasMinArgs(args, off, 3)) {
@@ -82,22 +105,8 @@ final class ContentDatapackBinding {
             }
             String tagType = args[off].asString();
             String tagId = args[off + 1].asString();
-            java.util.List<String> values = new java.util.ArrayList<>();
-            // args[off + 2] may be an ILuaTable — iterate sequential keys 1..n
-            ILuaValue valArg = args[off + 2];
-            if (valArg instanceof ILuaTable valTable) {
-                for (int i = 1; ; i++) {
-                    ILuaValue entry = valTable.rawget(i);
-                    if (entry == null || entry.isNil()) {
-                        break;
-                    }
-                    values.add(entry.asString());
-                }
-            }
-            if (!values.isEmpty()) {
-                datapackService.addTag(tagType, tagId, values);
-            }
-            return null;
+            datapackService.addTag(tagType, tagId, ContentTagValues.read(args[off + 2]));
+            return engine.nilValue();
         });
     }
 
@@ -105,7 +114,7 @@ final class ContentDatapackBinding {
         // PascalCase aliases (AddData, AddLootTable, ...) so the Datapack API
         // follows the service naming convention; both styles work in Lua.
         for (String method : new String[]{"addJsonRecipe", "addLootTable", "addAdvancement",
-                "addFunction", "addData", "addTag",
+                "addFunction", "addData", "addAssetBase64", "addTag",
                 "hasData", "getData", "removeData", "listData", "listNamespaces",
                 "hasLoaded", "getLoaded", "listLoaded", "loadedNamespaces"}) {
             ILuaValue fn = datapackTable.rawget(method);
@@ -113,16 +122,6 @@ final class ContentDatapackBinding {
                 datapackTable.rawset(Character.toUpperCase(method.charAt(0)) + method.substring(1), fn);
             }
         }
-    }
-
-    /**
-     * Low-level read/remove primitives over virtual files (own registrations) and
-     * loaded packs (vanilla + other mods, read-only, null-safe outside a server).
-     */
-    private static void bindDatapackReads(ILuaEngine engine, ILuaTable datapackTable,
-            IDatapackService datapackService) {
-        bindVirtualReads(engine, datapackTable, datapackService);
-        bindPlatformReads(engine, datapackTable);
     }
 
     private static void bindVirtualReads(ILuaEngine engine, ILuaTable datapackTable,

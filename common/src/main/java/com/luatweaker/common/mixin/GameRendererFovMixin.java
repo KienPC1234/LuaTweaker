@@ -1,5 +1,7 @@
 package com.luatweaker.common.mixin;
 
+import com.luatweaker.common.util.LoaderCheck;
+
 import com.luatweaker.client.ShaderServiceImpl;
 import net.minecraft.client.Camera;
 import net.minecraft.client.renderer.GameRenderer;
@@ -21,20 +23,12 @@ public class GameRendererFovMixin {
         if (!useFOVSetting && partialTicks < 0.0f) {
             return;
         }
-        if (!isFabricSafe()) {
+        if (!LoaderCheck.isFabric()) {
             return;
         }
-        float[] delta = ShaderServiceImpl.getCameraDelta(System.currentTimeMillis());
+        float[] delta = ShaderServiceImpl.peekCameraDelta(System.currentTimeMillis());
         if (delta != null && delta[3] != 0.0f) {
             cir.setReturnValue(cir.getReturnValueD() + delta[3]);
-        }
-    }
-
-    private static boolean isFabricSafe() {
-        try {
-            return dev.architectury.platform.Platform.isFabric();
-        } catch (IllegalStateException | LinkageError | AssertionError e) {
-            return false;
         }
     }
 }

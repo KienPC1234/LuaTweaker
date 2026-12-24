@@ -1,5 +1,7 @@
 package com.luatweaker.common.mixin;
 
+import com.luatweaker.common.util.LoaderCheck;
+
 import com.luatweaker.api.log.LogStage;
 import com.luatweaker.api.log.LuaTweakerLog;
 import com.luatweaker.common.recipe.CommonInterceptionApplier;
@@ -31,7 +33,7 @@ public abstract class AnvilMenuMixin extends ItemCombinerMenu {
     @Inject(method = "createResult", at = @At("TAIL"))
     void applyLuaAnvilRecipes(CallbackInfo ci) {
         Objects.requireNonNull(ci);
-        if (!isFabricSafe()) {
+        if (!LoaderCheck.isFabric()) {
             return;
         }
         CommonInterceptionApplier.matchAnvil(this.inputSlots.getItem(0), this.inputSlots.getItem(1))
@@ -44,13 +46,5 @@ public abstract class AnvilMenuMixin extends ItemCombinerMenu {
                             "[Anvil] Applied recipe '" + match.recipeId() + "' -> "
                                     + match.output().getCount() + "x " + match.output().getItem());
                 });
-    }
-
-    private static boolean isFabricSafe() {
-        try {
-            return dev.architectury.platform.Platform.isFabric();
-        } catch (IllegalStateException | LinkageError | AssertionError e) {
-            return false;
-        }
     }
 }

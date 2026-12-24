@@ -1,9 +1,11 @@
 package com.luatweaker.content;
 
 import java.io.IOException;
+import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Datapack read/remove/list bindings work end to end through Lua. */
@@ -36,5 +38,38 @@ class DatapackBindingAdvancedTest extends ContentFixture {
 
         assertTrue(datapackService.hasData("data/mymod/recipe/iron.json"),
                 "the surviving recipe must remain in the virtual pack");
+    }
+
+    @Test
+    void addAssetBase64RegistersBinaryDataThroughLua() throws IOException {
+        String chunk = "datapack_asset_base64";
+        String script = """
+                datapack:addAssetBase64("assets/mymod/textures/block/ruby.png", "AQIDBA==")
+                datapack:AddAssetBase64("assets/mymod/sounds/cast.ogg", "BQY=")
+                assert(datapack:HasData("assets/mymod/textures/block/ruby.png") == true,
+                    'HasData must see binary assets')
+                assert(datapack:GetData("assets/mymod/textures/block/ruby.png") == nil,
+                    'GetData must not decode binary assets as text')
+                assert(#datapack:ListData("assets/mymod/") == 2, 'ListData must include binary assets')
+                """;
+        engine.executeScript(scriptFile(script), chunk);
+
+        assertEquals(List.of("AQIDBA==", "BQY="),
+                List.of(
+                        java.util.Base64.getEncoder().encodeToString(
+                                datapackService.getBinaryFiles().get("assets/mymod/textures/block/ruby.png")),
+                        java.util.Base64.getEncoder().encodeToString(
+                                datapackService.getBinaryFiles().get("assets/mymod/sounds/cast.ogg"))),
+                "base64 must decode to the exact bytes through both camelCase and PascalCase aliases");
+    }
+
+    @Test
+    void addAssetBase64RejectsInvalidBase64() {
+        String message = ScriptFailures.message(engine,
+                "datapack:addAssetBase64('assets/mymod/bad.png', 'not-base64!')",
+                "datapack_bad_base64");
+        assertEquals(List.of(true, 0),
+                List.of(message.contains("invalid base64"), datapackService.getBinaryFiles().size()),
+                "malformed base64 must fail loudly and leave the binary map untouched");
     }
 }

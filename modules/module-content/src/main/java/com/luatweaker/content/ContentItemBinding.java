@@ -20,7 +20,7 @@ final class ContentItemBinding {
         bindItemFood(engine, table, builder);
         ContentItemHandlersBinding.bindItemUseHandlers(engine, table, builder);
         ContentItemHandlersBinding.bindItemCombatHandlers(engine, table, builder);
-        bindItemGeo(table, builder);
+        bindItemGeo(engine, table, builder);
     }
 
     private static void bindItemBasics(ILuaTable table, IItemBuilder builder,
@@ -244,7 +244,8 @@ final class ContentItemBinding {
         });
     }
 
-    private static void bindItemGeo(ILuaTable table, IItemBuilder builder) {
+    private static void bindItemGeo(ILuaEngine engine, ILuaTable table, IItemBuilder builder) {
+        ContentGeoBinding.bindItem(engine, table, builder);
         ContentBindingSupport.bindMethod(table, "geoModel", args -> {
             int off = LuaBinder.getOffset(args);
             String[] geo = GeoModelArgs.parse(args, off, "item:geoModel");

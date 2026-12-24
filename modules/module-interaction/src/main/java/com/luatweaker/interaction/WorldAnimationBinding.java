@@ -18,15 +18,17 @@ final class WorldAnimationBinding {
                 return engine.wrapBoolean(false);
             }
             ILuaValue targetVal = args[off];
-            String animName = args[off + 1].asString();
-            String ctrl = InteractionBindingSupport.hasMinArgs(args, off, 3)
-                    ? args[off + 2].asString() : InteractionBindingSupport.CTRL_DEFAULT;
+            GeoTriggerArgs trigger = GeoTriggerArgs.parse(args, 1);
+            if (trigger == null) {
+                return engine.wrapBoolean(false);
+            }
             Object target = resolveAnimationTarget(targetVal);
             if (target == null) {
                 return engine.wrapBoolean(false);
             }
             return engine.wrapBoolean(com.luatweaker.api.pal.Platform.getInteraction()
-                    .triggerGeoAnimation(target, ctrl, animName, 1.0, false));
+                    .triggerGeoAnimation(target, trigger.controller(), trigger.animName(),
+                            trigger.speed(), trigger.loop(), trigger.transition()));
         });
         workspaceTable.rawset("playAnimation", workspaceTable.rawget(InteractionBindingSupport.METHOD_PLAY_ANIMATION));
         workspaceTable.rawset("TriggerAnimation",

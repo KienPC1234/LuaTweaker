@@ -7,6 +7,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.luava.runtime.LuaFunction;
 import org.luava.runtime.LuaNil;
+import org.luava.runtime.LuaString;
 import org.luava.runtime.LuaTable;
 import org.luava.runtime.LuaUserdata;
 import org.luava.runtime.LuaValue;
@@ -58,27 +59,27 @@ public class LuavaLuaTable extends LuavaLuaValue implements ILuaTable {
 
     @Override
     public void rawset(@NotNull String key, @NotNull ILuaValue value) {
-        table.rawset(LuaValue.valueOf(key), unwrap(value));
+        table.rawset(LuaString.interned(key), unwrap(value));
     }
 
     @Override
     public void rawset(@NotNull String key, @NotNull String value) {
-        table.rawset(LuaValue.valueOf(key), LuaValue.valueOf(value));
+        table.rawset(LuaString.interned(key), LuaValue.valueOf(value));
     }
 
     @Override
     public void rawset(@NotNull String key, double value) {
-        table.rawset(LuaValue.valueOf(key), LuaValue.valueOf(value));
+        table.rawset(LuaString.interned(key), LuaValue.valueOf(value));
     }
 
     @Override
     public void rawset(@NotNull String key, boolean value) {
-        table.rawset(LuaValue.valueOf(key), LuaValue.valueOf(value));
+        table.rawset(LuaString.interned(key), LuaValue.valueOf(value));
     }
 
     @Override
     public void rawset(@NotNull String key, @NotNull ILuaFunction function) {
-        table.rawset(LuaValue.valueOf(key), LuaFunction.of(args -> {
+        table.rawset(LuaString.interned(key), LuaFunction.of(args -> {
             ILuaValue[] wrappedArgs;
             if (args.length == 0) {
                 wrappedArgs = EMPTY_ARGS;
@@ -100,7 +101,7 @@ public class LuavaLuaTable extends LuavaLuaValue implements ILuaTable {
 
     @Override
     public void rawset(@NotNull String key, @Nullable Object userdata) {
-        table.rawset(LuaValue.valueOf(key), new LuaUserdata(userdata));
+        table.rawset(LuaString.interned(key), new LuaUserdata(userdata));
     }
 
     @Override
@@ -125,12 +126,17 @@ public class LuavaLuaTable extends LuavaLuaValue implements ILuaTable {
 
     @Override
     public @NotNull ILuaValue rawget(@NotNull String key) {
-        return wrap(table.rawget(LuaValue.valueOf(key)));
+        return wrap(table.rawget(LuaString.interned(key)));
     }
 
     @Override
     public @NotNull ILuaValue rawget(int index) {
         return wrap(table.rawgetInt(index));
+    }
+
+    @Override
+    public @NotNull ILuaTable asTable() {
+        return this;
     }
 
     @Override

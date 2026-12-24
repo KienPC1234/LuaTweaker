@@ -11,5 +11,6 @@ import software.bernie.geckolib.renderer.GeoBlockRenderer;
 public class LuaGeoBlockRenderer extends GeoBlockRenderer<CustomContainerBlockEntity> {
     public LuaGeoBlockRenderer(@NotNull GeoModelSpec geoSpec) {
         super(new LuaDynamicGeoModel<>(geoSpec, "block"));
+        GeoRendererSetup.apply(this, geoSpec);
     }
 }

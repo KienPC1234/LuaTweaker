@@ -13,6 +13,17 @@ Commands:Register("arcane", {
     ConsoleAllowed = false,
     Usage = "/arcane <resetmana|givemana|spawnboss> [args]",
     Aliases = { "arcanergp" },
+    Suggestions = function(sender, args, raw)
+        local function currentToken() return raw == nil or #raw == 0 or raw:sub(-1):match("%s") ~= nil end
+        local subcommand = args[1]
+        if subcommand == nil or (not currentToken() and #args == 1) then
+            return { "resetmana", "givemana", "spawnboss", "status", "panel", "ui" }
+        end
+        if subcommand == "givemana" and (currentToken() or #args == 2) then
+            return { "100", "500", "1000" }
+        end
+        return {}
+    end,
     Handler = function(sender, args, raw)
         -- sender is a command-sender table; the real player (IPlayer Lua table)
         -- is exposed as sender.Player. Sender itself has no getX/getUuid etc.

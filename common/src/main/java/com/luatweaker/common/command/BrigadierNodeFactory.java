@@ -36,23 +36,18 @@ final class BrigadierNodeFactory {
     }
 
     /**
-     * Builds the greedy-string argument node carrying the raw tail. Lua commands
-     * get tab-completion from their optional {@code Suggestions} provider.
+     * Builds the greedy-string argument node carrying the raw tail. Every command
+     * (built-in and Lua-registered) supplies token completions, which are applied
+     * at the token under the cursor instead of replacing the whole argument tail.
      */
     static @NotNull RequiredArgumentBuilder<CommandSourceStack, String> argsNode(@NotNull ILuaTweakerCommand cmd) {
         RequiredArgumentBuilder<CommandSourceStack, String> argsNode =
                 Commands.argument("args", StringArgumentType.greedyString());
-        if (cmd instanceof LuaCommandWrapper luaCmd) {
-            argsNode = argsNode.suggests((ctx, builder) -> {
-                for (String suggestion : luaCmd.suggest(
-                        new MinecraftCommandSender(ctx.getSource()),
-                        builder.getRemaining()
-                )) {
-                    builder.suggest(suggestion);
-                }
-                return builder.buildFuture();
-            });
-        }
+        argsNode = argsNode.suggests((ctx, builder) -> {
+            MinecraftCommandSender sender = new MinecraftCommandSender(ctx.getSource());
+            return CommandSuggestionSupport.apply(builder,
+                    cmd.suggest(sender, builder.getRemaining()));
+        });
         return argsNode.executes(ctx -> {
             String raw = StringArgumentType.getString(ctx, "args");
             return cmd.executeRaw(new MinecraftCommandSender(ctx.getSource()), raw);
@@ -63,20 +58,22 @@ final class BrigadierNodeFactory {
     static @NotNull LiteralArgumentBuilder<CommandSourceStack> luaPathNode(@NotNull ILuaTweakerCommand cmd,
                                                                            @NotNull String[] segments,
                                                                            int index) {
-        LiteralArgumentBuilder<CommandSourceStack> literal = Commands.literal(segments[index])
-                // Live permission gate: hidden from tab-complete and rejected at
-                // parse time for unauthorized senders (the wrapper re-checks at
-                // execution too, so a /lt reload that changes the level applies
-                // immediately). Without this every op-4 command name and its
-                // suggestions would leak to level-0 players.
-                .requires(src -> hasLuaPermission(src, cmd));
+        LiteralArgumentBuilder<CommandSourceStack> literal = Commands.literal(segments[index]);
         if (index == segments.length - 1) {
+            // Live permission/console gate on the leaf command: hidden from tab-complete
+            // and rejected at parse time for unauthorized senders (the wrapper re-checks at
+            // execution time too). Leaf nodes stay live across reloads because the wrapper
+            // resolves the current definition on every check.
             return literal
+                    .requires(src -> canUseLuaCommand(src, cmd))
                     .then(argsNode(cmd))
                     .executes(ctx -> cmd.executeRaw(new MinecraftCommandSender(ctx.getSource()), ""));
         }
-        // Parent segments (e.g. /shop for shop/buy) must be executable, otherwise
-        // Brigadier reports "Incorrect argument for command" with no usage hint.
+        // Shared namespace segments (e.g. /shop for shop/buy and shop/list) cannot carry
+        // one command's permission gate, otherwise the first registered sibling would hide
+        // every other mod's children under the same root. Each leaf enforces its own gate.
+        // Parent segments stay executable so a bare /shop prints a usage hint instead of
+        // Brigadier's "Incorrect argument for command".
         return literal
                 .executes(ctx -> {
                     new MinecraftCommandSender(ctx.getSource()).sendError(
@@ -87,15 +84,20 @@ final class BrigadierNodeFactory {
     }
 
     /**
-     * Reads the command's CURRENT permission level (Lua definitions resolve
-     * live, so reloads apply without re-registering nodes). Never throws:
+     * Reads the command's CURRENT permission level and console rule (Lua definitions
+     * resolve live, so reloads apply without re-registering nodes). Never throws:
      * a broken lookup fails closed.
      */
-    private static boolean hasLuaPermission(@NotNull CommandSourceStack src, @NotNull ILuaTweakerCommand cmd) {
+    private static boolean canUseLuaCommand(@NotNull CommandSourceStack src, @NotNull ILuaTweakerCommand cmd) {
         try {
-            return new MinecraftCommandSender(src).hasPermission(cmd.getPermissionLevel());
+            if (cmd instanceof LuaCommandWrapper lua && !lua.isRegistered()) {
+                return false;
+            }
+            MinecraftCommandSender sender = new MinecraftCommandSender(src);
+            return sender.hasPermission(cmd.getPermissionLevel())
+                    && (cmd.isConsoleAllowed() || sender.isPlayer());
         } catch (LuaException | IllegalStateException e) {
-            // Fails closed: an unreadable permission level must never expose the command.
+            // Fails closed: an unreadable definition must never expose the command.
             return false;
         }
     }

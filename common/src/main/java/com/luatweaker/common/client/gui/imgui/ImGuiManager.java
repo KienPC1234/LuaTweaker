@@ -15,6 +15,7 @@ import java.util.concurrent.locks.ReentrantLock;
 public final class ImGuiManager {
 
     private static boolean initialized;
+    private static boolean initFailed;
     private static ImGuiImplGlfw imGuiGlfw;
     private static ImGuiImplGl3 imGuiGl3;
 
@@ -25,13 +26,14 @@ public final class ImGuiManager {
     public static void ensureInitialized(long windowHandle) {
         INIT_LOCK.lock();
         try {
-            if (initialized) {
+            if (initialized || initFailed) {
                 return;
             }
 
             try {
                 ImGui.createContext();
             } catch (LinkageError e) {
+                initFailed = true;
                 com.luatweaker.api.log.LuaTweakerLog.get().error(
                         com.luatweaker.api.log.LogStage.SYSTEM,
                         "[ImGui] Native library failed to load, disabling ImGui: " + e.getMessage());

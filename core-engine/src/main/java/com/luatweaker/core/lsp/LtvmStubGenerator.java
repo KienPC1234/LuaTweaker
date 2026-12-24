@@ -109,7 +109,9 @@ public class LtvmStubGenerator {
             classStubs.add("--- " + doc.description() + "\n");
         }
         for (String param : doc.params()) {
-            classStubs.add("---@param " + param + "\n");
+            StubParam parsed = parseParam(param);
+            classStubs.add("---@param " + parsed.name() + (parsed.optional() ? "?" : "")
+                    + " " + parsed.typeAndDescription() + "\n");
         }
         if (!"void".equalsIgnoreCase(doc.returnType())) {
             classStubs.add("---@return " + doc.returnType() + "\n");
@@ -125,18 +127,42 @@ public class LtvmStubGenerator {
     private static String luaArgList(String... params) {
         List<String> names = new ArrayList<>(params.length);
         for (String param : params) {
-            names.add(luaParamName(param));
+            names.add(parseParam(param).name());
         }
         return String.join(", ", names);
     }
 
-    private static String luaParamName(String param) {
-        int colonIndex = param.indexOf(':');
-        if (colonIndex < 0) {
-            return param.trim();
+    /**
+     * Parses one {@code @LuaDoc} param entry ({@code "name: type - description"}
+     * or {@code "[name: type]"}) into clean LuaCATS pieces: optional brackets
+     * become a {@code name?} marker and the colon becomes a space between name
+     * and type so LuaLS recognizes the parameter type.
+     */
+    private static StubParam parseParam(String param) {
+        String trimmed = param.trim();
+        boolean optional = false;
+        if (trimmed.startsWith("[") && trimmed.endsWith("]")) {
+            optional = true;
+            trimmed = trimmed.substring(1, trimmed.length() - 1).trim();
         }
-        return param.substring(0, colonIndex).trim();
+        int colonIndex = trimmed.indexOf(':');
+        if (colonIndex < 0) {
+            return new StubParam(trimmed, optional, "any");
+        }
+        String name = trimmed.substring(0, colonIndex).trim();
+        String typeAndDescription = trimmed.substring(colonIndex + 1).trim();
+        if (name.endsWith("?")) {
+            optional = true;
+            name = name.substring(0, name.length() - 1).trim();
+        }
+        if (typeAndDescription.isEmpty()) {
+            typeAndDescription = "any";
+        }
+        return new StubParam(name, optional, typeAndDescription);
     }
+
+    /** Parsed pieces of one {@code @LuaDoc} parameter entry. */
+    private record StubParam(String name, boolean optional, String typeAndDescription) {}
 
     /** Transitive scanning: queue @LuaDoc return and parameter types for stubbing. */
     private void scanTransitiveTypes(Method method) {

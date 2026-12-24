@@ -28,14 +28,9 @@ final class ContainerBarTooltip {
         int panelW = ContainerLayout.PANEL_WIDTH;
         int panelH = ContainerLayout.imageHeight(menu.getContainerRows());
         for (MachineBarSpec bar : bars) {
-            int barW = ContainerBounds.clampWidth(bar.width(), panelW);
-            int barH = ContainerBounds.clampHeight(bar.height(), panelH);
-            int barX = originX + ContainerBounds.clampX(
-                    GuiAnchor.resolveX(bar.anchor(), panelW, barW, bar.x()), barW, panelW);
-            int barY = originY + ContainerBounds.clampY(
-                    GuiAnchor.resolveY(bar.anchor(), panelH, barH, bar.y()), barH, panelH);
-            if (mouseX >= barX && mouseX <= barX + barW
-                    && mouseY >= barY && mouseY <= barY + barH) {
+            ContainerBounds.BarRect rect = ContainerBounds.resolveBar(bar, panelW, panelH, originX, originY);
+            if (mouseX >= rect.x() && mouseX <= rect.x() + rect.width()
+                    && mouseY >= rect.y() && mouseY <= rect.y() + rect.height()) {
                 Component tooltip = formatTooltip(menu, bar);
                 if (tooltip != null) {
                     guiGraphics.renderTooltip(font, tooltip, mouseX, mouseY);

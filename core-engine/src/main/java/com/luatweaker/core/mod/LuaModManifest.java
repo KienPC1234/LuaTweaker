@@ -247,9 +247,13 @@ public record LuaModManifest(
 
     /** Reads an optional version bound, normalizing blanks to {@code null}. */
     private static @Nullable String boundOrNull(@NotNull JsonObject obj, @NotNull String key) {
+        return trimmedOrNull(obj, key);
+    }
+
+    /** Reads an optional trimmed string member, treating blanks as absent. */
+    static @Nullable String trimmedOrNull(@NotNull JsonObject obj, @NotNull String key) {
         if (!obj.has(key) || !obj.get(key).isJsonPrimitive()) { return null; }
         String value = obj.get(key).getAsString().trim();
-        if (value.isEmpty()) { return null; }
-        return value;
+        return value.isEmpty() ? null : value;
     }
 }

@@ -21,6 +21,7 @@ final class ContentBlockBinding {
         ContentBlockContainerBinding.bindBlockDrops(table, builder);
         ContentBlockContainerBinding.bindBlockContainer(table, builder);
         ContentBlockContainerBinding.bindBlockItemFilter(engine, table, builder);
+        ContentGeoBinding.bindBlock(engine, table, builder);
         ContentBlockContainerBinding.bindBlockSlots(table, builder);
         ContentBlockContainerBinding.bindBlockSlotLocks(table, builder);
         ContentBlockMachineBinding.bindBlockEnergy(table, builder);

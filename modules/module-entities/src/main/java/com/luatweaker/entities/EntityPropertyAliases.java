@@ -174,20 +174,42 @@ final class EntityPropertyAliases {
     }
 
     private static boolean assignVectorProperty(IEntity entity, String key, ILuaValue val) {
-        if ("Velocity".equals(key) || "velocity".equals(key)) {
-            if (val.isTable()) {
-                ILuaTable vec = val.asTable();
-                entity.setMotion(vec.rawget("X").asDouble(), vec.rawget("Y").asDouble(), vec.rawget("Z").asDouble());
-            }
+        boolean isVelocity = "Velocity".equals(key) || "velocity".equals(key);
+        boolean isPosition = "Position".equals(key) || "position".equals(key);
+        if (!isVelocity && !isPosition) {
+            return false;
+        }
+        if (!val.isTable()) {
             return true;
         }
-        if ("Position".equals(key) || "position".equals(key)) {
-            if (val.isTable()) {
-                ILuaTable vec = val.asTable();
-                entity.teleport(vec.rawget("X").asDouble(), vec.rawget("Y").asDouble(), vec.rawget("Z").asDouble());
-            }
+        double[] xyz = readVectorXYZ(val.asTable());
+        if (xyz.length == 0) {
+            // A malformed table must not silently teleport to (0,0,0) / zero velocity.
             return true;
         }
-        return false;
+        if (isVelocity) {
+            entity.setMotion(xyz[0], xyz[1], xyz[2]);
+        } else {
+            entity.teleport(xyz[0], xyz[1], xyz[2]);
+        }
+        return true;
+    }
+
+    private static double @NotNull [] readVectorXYZ(ILuaTable vec) {
+        ILuaValue x = firstNumberComponent(vec, "X", "x");
+        ILuaValue y = firstNumberComponent(vec, "Y", "y");
+        ILuaValue z = firstNumberComponent(vec, "Z", "z");
+        if (x == null || y == null || z == null) {
+            return new double[0];
+        }
+        return new double[] { x.asDouble(), y.asDouble(), z.asDouble() };
+    }
+
+    private static @Nullable ILuaValue firstNumberComponent(ILuaTable vec, String upper, String lower) {
+        ILuaValue value = vec.rawget(upper);
+        if (value == null || value.isNil()) {
+            value = vec.rawget(lower);
+        }
+        return value != null && value.isNumber() ? value : null;
     }
 }

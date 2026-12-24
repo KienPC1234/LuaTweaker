@@ -24,6 +24,7 @@ public final class CommonNetworkHandler {
     private static final AtomicReference<NetworkServiceImpl> SERVER_NETWORK_SERVICE = new AtomicReference<>();
 
     private static final String SYNC_DATA_CHANNEL = "LuaTweaker:SyncData";
+    private static final String OPEN_SCREEN_CHANNEL = "LuaTweaker:OpenScreen";
     private static final String CLOSE_SCREEN_CHANNEL = "LuaTweaker:CloseScreen";
     public static final String ITEM_SWING_CHANNEL = "LuaTweaker:ItemSwing";
 
@@ -179,11 +180,41 @@ public final class CommonNetworkHandler {
             Platform.getClient().handleClientSyncData(new String(data, StandardCharsets.UTF_8));
             return true;
         }
+        if (OPEN_SCREEN_CHANNEL.equals(channel)) {
+            handleOpenScreen(new String(data, StandardCharsets.UTF_8));
+            return true;
+        }
         if (CLOSE_SCREEN_CHANNEL.equals(channel)) {
             Platform.getClient().closeScreen();
             return true;
         }
         return false;
+    }
+
+    private static void handleOpenScreen(String jsonText) {
+        String screenId = "";
+        String title = "";
+        try {
+            com.google.gson.JsonObject json = com.google.gson.JsonParser.parseString(jsonText).getAsJsonObject();
+            if (json.has("id") && json.get("id").isJsonPrimitive()) {
+                screenId = json.get("id").getAsString();
+            }
+            if (json.has("title") && json.get("title").isJsonPrimitive()) {
+                title = json.get("title").getAsString();
+            }
+        } catch (com.google.gson.JsonParseException | IllegalStateException e) {
+            LuaTweakerLog.get().error(LogStage.SYSTEM,
+                    "[Network] Dropped malformed OpenScreen payload: " + e.getMessage());
+            return;
+        }
+        if (screenId.isBlank()) {
+            return;
+        }
+        Object gui = com.luatweaker.core.service.LuaServiceRegistry.get("GuiServiceImpl");
+        com.luatweaker.api.vm.ILuaTable screenTable =
+                gui instanceof com.luatweaker.common.client.MinecraftGuiService minecraftGui
+                        ? minecraftGui.getRegisteredScreen(screenId) : null;
+        Platform.getClient().openScreen(screenId, title, screenTable, LuaTweakerCommon.getActiveEngine(), false);
     }
 
     private static void handleRpcFrame(byte[] data, boolean serverbound, String playerUuid) {

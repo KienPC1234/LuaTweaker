@@ -159,7 +159,7 @@ public interface IImGuiService {
 
     @LuaDoc(
         description = "Clickable item-icon slot (preview only, NOT a real container slot). Draws the item with count overlay; returns true on click. Wire inventory logic yourself via Network/Storage.",
-        params = {"itemId: string", "sizePx: number (optional, default 32)", "count: number (optional, default 1)"},
+        params = {"itemId: ItemId", "sizePx: number (optional, default 32)", "count: number (optional, default 1)"},
         returnType = LuaDocFragments.Types.BOOLEAN
     )
     boolean itemIcon(String itemId, @LuaDefault("32") int sizePx, @LuaDefault("1") int count);

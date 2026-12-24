@@ -20,12 +20,18 @@ import org.jetbrains.annotations.Nullable;
 public class LuaTweakerFabric implements ModInitializer {
     @Override
     public void onInitialize() {
-        LuaTweakerCommon.init();
+        com.luatweaker.common.datapack.DatapackMaterializer.addRebuildHook(
+                com.luatweaker.fabric.content.FabricFluidBucketAssets::inject);
+        // Capability layer must exist before startup Lua scripts execute.
         Platform.setCapability(new FabricCapabilityPlatform());
+        Platform.setTransferCapability(new com.luatweaker.fabric.capability.FabricTransferCapability());
+        LuaTweakerCommon.init();
 
         for (BlockEntityType<?> type : CustomContainerRegistry.CONTAINER_BE_TYPES.values()) {
             ItemStorage.SIDED.registerForBlockEntity(LuaTweakerFabric::provideItemStorage, type);
             FluidStorage.SIDED.registerForBlockEntity(LuaTweakerFabric::provideFluidStorage, type);
+            team.reborn.energy.api.EnergyStorage.SIDED.registerForBlockEntity(
+                    LuaTweakerFabric::provideEnergyStorage, type);
         }
 
         FabricRecipeAndLootHandler.register();
@@ -43,6 +49,15 @@ public class LuaTweakerFabric implements ModInitializer {
         boolean validSide = direction == null || direction.getAxis() != null;
         return validSide && be instanceof CustomContainerBlockEntity custom && custom.getFluidCapacity() > 0
                 ? new FabricFluidStorage(custom)
+                : null;
+    }
+
+    @Nullable
+    private static com.luatweaker.fabric.capability.FabricEnergyStorage provideEnergyStorage(
+            BlockEntity be, @Nullable Direction direction) {
+        boolean validSide = direction == null || direction.getAxis() != null;
+        return validSide && be instanceof CustomContainerBlockEntity custom && custom.getEnergyCapacity() > 0
+                ? new com.luatweaker.fabric.capability.FabricEnergyStorage(custom)
                 : null;
     }
 }

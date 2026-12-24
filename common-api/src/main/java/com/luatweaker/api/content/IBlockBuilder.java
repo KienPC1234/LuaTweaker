@@ -81,7 +81,7 @@ public interface IBlockBuilder {
      * Base block whose texture/model feeds the generated shape assets, and whose default state
      * backs stairs. Falls back to the {@code <id>_block} naming convention when unset.
      */
-    @LuaDoc(description = "Sets the base block for stairs/slab/wall textures and stair base state (e.g. 'luatweaker:ruby_block').", params = {"baseBlockId: string"}, returnType = LuaDocFragments.Builder.I_BLOCK_BUILDER)
+    @LuaDoc(description = "Sets the base block for stairs/slab/wall textures and stair base state (e.g. 'luatweaker:ruby_block').", params = {"baseBlockId: BlockId"}, returnType = LuaDocFragments.Builder.I_BLOCK_BUILDER)
     IBlockBuilder baseBlock(String baseBlockId);
 
     /**
@@ -130,7 +130,7 @@ public interface IBlockBuilder {
     @LuaDoc(description = "Registers a right-click interaction callback.", params = {"handler: function(player, blockState)"}, returnType = LuaDocFragments.Builder.I_BLOCK_BUILDER)
     IBlockBuilder onRightClick(BiConsumer<Object, Object> handler);
 
-    @LuaDoc(description = "Configures inline item drops when this block is mined.", params = {"itemId: string", "minCount: integer", "maxCount: integer"}, returnType = LuaDocFragments.Builder.I_BLOCK_BUILDER)
+    @LuaDoc(description = "Configures inline item drops when this block is mined.", params = {"itemId: ItemId", "minCount: integer", "maxCount: integer"}, returnType = LuaDocFragments.Builder.I_BLOCK_BUILDER)
     IBlockBuilder drop(String itemId, int minCount, int maxCount);
 
     @LuaDoc(description = "Configures experience dropped when this block is mined.", params = {"minExp: integer", "maxExp: integer"}, returnType = LuaDocFragments.Builder.I_BLOCK_BUILDER)
@@ -142,7 +142,7 @@ public interface IBlockBuilder {
     @LuaDoc(description = "Sets how far (in blocks) a player may stand from the container to open/use it (default 8.0 = vanilla reach).", params = {"distance: number"}, returnType = LuaDocFragments.Builder.I_BLOCK_BUILDER)
     IBlockBuilder containerUseDistance(double distance);
 
-    @LuaDoc(description = "Registers an item filter for container blocks: handler(itemId: string, count: integer) -> boolean. Return true to allow the item into a slot, false to reject it (item never enters the container, 'ContainerItemRejected' event fires).", params = {"handler: function(itemId, count)"}, returnType = LuaDocFragments.Builder.I_BLOCK_BUILDER)
+    @LuaDoc(description = "Registers an item filter for container blocks: handler(itemId: ItemId, count: integer) -> boolean. Return true to allow the item into a slot, false to reject it (item never enters the container, 'ContainerItemRejected' event fires).", params = {"handler: function(itemId, count)"}, returnType = LuaDocFragments.Builder.I_BLOCK_BUILDER)
     IBlockBuilder itemFilter(java.util.function.BiFunction<Object, Object, Boolean> handler);
 
     @LuaDoc(description = "Sets a custom GUI background texture for this container block (e.g. 'luatweaker_test:textures/gui/my_crate.png'). The texture is a 176 x (114 + rows*18) panel drawn from its top-left corner, matching the vanilla chest layout; slot cells are drawn on top automatically.", params = {LuaDocFragments.Content.TEXTURE_PATH}, returnType = LuaDocFragments.Builder.I_BLOCK_BUILDER)
@@ -235,6 +235,39 @@ public interface IBlockBuilder {
         return geoModel(modelPath, texturePath, animationPath, null);
     }
 
+    @LuaDoc(description = "Adds (or replaces) a GeckoLib animation controller. Use the name in World/Block animation calls.",
+            params = {"name: string", "[defaultAnimation: string]", "[transitionTicks: integer]"},
+            returnType = LuaDocFragments.Builder.I_BLOCK_BUILDER)
+    IBlockBuilder geoController(String name, @org.jetbrains.annotations.Nullable String defaultAnimation, int transitionTicks);
+
+    default IBlockBuilder geoController(String name, @org.jetbrains.annotations.Nullable String defaultAnimation) {
+        return geoController(name, defaultAnimation, 0);
+    }
+
+    default IBlockBuilder geoController(String name) {
+        return geoController(name, null, 0);
+    }
+
+    @LuaDoc(description = "Toggles GeckoLib's emissive glow layer (uses a sibling texture ending in _glowing.png).",
+            params = {"[enabled: boolean]"}, returnType = LuaDocFragments.Builder.I_BLOCK_BUILDER)
+    IBlockBuilder geoGlow(boolean enabled);
+
+    default IBlockBuilder geoGlow() {
+        return geoGlow(true);
+    }
+
+    @LuaDoc(description = "Sets the GeckoLib renderer scale override.",
+            params = {"scale: number"}, returnType = LuaDocFragments.Builder.I_BLOCK_BUILDER)
+    IBlockBuilder geoScale(double scale);
+
+    @LuaDoc(description = "Sets the GeckoLib renderer scale override with separate width/height.",
+            params = {"width: number", "height: number"}, returnType = LuaDocFragments.Builder.I_BLOCK_BUILDER)
+    IBlockBuilder geoScale(double width, double height);
+
+    @LuaDoc(description = "Registers a client-side callback for GeckoLib sound/particle/custom keyframe instructions.",
+            params = {"handler: function(event)"}, returnType = LuaDocFragments.Builder.I_BLOCK_BUILDER)
+    IBlockBuilder onGeoKeyframe(com.luatweaker.api.interaction.GeoKeyframeHandler handler);
+
     String getId();
     float getHardness();
     float getResistance();
@@ -297,6 +330,9 @@ public interface IBlockBuilder {
     BiConsumer<Object, Object> getNeighborChangedHandler();
     @org.jetbrains.annotations.Nullable
     GeoModelSpec getGeoModel();
+
+    @org.jetbrains.annotations.Nullable
+    com.luatweaker.api.interaction.GeoKeyframeHandler getGeoKeyframeHandler();
 }
 
 

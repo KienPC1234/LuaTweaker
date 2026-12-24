@@ -9,6 +9,7 @@ import com.luatweaker.dimension.DimensionServiceImpl;
 import com.luatweaker.common.command.MinecraftCommandSender;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
@@ -37,12 +38,17 @@ public class DimensionCommand implements ILuaTweakerCommand {
     public boolean isConsoleAllowed() { return true; }
 
     @Override
+    public @NotNull List<String> suggest(@NotNull ICommandSender sender, @NotNull String typedTail) {
+        return CoreCommandSuggestions.suggestDimension(typedTail);
+    }
+
+    @Override
     public int execute(ICommandSender sender, String[] args) {
         if (args.length == 0) {
             sender.sendError("Usage: /lt dimension <list|info <id>|tp <id> [playerName]|bench <id> [radius]>");
             return 0;
         }
-        DimensionServiceImpl service = currentService();
+        DimensionServiceImpl service = CoreCommandContext.dimensionService();
         if (service == null) {
             sender.sendError("Dimension service is not registered.");
             return 0;
@@ -197,10 +203,5 @@ public class DimensionCommand implements ILuaTweakerCommand {
         } catch (IllegalArgumentException notUuid) {
             return server.getPlayerList().getPlayerByName(nameOrUuid);
         }
-    }
-
-    private static DimensionServiceImpl currentService() {
-        Object service = com.luatweaker.core.service.LuaServiceRegistry.get("DimensionServiceImpl");
-        return service instanceof DimensionServiceImpl dim ? dim : null;
     }
 }

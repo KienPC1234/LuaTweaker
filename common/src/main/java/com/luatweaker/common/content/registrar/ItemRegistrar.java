@@ -133,13 +133,18 @@ public final class ItemRegistrar {
                     "Item '" + builder.getId() + "' sets defense/toughness/knockbackResistance, which have no effect "
                     + "on their own: define armor through startup:createArmorMaterial and link it with armorMaterial().");
         }
-        if (builder.getGeoModel() != null) {
-            return new com.luatweaker.common.integration.geckolib.LuaGeoItem(props, builder, builder.getGeoModel());
-        }
         String type = builder.getType() != null ? builder.getType().toUpperCase(Locale.ROOT) : TYPE_SIMPLE;
         ArmorItem.Type armorType = armorType(type);
         if (armorType != null) {
-            return new CustomArmorItem(armorMaterials.resolve(builder), armorType, props, builder);
+            var material = armorMaterials.resolve(builder);
+            if (builder.getGeoModel() != null) {
+                return new com.luatweaker.common.integration.geckolib.LuaGeoArmorItem(
+                        material, armorType, props, builder, builder.getGeoModel());
+            }
+            return new CustomArmorItem(material, armorType, props, builder);
+        }
+        if (builder.getGeoModel() != null) {
+            return new com.luatweaker.common.integration.geckolib.LuaGeoItem(props, builder, builder.getGeoModel());
         }
         return createToolOrGenericItem(type, builder, props);
     }

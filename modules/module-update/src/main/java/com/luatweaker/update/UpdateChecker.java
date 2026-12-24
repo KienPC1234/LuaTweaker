@@ -30,6 +30,7 @@ public final class UpdateChecker {
     public static final int MAX_BODY_BYTES = 256 * 1024;
     public static final String USER_AGENT = "LuaTweaker-UpdateChecker/1.0";
     private static final String FIELD_VERSION = "version";
+    private static final int MAX_REDIRECTS = 5;
 
     private UpdateChecker() {}
 
@@ -48,46 +49,76 @@ public final class UpdateChecker {
             return failure(modId, currentVersion, null, "No update_url declared in manifest.json");
         }
         try {
-            URL url = new URL(updateUrl);
-            if (!"https".equalsIgnoreCase(url.getProtocol())) {
-                String msg = "update_url must use https://, found " + url.getProtocol()
-                        + ":// (plain http is blocked to protect player traffic)";
-                return failure(modId, currentVersion, updateUrl, msg);
-            }
-            // A manifest is untrusted input: never let update_url reach loopback/private hosts.
-            UrlSafety.validatePublicHost(url);
-            HttpURLConnection conn = (HttpURLConnection) url.openConnection();
-            try {
-                conn.setConnectTimeout(CONNECT_TIMEOUT_MS);
-                conn.setReadTimeout(READ_TIMEOUT_MS);
-                conn.setRequestMethod("GET");
-                conn.setRequestProperty("User-Agent", USER_AGENT);
-                conn.setInstanceFollowRedirects(true);
-                int code = conn.getResponseCode();
-                // Re-validate AFTER redirects: an https feed must not be allowed
-                // to downgrade to plain http on the wire (MITM risk).
-                String finalProtocol = conn.getURL().getProtocol();
-                if (!"https".equalsIgnoreCase(finalProtocol)) {
-                    return failure(modId, currentVersion, updateUrl,
-                            "update_url redirected to non-https protocol: " + finalProtocol);
-                }
-                // Re-check the host too: a public feed must not redirect to an internal address.
-                UrlSafety.validatePublicHost(conn.getURL());
-                if (code != HttpURLConnection.HTTP_OK) {
-                    return failure(modId, currentVersion, updateUrl, "update_url returned HTTP " + code);
-                }
-                String body;
-                try (InputStream is = conn.getInputStream()) {
-                    body = new String(readBounded(is, MAX_BODY_BYTES), StandardCharsets.UTF_8);
-                }
-                return parseFeed(modId, currentVersion, updateUrl, body);
-            } finally {
-                conn.disconnect();
-            }
+            return fetch(modId, currentVersion, updateUrl, new URL(updateUrl), 0);
         } catch (IOException | IllegalArgumentException e) {
             return failure(modId, currentVersion, updateUrl,
                     "update_url fetch failed: " + e.getMessage());
         }
+    }
+
+    private static @NotNull UpdateStatus fetch(@NotNull String modId, @NotNull String currentVersion,
+                                               @NotNull String updateUrl, @NotNull URL current,
+                                               int redirects) throws IOException {
+        if (!"https".equalsIgnoreCase(current.getProtocol())) {
+            String msg = "update_url must use https://, found " + current.getProtocol()
+                    + ":// (plain http is blocked to protect player traffic)";
+            return failure(modId, currentVersion, updateUrl, msg);
+        }
+        // Validate BEFORE opening the connection: a manifest is untrusted input, and
+        // automatic redirect following would reach an internal host before we could check.
+        UrlSafety.validatePublicHost(current);
+        HttpURLConnection conn = (HttpURLConnection) current.openConnection();
+        try {
+            conn.setConnectTimeout(CONNECT_TIMEOUT_MS);
+            conn.setReadTimeout(READ_TIMEOUT_MS);
+            conn.setRequestMethod("GET");
+            conn.setRequestProperty("User-Agent", USER_AGENT);
+            conn.setInstanceFollowRedirects(false);
+            int code = conn.getResponseCode();
+            if (isRedirect(code)) {
+                return followRedirect(modId, currentVersion, updateUrl, current, conn, code, redirects);
+            }
+            if (code != HttpURLConnection.HTTP_OK) {
+                return failure(modId, currentVersion, updateUrl, "update_url returned HTTP " + code);
+            }
+            return readFeed(modId, currentVersion, updateUrl, conn);
+        } finally {
+            conn.disconnect();
+        }
+    }
+
+    private static @NotNull UpdateStatus followRedirect(@NotNull String modId, @NotNull String currentVersion,
+                                                        @NotNull String updateUrl, @NotNull URL current,
+                                                        @NotNull HttpURLConnection conn, int code,
+                                                        int redirects) throws IOException {
+        if (redirects >= MAX_REDIRECTS) {
+            return failure(modId, currentVersion, updateUrl,
+                    "update_url exceeded " + MAX_REDIRECTS + " redirects");
+        }
+        String location = conn.getHeaderField("Location");
+        if (location == null || location.isBlank()) {
+            return failure(modId, currentVersion, updateUrl,
+                    "update_url returned HTTP " + code + " without a Location header");
+        }
+        return fetch(modId, currentVersion, updateUrl, new URL(current, location), redirects + 1);
+    }
+
+    private static @NotNull UpdateStatus readFeed(@NotNull String modId, @NotNull String currentVersion,
+                                                  @NotNull String updateUrl,
+                                                  @NotNull HttpURLConnection conn) throws IOException {
+        String body;
+        try (InputStream is = conn.getInputStream()) {
+            body = new String(readBounded(is, MAX_BODY_BYTES), StandardCharsets.UTF_8);
+        }
+        return parseFeed(modId, currentVersion, updateUrl, body);
+    }
+
+    private static boolean isRedirect(int code) {
+        return code == HttpURLConnection.HTTP_MOVED_PERM
+                || code == HttpURLConnection.HTTP_MOVED_TEMP
+                || code == HttpURLConnection.HTTP_SEE_OTHER
+                || code == 307
+                || code == 308;
     }
 
     static @NotNull UpdateStatus parseFeed(@NotNull String modId,

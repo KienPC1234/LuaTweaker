@@ -3,13 +3,17 @@ package com.luatweaker.common.command.core;
 import com.luatweaker.api.command.ICommandSender;
 import com.luatweaker.api.command.ILuaTweakerCommand;
 import com.luatweaker.api.log.LogStage;
+import com.luatweaker.api.pal.IPlatformClient;
+import com.luatweaker.api.pal.Platform;
 import com.luatweaker.core.logger.AsyncFileLogger;
+import com.luatweaker.common.command.CommandSuggestionSupport;
 import com.luatweaker.common.util.CallbackFirewall;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.List;
 import java.util.Locale;
 
 /**
@@ -45,13 +49,23 @@ public class ReloadCommand implements ILuaTweakerCommand {
         return runReload(com.luatweaker.common.CommonServerHolder.get(), sender, args);
     }
 
+    @Override
+    public @NotNull List<String> suggest(@NotNull ICommandSender sender, @NotNull String typedTail) {
+        return CommandSuggestionSupport.completingIndex(typedTail) == 0
+                ? CoreCommandSuggestions.RELOAD_MODES : List.of();
+    }
+
     private int runReload(@Nullable MinecraftServer server, @NotNull ICommandSender sender,
                           @NotNull String... args) {
         if (server == null) {
             sender.sendError("Server is not running.");
             return 0;
         }
-        String mode = args.length > 0 ? args[0].toLowerCase(Locale.ROOT) : DEFAULT_MODE;
+        String mode = resolveMode(args);
+        if (mode == null) {
+            sender.sendError("Unknown reload mode '" + args[0] + "'. Use data, resources or all.");
+            return 0;
+        }
         switch (mode) {
             case "resources" -> {
                 sender.sendSuccess("§eReloading client ResourcePack (textures/models)...");
@@ -63,24 +77,40 @@ public class ReloadCommand implements ILuaTweakerCommand {
                 AsyncFileLogger.get().info(CMD_LOG_CHANNEL, "Full reload (all) triggered by: " + sender.getName(), null);
                 reloadDatapack(server, sender, () -> reloadClientResources(server, sender));
             }
-            default -> {
-                // "data" or any unrecognized arg -> DataPack only
+            case "data" -> {
                 sender.sendSuccess("§eReloading LuaTweaker DataPack + scripts...");
                 AsyncFileLogger.get().info(CMD_LOG_CHANNEL, "DataPack reload triggered by: " + sender.getName(), null);
                 reloadDatapack(server, sender, null);
             }
+            default -> throw new IllegalStateException("Unexpected reload mode: " + mode);
         }
         return 1;
+    }
+
+    /**
+     * Resolves the optional mode argument. Returns null for an unrecognized mode so
+     * the caller can reject it instead of silently reloading data.
+     */
+    static @Nullable String resolveMode(@NotNull String... args) {
+        if (args.length == 0) {
+            return DEFAULT_MODE;
+        }
+        String mode = args[0].toLowerCase(Locale.ROOT);
+        return switch (mode) {
+            case "data", "resources", "all" -> mode;
+            default -> null;
+        };
     }
 
     /** Reloads Lua runtime, stubs, virtual datapack, and server DataPack resources. */
     private void reloadDatapack(@NotNull MinecraftServer server, @NotNull ICommandSender sender,
                                 @Nullable Runnable afterDatapack) {
-        com.luatweaker.common.LuaTweakerCommon.reloadLuaRuntime(server);
+        com.luatweaker.common.LuaTweakerCommon.reloadLuaRuntime();
         // thenRun/exceptionally fire on a background thread: route every sender
         // call (chat packets are thread-confined) back onto the server thread.
         server.reloadResources(server.getPackRepository().getSelectedIds())
                 .thenRun(() -> server.execute(() -> {
+                    com.luatweaker.common.LuaTweakerCommon.syncLuaCommandsAfterReload(server);
                     sender.sendSuccess("§a[OK] DataPack reload complete.");
                     if (afterDatapack != null) { afterDatapack.run(); }
                 }))
@@ -101,6 +131,14 @@ public class ReloadCommand implements ILuaTweakerCommand {
      * by disconnecting + reconnecting the pack repository. We notify players to press F3+T.</p>
      */
     private void reloadClientResources(@NotNull MinecraftServer server, @NotNull ICommandSender sender) {
+        IPlatformClient client = Platform.getClientOrNull();
+        if (client != null) {
+            client.reloadResources();
+            sender.sendSuccess("§a[OK] Client ResourcePack reload started.");
+            AsyncFileLogger.get().info(CMD_LOG_CHANNEL,
+                    "Client ResourcePack reload started by: " + sender.getName(), null);
+            return;
+        }
         server.getPlayerList().getPlayers().forEach(player ->
                 player.sendSystemMessage(Component.literal(RESOURCE_RELOAD_HINT)));
         if (!reloadPackRepository(server)) {

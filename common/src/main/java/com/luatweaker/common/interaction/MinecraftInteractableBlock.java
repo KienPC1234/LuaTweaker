@@ -12,7 +12,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
@@ -67,15 +66,14 @@ public class MinecraftInteractableBlock implements IInteractableBlock {
         if (!level.hasChunkAt(pos)) {
             return;
         }
-        ResourceLocation rl = ResourceLocation.parse(blockId);
-        if (!BuiltInRegistries.BLOCK.containsKey(rl)) {
+        BlockState state = BlockStateCodec.resolve(blockId, null);
+        if (state == null) {
             com.luatweaker.api.log.LuaTweakerLog.get().warn(
                     com.luatweaker.api.log.LogStage.SYSTEM,
                     "Cannot set block ID '" + blockId + "': Block does not exist in registry!");
             return;
         }
-        Block block = BuiltInRegistries.BLOCK.get(rl);
-        level.setBlockAndUpdate(pos, block.defaultBlockState());
+        level.setBlockAndUpdate(pos, state);
     }
 
     @Override

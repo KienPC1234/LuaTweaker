@@ -54,7 +54,16 @@ public interface IDatapackService {
             params = {"tagType: string — 'item', 'block', 'entity_type', 'fluid', etc.", "tagId: string — ResourceLocation of the tag e.g. 'luatweaker:ruby_items'", "values: table — list of ResourceLocation strings to include"})
     void addTag(String tagType, String tagId, List<String> values);
 
-    @LuaDoc(description = "Returns true when a virtual file exists at relPath (e.g. 'minecraft/recipe/iron.json' or 'data/minecraft/recipe/iron.json').",
+    /**
+     * Registers a binary virtual asset (texture PNG, sound OGG, NBT structure, ...).
+     * Served verbatim by the virtual resource/data pack; use {@link #addData(String, String)}
+     * for UTF-8 text content (JSON, mcfunction, ...).
+     */
+    @LuaDoc(description = "Registers a raw binary asset (e.g. textures/*.png, sounds/*.ogg, structure/*.nbt). In Lua use datapack:addAssetBase64(relPath, base64) to pass the bytes safely.",
+            params = {"relPath: string — path relative to data/ or assets/ (e.g. 'assets/mymod/textures/block/ruby.png')", "bytes: bytes — raw file bytes"})
+    void addBinaryData(String relPath, byte[] bytes);
+
+    @LuaDoc(description = "Returns true when a virtual text or binary file exists at relPath (e.g. 'minecraft/recipe/iron.json' or 'data/minecraft/recipe/iron.json').",
             params = {"relPath: string — path relative to data/ or assets/"}, returnType = "boolean")
     boolean hasData(@NotNull String relPath);
 
@@ -79,6 +88,9 @@ public interface IDatapackService {
 
     /** Returns a live, unmodifiable view of all registered virtual data paths → content. */
     Map<String, String> getVirtualFiles();
+
+    /** Returns a live, unmodifiable view of all registered virtual binary paths → bytes. */
+    Map<String, byte[]> getBinaryFiles();
 
     /** Wipes every virtual file; a reload must rebuild the pack from scratch so stale entries disappear. */
     void clear();

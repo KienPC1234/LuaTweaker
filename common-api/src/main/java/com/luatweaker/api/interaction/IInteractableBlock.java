@@ -2,7 +2,7 @@ package com.luatweaker.api.interaction;
 
 import org.jetbrains.annotations.NotNull;
 
-public interface IInteractableBlock extends IBlockStateExtras {
+public interface IInteractableBlock extends IBlockStateExtras, IGeoAnimatable {
     @NotNull
     String getId();
 
@@ -36,22 +36,6 @@ public interface IInteractableBlock extends IBlockStateExtras {
     Object getRawBlockState();
 
     default boolean Destroy() { return breakBlock(); }
-
-    default boolean triggerAnimation(@NotNull String animName, @NotNull String controllerName) {
-        return com.luatweaker.api.pal.Platform.getInteraction().triggerGeoAnimation(this, controllerName, animName, 1.0, false);
-    }
-
-    default boolean playAnimation(@NotNull String animName, @NotNull String controllerName) {
-        return triggerAnimation(animName, controllerName);
-    }
-
-    default boolean stopAnimation(@NotNull String animName, @NotNull String controllerName) {
-        return com.luatweaker.api.pal.Platform.getInteraction().stopGeoAnimation(this, controllerName, animName);
-    }
-
-    default boolean stopAnimation(@NotNull String animName) {
-        return stopAnimation(animName, "controller");
-    }
 
     default @org.jetbrains.annotations.Nullable java.util.Map<String, Object> getEnergy(@org.jetbrains.annotations.Nullable String side) {
         var cap = com.luatweaker.api.pal.Platform.getCapabilityOrNull();

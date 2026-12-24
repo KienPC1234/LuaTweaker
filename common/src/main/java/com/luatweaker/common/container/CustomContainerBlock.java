@@ -39,7 +39,7 @@ public final class CustomContainerBlock extends CustomBlock implements EntityBlo
     private static final ContainerSpec EMPTY_SPEC = new ContainerSpec(
             1, 1, "none", null, 8.0, java.util.Map.of(), java.util.Set.of(), null,
             0, 0, 0, 0, java.util.List.of(), null, false, null, false, null,
-            java.util.List.of(), null, null, false);
+            java.util.List.of(), null, null, null, false);
 
     private static final ThreadLocal<ContainerSpec> INIT_SPEC = new ThreadLocal<>();
 

@@ -5,6 +5,7 @@ import com.luatweaker.api.log.LogStage;
 import com.luatweaker.api.log.LuaTweakerLog;
 import com.luatweaker.api.vm.ILuaEngine;
 import com.luatweaker.api.vm.ILuaTable;
+import com.luatweaker.api.vm.ILuaValue;
 import com.luatweaker.core.bind.LuaBinder;
 import com.luatweaker.common.LuaTweakerCommon;
 import com.luatweaker.common.container.CustomContainerBlock;
@@ -19,8 +20,12 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
 import org.jetbrains.annotations.NotNull;
 import org.luava.runtime.LuaException;
 
+import java.lang.ref.WeakReference;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.WeakHashMap;
+import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.BiConsumer;
 
 /**
@@ -30,6 +35,15 @@ import java.util.function.BiConsumer;
  * replaces the Lua closure instead of keeping the one captured at registration.</p>
  */
 public class LuaBlockEntityRenderer implements BlockEntityRenderer<CustomContainerBlockEntity> {
+    /**
+     * Per-engine shared metatable whose prototype methods extract the renderer from the
+     * lightweight per-frame table. WeakReference values break the closure -> engine cycle
+     * so an unloaded engine is never pinned by this cache.
+     */
+    private static final ReentrantLock CACHE_LOCK = new ReentrantLock();
+    private static final Map<ILuaEngine, WeakReference<ILuaTable>> PROTOTYPE_CACHE =
+            Collections.synchronizedMap(new WeakHashMap<>());
+
     private final BlockEntityType<?> type;
     private final BlockEntityRendererProvider.Context context;
 
@@ -49,13 +63,46 @@ public class LuaBlockEntityRenderer implements BlockEntityRenderer<CustomContain
         if (engine == null) { return; }
 
         MinecraftBlockRenderer renderer = new MinecraftBlockRenderer(be, poseStack, bufferSource, packedLight, packedOverlay, context, partialTick);
-        ILuaTable rendererTable = LuaBinder.bindTable(engine, renderer, IBlockRenderer.class);
+        ILuaTable rendererTable = engine.createTable();
+        rendererTable.rawset("__renderer", engine.wrapUserdata(renderer));
+        rendererTable.setMetatable(metatableFor(engine));
 
         try {
             renderHandler.accept(rendererTable, renderData(be, partialTick));
         } catch (LuaException | IllegalStateException e) {
             LuaTweakerLog.get().error(LogStage.SYSTEM, "Error executing BlockEntityRenderer: " + e.getMessage());
         }
+    }
+
+    private static ILuaTable metatableFor(ILuaEngine engine) {
+        CACHE_LOCK.lock();
+        try {
+            WeakReference<ILuaTable> ref = PROTOTYPE_CACHE.get(engine);
+            ILuaTable cached = ref != null ? ref.get() : null;
+            if (cached != null) {
+                return cached;
+            }
+            ILuaTable prototype = LuaBinder.bindPrototype(engine, IBlockRenderer.class,
+                    LuaBlockEntityRenderer::extractRenderer);
+            ILuaTable meta = engine.createTable();
+            meta.rawset("__index", prototype);
+            PROTOTYPE_CACHE.put(engine, new WeakReference<>(meta));
+            return meta;
+        } finally {
+            CACHE_LOCK.unlock();
+        }
+    }
+
+    private static Object extractRenderer(ILuaValue self) {
+        if (self == null || !self.isTable()) {
+            return null;
+        }
+        ILuaValue raw = self.asTable().rawget("__renderer");
+        if (raw == null || raw.isNil()) {
+            return null;
+        }
+        Object obj = raw.toJavaObject();
+        return obj instanceof IBlockRenderer ? obj : null;
     }
 
     /**

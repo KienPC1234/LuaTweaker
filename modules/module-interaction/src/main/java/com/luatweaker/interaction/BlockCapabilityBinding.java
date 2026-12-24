@@ -14,7 +14,14 @@ final class BlockCapabilityBinding {
 
     private static String readSideName(ILuaValue[] args, int off) {
         if (InteractionBindingSupport.hasMinArgs(args, off, 1) && args[off].isString()) {
-            return args[off].asString();
+            InteractionBindingSupport.SideParse parsed =
+                    InteractionArgReaders.readSide(args, off, args.length);
+            if (parsed.error()) {
+                InteractionBindingSupport.warn(
+                        "Block capability side must be one of UP, DOWN, NORTH, SOUTH, WEST, EAST");
+                return null;
+            }
+            return parsed.name();
         }
         return null;
     }
@@ -114,11 +121,23 @@ final class BlockCapabilityBinding {
             if (!InteractionBindingSupport.hasMinArgs(args, off, 1)) {
                 return engine.wrapNumber(0);
             }
-            String fluidId = InteractionBindingSupport.hasMinArgs(args, off, 2) && args[off].isString()
-                    ? args[off].asString() : "*";
-            int amount = InteractionBindingSupport.hasMinArgs(args, off, 2)
-                    ? args[off + 1].asInt() : args[off].asInt();
-            String side = readSideName(args, off + 2);
+            String fluidId = "*";
+            int amount;
+            int sideIndex;
+            if (args[off].isString()) {
+                if (!InteractionBindingSupport.hasMinArgs(args, off, 2)) {
+                    return engine.wrapNumber(0);
+                }
+                fluidId = args[off].asString();
+                amount = args[off + 1].asInt();
+                sideIndex = off + 2;
+            } else if (args[off].isNumber()) {
+                amount = args[off].asInt();
+                sideIndex = off + 1;
+            } else {
+                return engine.wrapNumber(0);
+            }
+            String side = readSideName(args, sideIndex);
             return engine.wrapNumber(block.drainFluid(fluidId, amount, side));
         });
         methods.rawset("drainFluid", methods.rawget("DrainFluid"));

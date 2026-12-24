@@ -58,20 +58,26 @@ end)
 Modify mob and block drops directly with min/max count ranges and chance percentages:
 
 ```lua
--- Add 1-3 Rubies to Zombie drops with 35% chance
-Loot.AddEntityDrop("minecraft:zombie", "luatweaker:custom_ruby", 1, 3, 0.35)
+local Loot = require("LuaTweaker.Loot")
 
--- Remove Gunpowder from Creeper drops
-Loot.RemoveEntityDrop("minecraft:creeper", "minecraft:gunpowder")
+-- Add 1-3 Rubies to Zombie drops with 35% chance (plus 1 extra per Looting level)
+Loot:AddMobDrop("minecraft:zombie", "luatweaker:custom_ruby", 0.35, 1, 3, 1)
 
--- Clear default drops for Skeleton
-Loot.ClearEntityDrops("minecraft:skeleton")
+-- Remove Gunpowder from Creeper drops (recorded additions and runtime drops)
+Loot:RemoveMobDrop("minecraft:creeper", "minecraft:gunpowder")
 
--- Block drops: 5% chance Stone drops a Ruby
-Loot.AddBlockDrop("minecraft:stone", "luatweaker:custom_ruby", 1, 1, 0.05)
-Loot.RemoveBlockDrop("minecraft:dirt", "minecraft:dirt")
-Loot.ClearBlockDrops("minecraft:gravel")
+-- Suppress every drop of a mob (including vanilla drops on NeoForge)
+Loot:ClearMobDrops("minecraft:skeleton")
+
+-- Replace a block's drop (fortuneBonus, optional silk-touch drop)
+Loot:SetBlockDrop("minecraft:stone", "luatweaker:custom_ruby", 1, nil)
+Loot:RemoveBlockDrop("minecraft:dirt", "minecraft:dirt")
+Loot:ClearBlockDrops("minecraft:gravel")
 ```
+
+Chest loot (`AddChestLoot` / `RemoveChestLoot`) and fishing loot (`AddFishingLoot`) follow the
+same pattern; `Remove*` records a removal that strips matching runtime drops on NeoForge and
+filters pending generated tables on both loaders.
 
 ---
 

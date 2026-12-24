@@ -85,7 +85,7 @@ class RecipeScriptFixture {
     ILuaEngine newBoundEngine() {
         ILuaEngine engine = LuaEngineFactory.create(false);
         ILuaTable recipesTable = engine.createTable();
-        RecipesLuaBinding.bind(recipesTable, recipeService);
+        RecipesLuaBinding.bind(engine, recipesTable, recipeService);
         engine.registerService("Recipes", recipesTable);
         return engine;
     }

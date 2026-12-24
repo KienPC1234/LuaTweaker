@@ -27,6 +27,7 @@ public final class GlslLint {
             GlslForbiddenDeclarations.check(passId, lineNo, masked[i]);
             GlslLegacySyntax.check(passId, lineNo, masked[i]);
         }
+        GlslForbiddenDeclarations.checkFullSource(passId, masked);
         GlslBalanceChecker.check(passId, masked);
     }
 

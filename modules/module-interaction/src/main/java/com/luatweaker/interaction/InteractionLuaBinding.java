@@ -26,6 +26,7 @@ public final class InteractionLuaBinding {
         // 1. Workspace Service
         ILuaTable workspaceTable = engine.createTable();
         WorldQueryBinding.bindWorkspaceQueries(engine, workspaceTable, service);
+        WorldContainerBinding.bindWorkspaceContainer(engine, workspaceTable);
         WorldStateBinding.bindWorkspaceState(engine, workspaceTable);
         WorldBulkBinding.bindWorkspaceBulk(engine, workspaceTable);
         WorldValidateBinding.bindWorkspaceValidation(engine, workspaceTable);

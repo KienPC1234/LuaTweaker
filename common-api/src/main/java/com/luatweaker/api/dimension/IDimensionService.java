@@ -163,7 +163,7 @@ public interface IDimensionService {
 
     @LuaDoc(
         description = "Get the dimension a portal block leads to, or nil.",
-        params = {"blockId: string"},
+        params = {"blockId: BlockId"},
         returnType = "string|nil"
     )
     @Nullable
@@ -171,7 +171,7 @@ public interface IDimensionService {
 
     @LuaDoc(
         description = "Register a portal block that leads to the target dimension. The mapping is exposed via getDimension().portals.",
-        params = {"blockId: string - e.g. 'arcane:crystal_portal'", "targetDimension: string"}
+        params = {"blockId: BlockId - e.g. 'arcane:crystal_portal'", "targetDimension: string"}
     )
     void registerPortal(@NotNull String blockId, @NotNull String targetDimension);
 

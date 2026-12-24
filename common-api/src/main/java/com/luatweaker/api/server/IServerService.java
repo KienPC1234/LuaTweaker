@@ -54,14 +54,14 @@ public interface IServerService {
     List<IPlayer> getPlayers();
 
     @LuaDoc(description = "Returns world border settings {CenterX, CenterZ, Size, DamagePerBlock, DamageSafeZone, WarningTime, WarningBlocks}, or nil when the server/dimension is unavailable.",
-            params = {"[dimension: string]"},
+            params = {"[dimension: DimensionId]"},
             returnType = "table | nil")
     @Nullable
     Map<String, Object> getWorldBorder(@LuaDefault("minecraft:overworld") @NotNull String dimension);
 
     @LuaDoc(description = "Sets the world border center and diameter, optionally smoothly interpolating over lerpMillis milliseconds.",
-            params = {"centerX: number", "centerZ: number", "size: number", "[lerpMillis: integer]", "[dimension: string]"},
-            returnType = LuaDocFragments.Types.BOOLEAN)
+            params = {"centerX: number", "centerZ: number", "size: number", "[lerpMillis: integer]", "[dimension: DimensionId]"},
+            returnType = "void")
     void setWorldBorder(double centerX, double centerZ, double size,
                            @LuaDefault("0") long lerpMillis,
                            @LuaDefault("minecraft:overworld") @NotNull String dimension);

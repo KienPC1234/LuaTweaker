@@ -50,13 +50,16 @@ final class JeiRecipeRegistrar {
 
     @Nullable
     private static IJeiAnvilRecipe anvilRecipe(IVanillaRecipeFactory factory, CommonRecipeManager.AnvilData data) {
-        ItemStack left = parseStack(data.leftInput());
-        ItemStack right = parseStack(data.rightInput());
-        ItemStack output = parseOutput(data.output());
-        if (left.isEmpty() || right.isEmpty() || output.isEmpty()) {
-            return null;
-        }
-        return factory.createAnvilRecipe(left, List.of(right), List.of(output));
+        return CallbackFirewall.supply(() -> {
+            ItemStack left = parseStack(data.leftInput());
+            ItemStack right = parseStack(data.rightInput());
+            ItemStack output = parseOutput(data.output());
+            if (left.isEmpty() || right.isEmpty() || output.isEmpty()) {
+                return null;
+            }
+            return factory.createAnvilRecipe(left, List.of(right), List.of(output));
+        }, null, LogStage.SYSTEM,
+                () -> "Ignored invalid JEI anvil recipe for output '" + data.output() + "'");
     }
 
     static void registerBrewing(IRecipeRegistration registration, IVanillaRecipeFactory factory) {
@@ -82,17 +85,20 @@ final class JeiRecipeRegistrar {
     @Nullable
     private static IJeiBrewingRecipe buildBrewingRecipe(IVanillaRecipeFactory factory,
                                                         CommonRecipeManager.BrewingData data) {
-        String desc = data.ingredient().descriptor();
-        String itemId = desc.startsWith("#") ? desc.substring(1) : desc;
-        Item catalystItem = BuiltInRegistries.ITEM.get(ResourceLocation.parse(itemId));
-        ItemStack catalystStack = new ItemStack(catalystItem);
-
+        ItemStack catalystStack = parseStack(data.ingredient());
+        if (catalystStack.isEmpty()) {
+            return null;
+        }
+        ResourceLocation inputId = ResourceLocation.tryParse(data.inputPotion());
+        ResourceLocation outputId = ResourceLocation.tryParse(data.outputPotion());
+        if (inputId == null || outputId == null) {
+            return null;
+        }
         var inputHolderOpt = BuiltInRegistries.POTION.getHolder(
-                ResourceKey.create(Registries.POTION, ResourceLocation.parse(data.inputPotion())));
+                ResourceKey.create(Registries.POTION, inputId));
         var outputHolderOpt = BuiltInRegistries.POTION.getHolder(
-                ResourceKey.create(Registries.POTION, ResourceLocation.parse(data.outputPotion())));
-
-        if (inputHolderOpt.isEmpty() || outputHolderOpt.isEmpty() || catalystStack.isEmpty()) {
+                ResourceKey.create(Registries.POTION, outputId));
+        if (inputHolderOpt.isEmpty() || outputHolderOpt.isEmpty()) {
             return null;
         }
         ItemStack inputPotion = PotionContents.createItemStack(Items.POTION, inputHolderOpt.get());
@@ -138,9 +144,17 @@ final class JeiRecipeRegistrar {
         if (ing == null || ing.descriptor() == null) {
             return ItemStack.EMPTY;
         }
-        String desc = ing.descriptor();
+        String desc = ing.descriptor().trim();
         String itemId = desc.startsWith("#") ? desc.substring(1) : desc;
-        Item item = BuiltInRegistries.ITEM.get(ResourceLocation.parse(itemId));
+        ResourceLocation rl = itemId.contains(":") ? ResourceLocation.tryParse(itemId)
+                : ResourceLocation.tryParse("minecraft:" + itemId);
+        if (rl == null) {
+            return ItemStack.EMPTY;
+        }
+        Item item = BuiltInRegistries.ITEM.getOptional(rl).orElse(null);
+        if (item == null || item == Items.AIR) {
+            return ItemStack.EMPTY;
+        }
         return new ItemStack(item);
     }
 
@@ -148,7 +162,16 @@ final class JeiRecipeRegistrar {
         if (data == null) {
             return ItemStack.EMPTY;
         }
-        Item item = BuiltInRegistries.ITEM.get(ResourceLocation.parse(data.itemId()));
+        ResourceLocation rl = data.itemId() != null && data.itemId().contains(":")
+                ? ResourceLocation.tryParse(data.itemId())
+                : ResourceLocation.tryParse("minecraft:" + data.itemId());
+        if (rl == null) {
+            return ItemStack.EMPTY;
+        }
+        Item item = BuiltInRegistries.ITEM.getOptional(rl).orElse(null);
+        if (item == null || item == Items.AIR) {
+            return ItemStack.EMPTY;
+        }
         ItemStack stack = new ItemStack(item, data.count());
         if (outputNamePresent(data)) {
             stack.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME, Component.literal(data.customName()));

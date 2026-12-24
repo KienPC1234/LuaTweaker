@@ -43,34 +43,20 @@ final class BlockTableBinding {
             if (!InteractionBindingSupport.hasMinArgs(args, off, 1)) {
                 throw new IllegalArgumentException("Block:UseBlock requires (actor)");
             }
-            Object actor = resolveBlockActor(args[off]);
+            Object actor = InteractionBindingSupport.resolveActor(args[off]);
             return engine.wrapBoolean(actor != null && block.useBlock(actor));
         });
         methods.rawset("useBlock", methods.rawget("UseBlock"));
     }
 
-    private static Object resolveBlockActor(ILuaValue actorVal) {
-        Object actor = actorVal.toJavaObject();
-        if (actorVal.isTable()) {
-            ILuaValue inner = actorVal.asTable().rawget(InteractionBindingSupport.ENTITY_MARKER);
-            if (inner != null && !inner.isNil()) {
-                actor = inner.toJavaObject();
-            }
-        }
-        return actor;
-    }
-
     static void bindBlockGeo(ILuaTable methods, ILuaEngine engine, IInteractableBlock block) {
         methods.rawset(InteractionBindingSupport.METHOD_PLAY_ANIMATION, args -> {
-            int off = LuaBinder.getOffset(args);
-            if (!InteractionBindingSupport.hasMinArgs(args, off, 1)) {
+            GeoTriggerArgs trigger = GeoTriggerArgs.parse(args, 0);
+            if (trigger == null) {
                 return engine.wrapBoolean(false);
             }
-            String animName = args[off].asString();
-            String ctrl = InteractionBindingSupport.hasMinArgs(args, off, 2)
-                    ? args[off + 1].asString() : InteractionBindingSupport.CTRL_DEFAULT;
-            return engine.wrapBoolean(com.luatweaker.api.pal.Platform.getInteraction()
-                    .triggerGeoAnimation(block, ctrl, animName, 1.0, false));
+            return engine.wrapBoolean(block.triggerAnimation(trigger.animName(), trigger.controller(),
+                    trigger.speed(), trigger.loop(), trigger.transition()));
         });
         methods.rawset("playAnimation", methods.rawget(InteractionBindingSupport.METHOD_PLAY_ANIMATION));
         methods.rawset("TriggerAnimation", methods.rawget(InteractionBindingSupport.METHOD_PLAY_ANIMATION));

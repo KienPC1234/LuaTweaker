@@ -4,6 +4,7 @@ import com.luatweaker.api.command.ILuaTweakerCommand;
 import com.luatweaker.api.log.LogStage;
 import com.luatweaker.api.log.LuaTweakerLog;
 import com.luatweaker.command.CommandDefinition;
+import com.luatweaker.command.CommandRejectionRegistry;
 import com.luatweaker.command.CommandServiceImpl;
 import com.luatweaker.command.LuaCommandWrapper;
 import com.luatweaker.common.command.core.*;
@@ -18,6 +19,7 @@ import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.locks.ReentrantLock;
 
 /**
  * Central Brigadier command registry for LuaTweaker.
@@ -28,22 +30,31 @@ import java.util.Set;
  * nested {@code /shop buy}. They are checked against already-occupied names
  * (vanilla commands, other mods) at build time and rejected loudly on
  * collision.</p>
+ *
+ * <p>Minecraft creates a fresh {@code Commands} (and therefore a fresh
+ * {@code CommandDispatcher}) on every resource reload and fires
+ * {@code RegisterCommandsEvent} again. The registry below tracks the dispatcher
+ * it built last: a new dispatcher clears per-dispatcher bookkeeping and
+ * registers every live Lua command again, so Lua commands survive reloads.</p>
  */
 public final class LuaTweakerCommandRegistry {
 
-    /** All built-in sub-commands. Read-only after {@link #build(RegisterCommandsEvent)}. */
+    /** All built-in sub-commands. Read-only after construction. */
     private final List<ILuaTweakerCommand> commands = new ArrayList<>();
 
     /**
-     * Lua paths already live in a dispatcher from an earlier registration cycle.
-     * RegisterCommandsEvent fires once at startup; reloads only ADD brand-new
-     * paths (changed handlers need no work — wrappers resolve definitions live).
-     * Removals are not tracked here: Brigadier cannot unregister nodes, so a
-     * deleted command stays until the next datapack reload.
+     * Lua paths already live in the CURRENT dispatcher. A changed definition
+     * needs no work — wrappers resolve definitions live; only brand-new paths
+     * consume new Brigadier nodes. Reset whenever a new dispatcher is built.
      */
     private final Set<String> registeredLuaPaths = new HashSet<>();
 
+    private final ReentrantLock registryLock = new ReentrantLock();
+
     private final File luaRoot;
+
+    /** The dispatcher last built by {@link #build(CommandDispatcher)}. */
+    private CommandDispatcher<CommandSourceStack> builtDispatcher;
 
     public LuaTweakerCommandRegistry(File luaRoot) {
         this.luaRoot = luaRoot;
@@ -72,7 +83,7 @@ public final class LuaTweakerCommandRegistry {
 
     /**
      * Register an additional command.
-     * Call this before {@link #build(RegisterCommandsEvent)} is invoked.
+     * Call this before {@link #build(CommandDispatcher)} is invoked.
      */
     public void register(ILuaTweakerCommand command) {
         commands.add(command);
@@ -85,13 +96,30 @@ public final class LuaTweakerCommandRegistry {
     /**
      * Builds and registers the full {@code /luatweaker} (+ {@code /lt}) command
      * tree and all Lua-registered top-level commands into Brigadier. Call from a
-     * {@link RegisterCommandsEvent} handler.
+     * {@code RegisterCommandsEvent} handler or after a reload.
      *
-     * <p>Lua command wrappers resolve their definitions live at execution time,
-     * so a later {@code /lt reload} that replaces handlers is honored without
-     * re-registering Brigadier nodes.</p>
+     * <p>Idempotent for the same dispatcher: the core tree is only built once and
+     * existing Lua paths are skipped (their wrappers resolve definitions live).
+     * A different dispatcher (Minecraft creates a new one on every reload) resets
+     * the per-dispatcher path/rejection bookkeeping and registers every live Lua
+     * command again.</p>
      */
     public void build(CommandDispatcher<CommandSourceStack> dispatcher) {
+        registryLock.lock();
+        try {
+            if (!dispatcher.equals(builtDispatcher)) {
+                builtDispatcher = dispatcher;
+                registeredLuaPaths.clear();
+                CommandRejectionRegistry.clearAll();
+                registerCoreTree(dispatcher);
+            }
+            registerLuaCommands(dispatcher);
+        } finally {
+            registryLock.unlock();
+        }
+    }
+
+    private void registerCoreTree(CommandDispatcher<CommandSourceStack> dispatcher) {
         LiteralArgumentBuilder<CommandSourceStack> root =
                 Commands.literal("luatweaker");
         for (ILuaTweakerCommand cmd : commands) {
@@ -106,8 +134,6 @@ public final class LuaTweakerCommandRegistry {
             alias.then(BrigadierNodeFactory.subCommand(cmd));
         }
         dispatcher.register(alias);
-
-        registerLuaCommands(dispatcher);
     }
 
     // -------------------------------------------------------------------------
@@ -119,14 +145,17 @@ public final class LuaTweakerCommandRegistry {
      * root. Names already occupied by vanilla or other mods are skipped with a
      * loud error instead of silently overwriting them.
      *
-     * <p>Idempotent across reloads: paths registered by an earlier cycle are
-     * skipped quietly (their wrappers resolve definitions live, so changed
-     * handlers already work). Only brand-new paths consume dispatcher nodes.
-     * Same-cycle duplicates and vanilla collisions stay loud.
+     * <p>On a fresh dispatcher every live path is registered. On the same
+     * dispatcher paths registered by an earlier cycle are skipped quietly (their
+     * wrappers resolve definitions live, so changed handlers already work); only
+     * brand-new paths consume dispatcher nodes. Same-cycle duplicates and
+     * vanilla collisions stay loud.</p>
      */
     private void registerLuaCommands(CommandDispatcher<CommandSourceStack> dispatcher) {
         Object service = com.luatweaker.core.service.LuaServiceRegistry.get("CommandServiceImpl");
         if (!(service instanceof CommandServiceImpl commandService)) {
+            LuaTweakerLog.get().error(LogStage.COMMAND,
+                    "Lua command registration skipped: CommandServiceImpl is not registered.");
             return;
         }
 
@@ -139,20 +168,6 @@ public final class LuaTweakerCommandRegistry {
                 registerLuaPath(dispatcher, occupied, justAdded, def, path);
             }
         }
-    }
-
-    /**
-     * Re-registers only brand-new Lua command paths into a live dispatcher.
-     * Called after {@code /lt reload}: {@link RegisterCommandsEvent} fires once
-     * at startup, so without this new paths 404 until a datapack reload or
-     * restart (changed handlers need nothing — wrappers resolve live).
-     *
-     * <p>Removals are NOT applied here: Brigadier has no node removal, so a
-     * deleted command keeps working until the next datapack reload. This is
-     * logged, not silent.
-     */
-    public void registerNewLuaCommands(CommandDispatcher<CommandSourceStack> dispatcher) {
-        registerLuaCommands(dispatcher);
     }
 
     /**
@@ -244,17 +259,20 @@ public final class LuaTweakerCommandRegistry {
             return;
         }
         if (decision == PathDecision.REJECT_OCCUPIED) {
+            String occupiedPrefix = BrigadierNodeFactory.firstOccupiedPrefix(path, occupied);
             LuaTweakerLog.get().error(LogStage.COMMAND,
                     "Lua command '/" + path + "' from mod '" + def.modId()
-                            + "' NOT registered: '/" + BrigadierNodeFactory.firstOccupiedPrefix(path, occupied)
+                            + "' NOT registered: '/" + occupiedPrefix
                             + "' is already taken by another command. Rename it to avoid conflicts.");
+            CommandRejectionRegistry.mark(path, "'/" + occupiedPrefix + "' is already taken");
             return;
         }
 
-        LuaCommandWrapper wrapper = new LuaCommandWrapper(def.name());
+        LuaCommandWrapper wrapper = new LuaCommandWrapper(path);
         dispatcher.register(BrigadierNodeFactory.luaPathNode(wrapper, path.split("/"), 0));
         occupied.add(path);
         justAdded.add(path);
         registeredLuaPaths.add(path);
+        CommandRejectionRegistry.clearPath(path);
     }
 }

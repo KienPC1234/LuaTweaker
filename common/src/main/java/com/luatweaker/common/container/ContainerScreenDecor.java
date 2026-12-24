@@ -26,17 +26,12 @@ final class ContainerScreenDecor {
         int panelW = ContainerLayout.PANEL_WIDTH;
         int panelH = ContainerLayout.imageHeight(menu.getContainerRows());
         for (MachineBarSpec bar : bars) {
-            int barW = ContainerBounds.clampWidth(bar.width(), panelW);
-            int barH = ContainerBounds.clampHeight(bar.height(), panelH);
-            int relX = ContainerBounds.clampX(GuiAnchor.resolveX(bar.anchor(), panelW, barW, bar.x()), barW, panelW);
-            int relY = ContainerBounds.clampY(GuiAnchor.resolveY(bar.anchor(), panelH, barH, bar.y()), barH, panelH);
-            int barX = originX + relX;
-            int barY = originY + relY;
+            ContainerBounds.BarRect rect = ContainerBounds.resolveBar(bar, panelW, panelH, originX, originY);
             int color = bar.color() == 0 ? defaultBarColor(bar.source()) : (bar.color() | 0xFF000000);
-            guiGraphics.fill(barX, barY, barX + barW, barY + barH, BAR_BACKGROUND);
+            guiGraphics.fill(rect.x(), rect.y(), rect.x() + rect.width(), rect.y() + rect.height(), BAR_BACKGROUND);
             float ratio = barRatio(menu, bar);
             if (ratio > MIN_FILL_RATIO) {
-                fillClampedBar(guiGraphics, barX, barY, barW, barH, ratio, color);
+                fillClampedBar(guiGraphics, rect.x(), rect.y(), rect.width(), rect.height(), ratio, color);
             }
         }
     }

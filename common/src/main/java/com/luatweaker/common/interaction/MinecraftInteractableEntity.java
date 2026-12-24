@@ -3,7 +3,6 @@ package com.luatweaker.common.interaction;
 import com.luatweaker.api.interaction.IInteractableEntity;
 import com.luatweaker.common.entity.MinecraftEntityWrapper;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.Mob;
 import org.jetbrains.annotations.NotNull;
 
 /**
@@ -31,29 +30,13 @@ public class MinecraftInteractableEntity extends MinecraftEntityWrapper implemen
 
     @Override
     public void lookAt(double x, double y, double z) {
-        if (entity instanceof Mob mob) {
-            mob.getLookControl().setLookAt(x, y, z);
-        } else {
-            double dx = x - entity.getX();
-            double dy = y - (entity.getY() + entity.getEyeHeight());
-            double dz = z - entity.getZ();
-            double dh = Math.sqrt(dx * dx + dz * dz);
-            float yaw = (float) (Math.toDegrees(Math.atan2(dz, dx)) - 90.0);
-            float pitch = (float) -Math.toDegrees(Math.atan2(dy, dh));
-            entity.setYRot(yaw);
-            entity.setXRot(pitch);
-            entity.setYHeadRot(yaw);
-        }
+        EntityLookControl.lookAt(entity, x, y, z);
     }
 
     @Override
     public void lookAt(@NotNull Object targetEntity) {
         if (targetEntity instanceof Entity mcTarget) {
-            if (entity instanceof Mob mob) {
-                mob.getLookControl().setLookAt(mcTarget, 10.0f, (float) mob.getMaxHeadXRot());
-            } else {
-                lookAt(mcTarget.getX(), mcTarget.getY() + mcTarget.getEyeHeight(), mcTarget.getZ());
-            }
+            EntityLookControl.lookAt(entity, mcTarget);
         }
     }
 
@@ -82,7 +65,10 @@ public class MinecraftInteractableEntity extends MinecraftEntityWrapper implemen
     @Override
     public boolean GiveItem(@NotNull String itemId, int count) {
         if (entity instanceof net.minecraft.server.level.ServerPlayer player) {
-            net.minecraft.resources.ResourceLocation rl = net.minecraft.resources.ResourceLocation.parse(itemId);
+            net.minecraft.resources.ResourceLocation rl = net.minecraft.resources.ResourceLocation.tryParse(itemId);
+            if (rl == null) {
+                return false;
+            }
             net.minecraft.world.item.Item item = net.minecraft.core.registries.BuiltInRegistries.ITEM.get(rl);
             if (item != null) {
                 return player.getInventory().add(new net.minecraft.world.item.ItemStack(item, count));
@@ -112,6 +98,7 @@ public class MinecraftInteractableEntity extends MinecraftEntityWrapper implemen
 
     @Override
     public void StopAnimation(@NotNull String animationName) {
+        EntityAnimationHelper.stopAnimation(this, animationName);
         getPersistentData().remove("CurrentAnimation");
     }
 

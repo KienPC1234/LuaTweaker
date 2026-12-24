@@ -7,6 +7,8 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayDeque;
+import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -44,6 +46,12 @@ final class LuaResultConverter {
      */
     static @NotNull ILuaValue toLua(@NotNull ILuaEngine engine, @NotNull Class<?> returnType,
             Object result) {
+        return toLua(engine, returnType, result,
+                Collections.newSetFromMap(new IdentityHashMap<>()));
+    }
+
+    private static @NotNull ILuaValue toLua(@NotNull ILuaEngine engine, @NotNull Class<?> returnType,
+            Object result, @NotNull Set<Object> visited) {
         if (result == null || returnType == void.class || returnType == Void.class) {
             return engine.nilValue();
         }
@@ -52,10 +60,10 @@ final class LuaResultConverter {
             return scalar;
         }
         if (result instanceof Map<?, ?> map) {
-            return toLuaMap(engine, map);
+            return toLuaMap(engine, map, visited);
         }
         if (result instanceof List<?> list) {
-            return toLuaList(engine, list);
+            return toLuaList(engine, list, visited);
         }
         LuaBinder.ValueConverter converter = findConverter(returnType);
         if (converter == null) {
@@ -65,6 +73,20 @@ final class LuaResultConverter {
             return converter.toLua(engine, result);
         }
         return engine.wrapUserdata(result);
+    }
+
+    /**
+     * Returns the converter that would handle {@code result} for {@code returnType},
+     * checking the declared return type before the concrete result class.
+     *
+     * @param returnType  declared method return type
+     * @param resultClass concrete non-null result class
+     * @return the matching converter, or {@code null} when the value should stay a userdata
+     */
+    static @Nullable LuaBinder.ValueConverter findConverterFor(@NotNull Class<?> returnType,
+                                                              @NotNull Class<?> resultClass) {
+        LuaBinder.ValueConverter converter = findConverter(returnType);
+        return converter != null ? converter : findConverter(resultClass);
     }
 
     /**
@@ -128,28 +150,48 @@ final class LuaResultConverter {
             return engine.wrapBoolean(flag);
         }
         if (result instanceof Number number) {
-            return engine.wrapNumber(number.doubleValue());
+            // Preserve integer kind and exact 64-bit values: wrapNumber(double)
+            // would turn a long > 2^53 into a rounded Lua float.
+            return engine.toLuaValue(number);
         }
         return null;
     }
 
-    private static @NotNull ILuaTable toLuaMap(@NotNull ILuaEngine engine, @NotNull Map<?, ?> map) {
-        ILuaTable table = engine.createTable();
-        for (Map.Entry<?, ?> entry : map.entrySet()) {
-            table.rawset(String.valueOf(entry.getKey()),
-                toLua(engine, entry.getValue() == null ? Object.class : entry.getValue().getClass(),
-                    entry.getValue()));
+    private static @NotNull ILuaTable toLuaMap(@NotNull ILuaEngine engine, @NotNull Map<?, ?> map,
+            @NotNull Set<Object> visited) {
+        if (!visited.add(map)) {
+            throw new IllegalArgumentException(
+                    "Lua return value contains a circular Map/List reference");
         }
-        return table;
+        try {
+            ILuaTable table = engine.createTable();
+            for (Map.Entry<?, ?> entry : map.entrySet()) {
+                Object value = entry.getValue();
+                table.rawset(String.valueOf(entry.getKey()),
+                        toLua(engine, value == null ? Object.class : value.getClass(), value, visited));
+            }
+            return table;
+        } finally {
+            visited.remove(map);
+        }
     }
 
-    private static @NotNull ILuaTable toLuaList(@NotNull ILuaEngine engine, @NotNull List<?> list) {
-        ILuaTable table = engine.createTable();
-        int index = 1;
-        for (Object item : list) {
-            table.rawset(index++,
-                toLua(engine, item == null ? Object.class : item.getClass(), item));
+    private static @NotNull ILuaTable toLuaList(@NotNull ILuaEngine engine, @NotNull List<?> list,
+            @NotNull Set<Object> visited) {
+        if (!visited.add(list)) {
+            throw new IllegalArgumentException(
+                    "Lua return value contains a circular Map/List reference");
         }
-        return table;
+        try {
+            ILuaTable table = engine.createTable();
+            int index = 1;
+            for (Object item : list) {
+                table.rawset(index++,
+                        toLua(engine, item == null ? Object.class : item.getClass(), item, visited));
+            }
+            return table;
+        } finally {
+            visited.remove(list);
+        }
     }
 }

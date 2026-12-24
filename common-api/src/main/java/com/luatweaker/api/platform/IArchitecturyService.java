@@ -41,14 +41,14 @@ public interface IArchitecturyService {
 
     @LuaDoc(
             description = "Registers a furnace burn duration in ticks for any vanilla or modded item via Architectury FuelRegistry.",
-            params = {"itemId: string", "burnTicks: integer"},
+            params = {"itemId: ItemId", "burnTicks: integer"},
             returnType = TYPE_BOOLEAN
     )
     boolean registerFuel(@NotNull String itemId, int burnTicks);
 
     @LuaDoc(
             description = "Returns the furnace burn time in ticks for the given item ID (0 when non-burnable or unknown).",
-            params = {"itemId: string"},
+            params = {"itemId: ItemId"},
             returnType = "integer"
     )
     int getBurnTime(@NotNull String itemId);
@@ -62,7 +62,7 @@ public interface IArchitecturyService {
 
     @LuaDoc(
             description = "Registers a cross-loader Wandering Trader offer via Architectury TradeRegistry. Options: {BuyCount, SellCount, MaxTrades, Xp, PriceMultiplier, Rare, Buy2, Buy2Count}.",
-            params = {"buyItemId: string", "sellItemId: string", "[options: table]"},
+            params = {"buyItemId: ItemId", "sellItemId: ItemId", "[options: table]"},
             returnType = TYPE_BOOLEAN
     )
     boolean addWanderingTrade(@NotNull String buyItemId, @NotNull String sellItemId,

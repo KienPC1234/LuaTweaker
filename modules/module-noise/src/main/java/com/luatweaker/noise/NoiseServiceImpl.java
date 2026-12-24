@@ -61,7 +61,7 @@ public class NoiseServiceImpl extends AbstractNoiseGridService implements INoise
 
     @Override
     public double voronoi(double x, double z, double jitter, int returnType) {
-        if (jitter < MIN_JITTER || jitter > MAX_JITTER) {
+        if (!Double.isFinite(jitter) || jitter < MIN_JITTER || jitter > MAX_JITTER) {
             throw new IllegalArgumentException(PARAM_JITTER + " must be between " + MIN_JITTER
                     + " and " + MAX_JITTER + ", got: " + jitter);
         }

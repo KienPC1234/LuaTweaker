@@ -93,7 +93,7 @@ public interface IGuiService {
 
     @LuaDoc(
         description = "Draws an item icon (with stack count and durability decorations) at GUI coordinates.",
-        params = {"itemId: string", LuaDocFragments.Geometry.X_INTEGER, LuaDocFragments.Geometry.Y_INTEGER, "[count: integer]"}
+        params = {"itemId: ItemId", LuaDocFragments.Geometry.X_INTEGER, LuaDocFragments.Geometry.Y_INTEGER, "[count: integer]"}
     )
     void drawItem(String itemId, int x, int y, @com.luatweaker.api.annotation.LuaDefault("1") int count);
 

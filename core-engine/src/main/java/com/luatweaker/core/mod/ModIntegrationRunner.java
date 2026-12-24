@@ -61,7 +61,8 @@ final class ModIntegrationRunner {
         try {
             code = ModLoader.readScriptContent(dm.file(), entry);
         } catch (IllegalArgumentException e) {
-            statuses.put(targetModId, "skipped: cannot resolve entry '" + entry + "': " + errorMessage(e));
+            statuses.put(targetModId, "skipped: cannot resolve entry '" + entry + "': "
+                    + ModLoader.errorMessage(e));
             LuaTweakerLog.get().warn(LogStage.SYSTEM,
                     LOG_MOD + modId + INTEGRATION_TAG + targetModId + "' skipped: " + e.getMessage());
             return;
@@ -98,14 +99,10 @@ final class ModIntegrationRunner {
             LuaTweakerLog.get().info(LogStage.SCRIPT_LOAD,
                     LOG_MOD + modId + INTEGRATION_TAG + targetModId + "' loaded (host v" + installed + ").");
         } catch (org.luava.runtime.LuaException | IllegalStateException e) {
-            statuses.put(targetModId, "error: " + errorMessage(e));
+            String message = ModLoader.errorMessage(e);
+            statuses.put(targetModId, "error: " + message);
             LuaTweakerLog.get().error(LogStage.SCRIPT_LOAD,
-                    LOG_MOD + modId + INTEGRATION_TAG + targetModId + "' failed: " + errorMessage(e));
+                    LOG_MOD + modId + INTEGRATION_TAG + targetModId + "' failed: " + message);
         }
-    }
-
-    private static @NotNull String errorMessage(@NotNull Exception failure) {
-        String message = failure.getMessage();
-        return message == null || message.isBlank() ? failure.getClass().getSimpleName() : message;
     }
 }

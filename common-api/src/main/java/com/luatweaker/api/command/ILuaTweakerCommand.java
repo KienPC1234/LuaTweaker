@@ -1,5 +1,9 @@
 package com.luatweaker.api.command;
 
+import org.jetbrains.annotations.NotNull;
+
+import java.util.List;
+
 /**
  * A single LuaTweaker sub-command that can be registered on any platform.
  *
@@ -61,5 +65,16 @@ public interface ILuaTweakerCommand {
         String trimmed = raw == null ? "" : raw.trim();
         String[] args = trimmed.isEmpty() ? new String[0] : trimmed.split("\\s+");
         return execute(sender, args);
+    }
+
+    /**
+     * Tab-completion candidates for the argument currently being typed.
+     *
+     * @param sender the command sender requesting completion
+     * @param typedTail full argument tail typed so far (may be blank)
+     * @return candidate tokens for the current token, or an empty list for none
+     */
+    default @NotNull List<String> suggest(@NotNull ICommandSender sender, @NotNull String typedTail) {
+        return List.of();
     }
 }

@@ -74,6 +74,49 @@ class ShaderProgramUniformJsonTest extends ShaderTestFixture {
     }
 
     @Test
+    void extractsMultiVariableAndBoolUniforms() {
+        service.registerGlslPass("multi_uniform_probe", """
+                uniform float Gain, Bias;
+                uniform bool Enabled;
+                void main() {
+                    vec4 base = texture(DiffuseSampler, texCoord);
+                    float factor = Enabled ? (Gain + Bias) : 1.0;
+                    fragColor = vec4(base.rgb * factor, base.a);
+                }
+                """);
+
+        String json = programJson("multi_uniform_probe");
+        boolean extracted = json != null
+                && json.contains("{\"name\": \"Gain\", \"type\": \"float\", \"count\": 1, \"values\": [0.0]}")
+                && json.contains("{\"name\": \"Bias\", \"type\": \"float\", \"count\": 1, \"values\": [0.0]}")
+                && json.contains("{\"name\": \"Enabled\", \"type\": \"int\", \"count\": 1, \"values\": [0]}");
+
+        assertTrue(extracted,
+                "program JSON must extract multi-variable and bool uniforms: " + json);
+    }
+
+    @Test
+    void forbiddenDeclarationLintRespectsWordBoundariesAndNewlines() {
+        service.registerGlslPass("boundary_ok", """
+                void main() {
+                    float mainvec2texCoord = 1.0;
+                    float outvec4fragColor = 0.5;
+                    fragColor = vec4(mainvec2texCoord, outvec4fragColor, 0.0, 1.0);
+                }
+                """);
+
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
+                () -> service.registerGlslPass("multiline_sampler", """
+                        uniform
+                        sampler2D ExtraSampler;
+                        void main() {
+                            fragColor = texture(DiffuseSampler, texCoord);
+                        }
+                        """),
+                "multi-line 'uniform sampler2D' declaration must still be rejected");
+    }
+
+    @Test
     void builtinEffectsEmitTheirCustomUniformsAndOutSize() {
         service.setEffect("sepia", null);
 

@@ -34,7 +34,7 @@ Commands:Register("greet", {
     ConsoleAllowed = true,         -- false = players only (default true)
     Usage = "/greet <name>",       -- sent to the sender when the handler fails
     Aliases = { "hi" },            -- extra paths to the same command
-    Suggestions = { "steve" },     -- or function(sender, args) -> table
+    Suggestions = { "steve" },     -- or function(sender, args, raw) -> table of tokens
     Handler = function(sender, args, raw)
         sender:SendMessage("Hi " .. (args[1] or "stranger"))
         return true                -- false = Brigadier failure (+ Usage hint)
@@ -42,7 +42,17 @@ Commands:Register("greet", {
 })
 ```
 
-Rules: same mod re-registering replaces (reload-safe); another mod's name/path/alias is rejected loudly. Reserved names (`lt`, `luatweaker`, `reload`, `hand`, `syntax`, `list`, `debug`, `doctor`, `help`, `gui`, `dimension`, `tp`, `spawn`) are rejected at registration; a name already owned by vanilla or another mod is accepted by `Commands:Register` but rejected later when the Brigadier tree is built. `Commands:Unregister("name")` removes the definition and its aliases (aliases resolve to the primary, so unregistering by alias works too); the Brigadier node itself persists until the next datapack reload and reports "not registered" meanwhile.
+**Tab completion:** every `/lt` sub-command now supplies contextual suggestions (reload
+modes, list/syntax phases and mod ids, dimension ids, online players, spawn sub-commands
+and entity ids, debug on/off, `gui jei`). For Lua mod commands, set `Suggestions` to a
+function `(sender, args, raw) -> table` or a static table of strings. `args` is the
+1-based token list of what was typed so far (including the partial current token) and
+`raw` is the exact tail; returned candidates replace only the token currently being
+typed, so `/shop buy ru<TAB>` can suggest `ruby` without dropping `buy`. Commands
+without a `Suggestions` provider still complete their literal path segments, but their
+arguments have no custom suggestions.
+
+Rules: register/unregister commands while the owning mod is loading (`main.lua` / `OnEnable`); runtime calls are rejected because the global `mod` table cannot identify the caller. Same mod re-registering replaces (reload-safe); another mod's name/path/alias or a prefix conflict (`shop` vs `shop/buy`) is rejected loudly. Reserved top-level names (`lt`, `luatweaker`, `reload`, `hand`, `syntax`, `list`, `debug`, `doctor`, `help`, `gui`, `dimension`, `tp`, `spawn`) are rejected as the first segment (nested words like `shop/reload` remain allowed). A collision with vanilla or another mod's root that only becomes visible when Brigadier is built is logged and marked rejected: `/lt help` hides it and `/lt doctor` shows it as rejected. `Commands:Unregister("name")` removes the definition and its aliases (aliases resolve to the primary, so unregistering by alias works too). Every `/lt reload` (and vanilla `/reload`) rebuilds Minecraft's command dispatcher; LuaTweaker re-registers every live Lua command on the fresh dispatcher and resyncs the command tree to online players.
 
 **Permissions:** core commands use op level 2 by default (`list`, `doctor` and `help` are level 0; `debug` is level 4). In a singleplayer world with cheats disabled the player has level 0, so only `help`, `list` and `doctor` are suggested/completable; the other `/lt` subcommands are hidden by Brigadier's `requires()` gate. Enable cheats or promote the player to use them.
 

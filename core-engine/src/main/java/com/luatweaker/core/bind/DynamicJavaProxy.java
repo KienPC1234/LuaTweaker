@@ -1,9 +1,11 @@
 package com.luatweaker.core.bind;
 
+import com.luatweaker.core.vm.LuavaValues;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.luava.runtime.LuaException;
 import org.luava.runtime.LuaFunction;
 import org.luava.runtime.LuaNil;
-import org.luava.runtime.LuaState;
 import org.luava.runtime.LuaString;
 import org.luava.runtime.LuaTable;
 import org.luava.runtime.LuaUserdata;
@@ -18,36 +20,40 @@ import java.lang.reflect.Method;
  * ({@code event.setCanceled(true)}). Method names resolve exact matches first, then score
  * overloads by argument compatibility.
  *
- * <p>Thin facade: reflection caching and the security gate live in
- * {@link JavaMethodResolver}, Lua/Java value conversion in {@link LuaCoercion},
- * and property read/write mapping in {@link ProxyPropertyBridge}.</p>
+ * <p>All proxies share one immutable metatable: handlers derive the receiver from the
+ * userdata argument, resolve access through cached per-class targets, invoke through
+ * cached generic {@code MethodHandle}s, and keep wrapped method functions in the
+ * userdata user-value slot instead of rebuilding a metatable/closure per wrap.</p>
  */
 public final class DynamicJavaProxy {
+
+    private static final LuaTable PROXY_METATABLE = buildMetatable();
+
     private DynamicJavaProxy() {}
+
+    private static @NotNull LuaTable buildMetatable() {
+        LuaTable metatable = new LuaTable();
+        metatable.rawset(LuaValue.Meta.INDEX, LuaFunction.of(ProxyPropertyBridge::index));
+        metatable.rawset(LuaValue.Meta.NEWINDEX, LuaFunction.of(ProxyPropertyBridge::newIndex));
+        return metatable;
+    }
 
     /**
      * Creates a dynamic bridge userdata backed by luava. Property reads are translated to
      * getters ({@code Health -> getHealth()}, {@code isAlive -> isAlive()}), writes to setters,
      * and exact method names become invokable luava functions. Reflection is blocked by the
-     * project package blacklist plus the active {@code JavaAccessPolicy}.
+     * project package blacklist plus the active luava {@code JavaAccessPolicy}.
      *
-     * @param state      active luava state (used to consult its Java access policy)
      * @param javaObject object to expose, must not be {@code null}
-     * @return userdata with {@code __index}/{@code __newindex} metatable handlers
+     * @return userdata with the shared proxy metatable
      */
-    public static LuaUserdata createLuava(LuaState state, Object javaObject) {
+    public static @NotNull LuaUserdata createLuava(@NotNull Object javaObject) {
         LuaUserdata userdata = new LuaUserdata(javaObject);
-        Class<?> clazz = javaObject.getClass();
-        LuaTable metatable = new LuaTable();
-        metatable.rawset(LuaValue.Meta.INDEX,
-            ProxyPropertyBridge.indexHandler(state, clazz, javaObject));
-        metatable.rawset(LuaValue.Meta.NEWINDEX,
-            ProxyPropertyBridge.newIndexHandler(state, clazz, javaObject));
-        userdata.setMetatable(metatable);
+        userdata.setMetatable(PROXY_METATABLE);
         return userdata;
     }
 
-    private static boolean isSelfArgument(LuaValue arg, Object instance) {
+    private static boolean isSelfArgument(@Nullable LuaValue arg, @NotNull Object instance) {
         if (arg instanceof LuaUserdata userdata) {
             return userdata.getJavaInstance() == instance;
         }
@@ -59,53 +65,43 @@ public final class DynamicJavaProxy {
         return false;
     }
 
-    private static boolean matchesInstance(Object javaObj, Object instance) {
+    private static boolean matchesInstance(@Nullable Object javaObj, @NotNull Object instance) {
         return javaObj == instance
                 || (javaObj instanceof com.luatweaker.api.entity.IEntity entity
                 && entity.getRawEntity() == instance);
     }
 
-    static LuaFunction wrapMethod(LuaState state, Object instance, String methodName) {
+    static @NotNull LuaFunction wrapMethod(@NotNull Object instance, @NotNull String methodName) {
         return LuaFunction.of(args -> {
-            int luaArgIndex = 0;
-            if (args.length >= 1 && isSelfArgument(args[0], instance)) {
-                luaArgIndex = 1; // Skip self on colon calls.
-            }
-            int luaArgCount = args.length - luaArgIndex;
-            LuaValue[] luaArgs = new LuaValue[luaArgCount];
-            System.arraycopy(args, luaArgIndex, luaArgs, 0, luaArgCount);
-
+            LuaValue[] luaArgs = stripSelfArgument(args, instance);
             Method method = JavaMethodResolver.selectMethod(instance.getClass(), methodName, luaArgs);
             if (method == null) {
                 throw new LuaException("No matching Java overload for method " + methodName + " with "
-                        + luaArgCount + " argument(s)");
+                        + luaArgs.length + " argument(s)");
             }
-
-            int paramCount = method.getParameterCount();
-            Object[] javaArgs = new Object[paramCount];
-            Class<?>[] paramTypes = method.getParameterTypes();
-            for (int i = 0; i < paramCount; i++) {
-                javaArgs[i] = LuaCoercion.coerceLuaToJava(luaArgs[i], paramTypes[i]);
-            }
-
-            try {
-                Object result = method.invoke(instance, javaArgs);
-                return wrapResultLuava(state, result);
-            } catch (ReflectiveOperationException e) {
-                throw LuaFunction.hostError(
-                        "Error invoking Java method " + methodName + ": " + e.getMessage(), e);
-            }
+            Object result = ProxyInvoker.invokeJava(instance, method, luaArgs, "Java method " + methodName);
+            return wrapResultLuava(result);
         });
+    }
+
+    private static @NotNull LuaValue[] stripSelfArgument(@NotNull LuaValue[] args, @NotNull Object instance) {
+        int luaArgIndex = 0;
+        if (args.length >= 1 && isSelfArgument(args[0], instance)) {
+            luaArgIndex = 1; // Skip self on colon calls.
+        }
+        int luaArgCount = args.length - luaArgIndex;
+        LuaValue[] luaArgs = new LuaValue[luaArgCount];
+        System.arraycopy(args, luaArgIndex, luaArgs, 0, luaArgCount);
+        return luaArgs;
     }
 
     /**
      * Converts a Java return value into a luava value.
      *
-     * @param state      active luava state
      * @param javaObject value to wrap, may be {@code null}
      * @return the equivalent luava value; complex objects become dynamic proxies
      */
-    public static LuaValue wrapResultLuava(LuaState state, Object javaObject) {
+    public static @NotNull LuaValue wrapResultLuava(@Nullable Object javaObject) {
         if (javaObject == null) {
             return LuaNil.NIL;
         }
@@ -113,7 +109,7 @@ public final class DynamicJavaProxy {
             return LuaValue.valueOf(text);
         }
         if (javaObject instanceof Number number) {
-            return LuaValue.valueOf(number.doubleValue());
+            return LuavaValues.wrapNumber(number);
         }
         if (javaObject instanceof Boolean flag) {
             return LuaValue.valueOf(flag);
@@ -123,6 +119,6 @@ public final class DynamicJavaProxy {
         }
         // Complex objects (including foreign ILuaValue implementations) stay usable
         // through the dynamic bridge instead of throwing a ClassCastException.
-        return createLuava(state, javaObject);
+        return createLuava(javaObject);
     }
 }

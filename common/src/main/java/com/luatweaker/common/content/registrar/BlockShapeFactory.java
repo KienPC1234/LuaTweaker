@@ -15,6 +15,7 @@ import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
 
 import java.util.Locale;
+import java.util.concurrent.atomic.AtomicReference;
 
 /** Creates the concrete block instance (shape/container/plain) for a Lua block builder. */
 final class BlockShapeFactory {
@@ -73,39 +74,39 @@ final class BlockShapeFactory {
 
     private static Block stairs(IBlockBuilder builder, BlockBehaviour.Properties props) {
         BlockState baseState = resolveBaseState(builder);
-        return createBlockWithHook(builder, props, (p, b) -> new StairBlock(baseState, p) {
+        return createBlockWithHook(builder, props, (p, builderRef) -> new StairBlock(baseState, p) {
             @Override
             public InteractionResult useWithoutItem(BlockState state, net.minecraft.world.level.Level level,
                                                     net.minecraft.core.BlockPos pos,
                                                     net.minecraft.world.entity.player.Player player,
                                                     net.minecraft.world.phys.BlockHitResult hitResult) {
-                InteractionResult result = BlockUseHandler.handleUse(level, pos, player, b);
+                InteractionResult result = BlockUseHandler.handleUse(level, pos, player, builderRef.get());
                 return result != null ? result : super.useWithoutItem(state, level, pos, player, hitResult);
             }
         });
     }
 
     private static Block slab(IBlockBuilder builder, BlockBehaviour.Properties props) {
-        return createBlockWithHook(builder, props, (p, b) -> new SlabBlock(p) {
+        return createBlockWithHook(builder, props, (p, builderRef) -> new SlabBlock(p) {
             @Override
             public InteractionResult useWithoutItem(BlockState state, net.minecraft.world.level.Level level,
                                                     net.minecraft.core.BlockPos pos,
                                                     net.minecraft.world.entity.player.Player player,
                                                     net.minecraft.world.phys.BlockHitResult hitResult) {
-                InteractionResult result = BlockUseHandler.handleUse(level, pos, player, b);
+                InteractionResult result = BlockUseHandler.handleUse(level, pos, player, builderRef.get());
                 return result != null ? result : super.useWithoutItem(state, level, pos, player, hitResult);
             }
         });
     }
 
     private static Block wall(IBlockBuilder builder, BlockBehaviour.Properties props) {
-        return createBlockWithHook(builder, props, (p, b) -> new WallBlock(p) {
+        return createBlockWithHook(builder, props, (p, builderRef) -> new WallBlock(p) {
             @Override
             public InteractionResult useWithoutItem(BlockState state, net.minecraft.world.level.Level level,
                                                     net.minecraft.core.BlockPos pos,
                                                     net.minecraft.world.entity.player.Player player,
                                                     net.minecraft.world.phys.BlockHitResult hitResult) {
-                InteractionResult result = BlockUseHandler.handleUse(level, pos, player, b);
+                InteractionResult result = BlockUseHandler.handleUse(level, pos, player, builderRef.get());
                 return result != null ? result : super.useWithoutItem(state, level, pos, player, hitResult);
             }
         });
@@ -114,7 +115,7 @@ final class BlockShapeFactory {
     private static Block customShape(IBlockBuilder builder, BlockBehaviour.Properties props, ResourceLocation id) {
         // CustomBlock supplies the shape/facing overrides; the use hook needs the real
         // level/pos from the interaction, which only the override provides.
-        return createBlockWithHook(builder, props, (p, b) ->
+        return createBlockWithHook(builder, props, (p, builderRef) ->
                 new com.luatweaker.common.container.CustomBlock(
                         p, id.toString(), builder.getFacing(), builder.getBoxes(), null) {
                     @Override
@@ -122,7 +123,7 @@ final class BlockShapeFactory {
                                                             net.minecraft.core.BlockPos pos,
                                                             net.minecraft.world.entity.player.Player player,
                                                             net.minecraft.world.phys.BlockHitResult hitResult) {
-                        InteractionResult result = BlockUseHandler.handleUse(level, pos, player, b);
+                        InteractionResult result = BlockUseHandler.handleUse(level, pos, player, builderRef.get());
                         return result != null
                                 ? result
                                 : super.useWithoutItem(state, level, pos, player, hitResult);
@@ -131,13 +132,13 @@ final class BlockShapeFactory {
     }
 
     private static Block plain(IBlockBuilder builder, BlockBehaviour.Properties props) {
-        return createBlockWithHook(builder, props, (p, b) -> new Block(p) {
+        return createBlockWithHook(builder, props, (p, builderRef) -> new Block(p) {
             @Override
             public InteractionResult useWithoutItem(BlockState state, net.minecraft.world.level.Level level,
                                                     net.minecraft.core.BlockPos pos,
                                                     net.minecraft.world.entity.player.Player player,
                                                     net.minecraft.world.phys.BlockHitResult hitResult) {
-                InteractionResult result = BlockUseHandler.handleUse(level, pos, player, b);
+                InteractionResult result = BlockUseHandler.handleUse(level, pos, player, builderRef.get());
                 return result != null ? result : super.useWithoutItem(state, level, pos, player, hitResult);
             }
         });
@@ -145,7 +146,10 @@ final class BlockShapeFactory {
 
     private static Block createBlockWithHook(IBlockBuilder builder, BlockBehaviour.Properties props,
                                              BlockFactory factory) {
-        return factory.create(props, builder);
+        AtomicReference<IBlockBuilder> builderRef = new AtomicReference<>(builder);
+        Block block = factory.create(props, builderRef);
+        BlockShapeRebinder.register(block, builder.getId(), builderRef);
+        return block;
     }
 
     static String toTitle(String id) {
@@ -175,7 +179,7 @@ final class BlockShapeFactory {
 
     @FunctionalInterface
     interface BlockFactory {
-        Block create(BlockBehaviour.Properties props, IBlockBuilder builder);
+        Block create(BlockBehaviour.Properties props, AtomicReference<IBlockBuilder> builderRef);
     }
 }
 

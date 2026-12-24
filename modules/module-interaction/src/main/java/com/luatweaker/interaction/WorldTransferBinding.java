@@ -12,14 +12,19 @@ final class WorldTransferBinding {
     }
 
     static void bindTransferCapabilities(ILuaEngine engine, ILuaTable workspaceTable) {
-        // TransferEnergy(fromPos, toPos, maxAmount [, simulate]) -> transferred
+        bindEnergyTransfer(engine, workspaceTable);
+        bindFluidTransfer(engine, workspaceTable);
+        bindTransferItem(engine, workspaceTable);
+    }
+
+    private static void bindEnergyTransfer(ILuaEngine engine, ILuaTable workspaceTable) {
         workspaceTable.rawset("TransferEnergy", args -> {
             int off = LuaBinder.getOffset(args);
             if (!InteractionBindingSupport.hasMinArgs(args, off, 3)) {
                 return engine.wrapNumber(0);
             }
             InteractionVectors.TransferEndpoints endpoints =
-                    InteractionVectors.readTransferEndpoints(args, off, 7);
+                    InteractionVectors.readTransferEndpoints(args, off, 6);
             if (endpoints == null) {
                 return engine.wrapNumber(0);
             }
@@ -32,20 +37,21 @@ final class WorldTransferBinding {
             }
             boolean sim = cursor < args.length && args[cursor].asBoolean();
             return engine.wrapNumber(com.luatweaker.api.pal.Platform.getInteraction().transferEnergy(
-                    InteractionBindingSupport.DEFAULT_DIMENSION,
+                    endpoints.dimension(),
                     endpoints.fromX(), endpoints.fromY(), endpoints.fromZ(),
                     endpoints.toX(), endpoints.toY(), endpoints.toZ(), amount, sim));
         });
         workspaceTable.rawset("transferEnergy", workspaceTable.rawget("TransferEnergy"));
+    }
 
-        // TransferFluid(fromPos, toPos, maxAmount [, simulate]) -> transferred
+    private static void bindFluidTransfer(ILuaEngine engine, ILuaTable workspaceTable) {
         workspaceTable.rawset("TransferFluid", args -> {
             int off = LuaBinder.getOffset(args);
             if (!InteractionBindingSupport.hasMinArgs(args, off, 3)) {
                 return engine.wrapNumber(0);
             }
             InteractionVectors.TransferEndpoints endpoints =
-                    InteractionVectors.readTransferEndpoints(args, off, 7);
+                    InteractionVectors.readTransferEndpoints(args, off, 6);
             if (endpoints == null) {
                 return engine.wrapNumber(0);
             }
@@ -58,32 +64,26 @@ final class WorldTransferBinding {
             }
             boolean sim = cursor < args.length && args[cursor].asBoolean();
             return engine.wrapNumber(com.luatweaker.api.pal.Platform.getInteraction().transferFluid(
-                    InteractionBindingSupport.DEFAULT_DIMENSION,
+                    endpoints.dimension(),
                     endpoints.fromX(), endpoints.fromY(), endpoints.fromZ(),
                     endpoints.toX(), endpoints.toY(), endpoints.toZ(), amount, sim));
         });
         workspaceTable.rawset("transferFluid", workspaceTable.rawget("TransferFluid"));
-
-        bindTransferItem(engine, workspaceTable);
     }
 
-    private record ItemTransfer(int fromX, int fromY, int fromZ, int fromSlot,
+    private record ItemTransfer(String dimension, int fromX, int fromY, int fromZ, int fromSlot,
             int toX, int toY, int toZ, int toSlot, int cursor) {
     }
 
     private static void bindTransferItem(ILuaEngine engine, ILuaTable workspaceTable) {
-        // TransferItem(fromPos, fromSlot, toPos, toSlot, maxCount [, simulate]) -> transferred
+        // TransferItem([dim,] fromPos, fromSlot, toPos, toSlot [, maxCount [, simulate]])
+        // or TransferItem([dim,] fromPos, toPos, slotFrom, slotTo [, maxCount [, simulate]]).
         workspaceTable.rawset("TransferItem", args -> {
             int off = LuaBinder.getOffset(args);
-            if (!InteractionBindingSupport.hasMinArgs(args, off, 5)) {
+            if (!InteractionBindingSupport.hasMinArgs(args, off, 2)) {
                 return engine.wrapNumber(0);
             }
-            ItemTransfer transfer;
-            if (args[off].isTable()) {
-                transfer = readItemTransferTable(args, off);
-            } else {
-                transfer = readItemTransferNumbers(args, off);
-            }
+            ItemTransfer transfer = readItemTransfer(args, off);
             if (transfer == null) {
                 return engine.wrapNumber(0);
             }
@@ -96,20 +96,54 @@ final class WorldTransferBinding {
             }
             boolean sim = cursor < args.length && args[cursor].asBoolean();
             return engine.wrapNumber(com.luatweaker.api.pal.Platform.getInteraction().transferItem(
-                    InteractionBindingSupport.DEFAULT_DIMENSION,
+                    transfer.dimension(),
                     transfer.fromX(), transfer.fromY(), transfer.fromZ(), transfer.fromSlot(),
                     transfer.toX(), transfer.toY(), transfer.toZ(), transfer.toSlot(), maxCount, sim));
         });
         workspaceTable.rawset("transferItem", workspaceTable.rawget("TransferItem"));
     }
 
-    private static ItemTransfer readItemTransferTable(ILuaValue[] args, int off) {
+    private static ItemTransfer readItemTransfer(ILuaValue[] args, int off) {
+        String dimension = InteractionBindingSupport.DEFAULT_DIMENSION;
         int cursor = off;
-        int[] from = InteractionParse.tablePosition(args[cursor].asTable());
-        if (from.length == 0) {
+        if (cursor < args.length && args[cursor].toJavaObject() instanceof String) {
+            dimension = args[cursor].asString();
+            cursor++;
+        }
+        if (cursor >= args.length) {
             return null;
         }
-        cursor++;
+        if (args[cursor].isTable()) {
+            return readItemTransferTable(args, cursor, dimension);
+        }
+        return readItemTransferNumbers(args, cursor, dimension);
+    }
+
+    private static ItemTransfer readItemTransferTable(ILuaValue[] args, int start, String dimension) {
+        int[] from = InteractionParse.tablePosition(args[start].asTable());
+        int cursor = start + 1;
+        if (from.length == 0 || cursor >= args.length) {
+            return null;
+        }
+        return args[cursor].isTable()
+                ? readDocumentedItemOrder(args, cursor, dimension, from)
+                : readLegacyItemOrder(args, cursor, dimension, from);
+    }
+
+    private static ItemTransfer readDocumentedItemOrder(ILuaValue[] args, int start, String dimension, int... from) {
+        int[] to = InteractionParse.tablePosition(args[start].asTable());
+        int cursor = start + 1;
+        if (to.length == 0 || !InteractionBindingSupport.hasMinArgs(args, cursor, 2)) {
+            return null;
+        }
+        int fromSlot = args[cursor++].asInt();
+        int toSlot = args[cursor++].asInt();
+        return new ItemTransfer(dimension, from[0], from[1], from[2], fromSlot,
+                to[0], to[1], to[2], toSlot, cursor);
+    }
+
+    private static ItemTransfer readLegacyItemOrder(ILuaValue[] args, int start, String dimension, int... from) {
+        int cursor = start;
         int fromSlot = args[cursor++].asInt();
         if (cursor >= args.length || !args[cursor].isTable()) {
             return null;
@@ -119,21 +153,19 @@ final class WorldTransferBinding {
             return null;
         }
         cursor++;
-        int toSlot = -1;
-        Integer toSlotOpt = InteractionArgReaders.readIntArg(args, cursor, args.length);
-        if (toSlotOpt != null) {
-            toSlot = toSlotOpt;
+        int toSlot = cursor < args.length && args[cursor].isNumber() ? args[cursor].asInt() : -1;
+        if (cursor < args.length && args[cursor].isNumber()) {
             cursor++;
         }
-        return new ItemTransfer(from[0], from[1], from[2], fromSlot,
+        return new ItemTransfer(dimension, from[0], from[1], from[2], fromSlot,
                 to[0], to[1], to[2], toSlot, cursor);
     }
 
-    private static ItemTransfer readItemTransferNumbers(ILuaValue[] args, int off) {
-        if (!InteractionBindingSupport.hasMinArgs(args, off, 9)) {
+    private static ItemTransfer readItemTransferNumbers(ILuaValue[] args, int start, String dimension) {
+        if (!InteractionBindingSupport.hasMinArgs(args, start, 9)) {
             return null;
         }
-        int cursor = off;
+        int cursor = start;
         int fromX = args[cursor++].asInt();
         int fromY = args[cursor++].asInt();
         int fromZ = args[cursor++].asInt();
@@ -142,9 +174,7 @@ final class WorldTransferBinding {
         int toY = args[cursor++].asInt();
         int toZ = args[cursor++].asInt();
         int toSlot = args[cursor++].asInt();
-        return new ItemTransfer(fromX, fromY, fromZ, fromSlot, toX, toY, toZ, toSlot, cursor);
+        return new ItemTransfer(dimension, fromX, fromY, fromZ, fromSlot,
+                toX, toY, toZ, toSlot, cursor);
     }
 }
-
-
-

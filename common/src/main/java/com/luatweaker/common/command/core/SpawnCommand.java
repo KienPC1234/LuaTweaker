@@ -2,12 +2,9 @@ package com.luatweaker.common.command.core;
 
 import com.luatweaker.api.command.ICommandSender;
 import com.luatweaker.api.command.ILuaTweakerCommand;
-import com.luatweaker.core.service.LuaServiceRegistry;
-import com.luatweaker.common.command.MinecraftCommandSender;
 import com.luatweaker.common.dimension.DimensionMobSpawner;
 import com.luatweaker.spawn.SpawnRule;
 import com.luatweaker.spawn.SpawnRuleServiceImpl;
-import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -40,12 +37,17 @@ public class SpawnCommand implements ILuaTweakerCommand {
     }
 
     @Override
+    public @NotNull List<String> suggest(@NotNull ICommandSender sender, @NotNull String typedTail) {
+        return CoreCommandSuggestions.suggestSpawn(typedTail);
+    }
+
+    @Override
     public int execute(ICommandSender sender, String[] args) {
         if (args.length == 0) {
             sender.sendError("Usage: /lt spawn <list <dim>|clear [dim]|test [dim]|spawn <entity> [count]>");
             return 0;
         }
-        SpawnRuleServiceImpl spawnRules = currentSpawnService();
+        SpawnRuleServiceImpl spawnRules = CoreCommandContext.spawnService();
         if (spawnRules == null) {
             sender.sendError("Spawn service is not registered.");
             return 0;
@@ -88,7 +90,7 @@ public class SpawnCommand implements ILuaTweakerCommand {
 
     private int test(@NotNull ICommandSender sender, @NotNull SpawnRuleServiceImpl spawnRules,
                      @NotNull String... args) {
-        ServerPlayer player = playerOf(sender);
+        ServerPlayer player = CoreCommandContext.playerOf(sender);
         if (player == null) {
             sender.sendError("Only in-game players can use /lt spawn test.");
             return 0;
@@ -103,10 +105,10 @@ public class SpawnCommand implements ILuaTweakerCommand {
 
     private int spawn(@NotNull ICommandSender sender, @NotNull String... args) {
         if (args.length < MIN_ARGS_FOR_ID) {
-            sender.sendError("Usage: /lt spawn <entityId> [count 1-32]");
+            sender.sendError("Usage: /lt spawn spawn <entityId> [count 1-32]");
             return 0;
         }
-        ServerPlayer player = playerOf(sender);
+        ServerPlayer player = CoreCommandContext.playerOf(sender);
         if (player == null) {
             sender.sendError("Only in-game players can use /lt spawn.");
             return 0;
@@ -139,16 +141,23 @@ public class SpawnCommand implements ILuaTweakerCommand {
     }
 
     /** Parses the optional count argument; returns 0 when the sender must be rejected. */
-    private int parseCount(@NotNull ICommandSender sender, @NotNull String... args) {
+    static int parseCount(@NotNull ICommandSender sender, @NotNull String... args) {
         if (args.length < MIN_ARGS_FOR_VALUE) {
             return MIN_SPAWN_COUNT;
         }
+        int count;
         try {
-            return Math.clamp(Integer.parseInt(args[2]), MIN_SPAWN_COUNT, MAX_SPAWN_COUNT);
+            count = Integer.parseInt(args[2]);
         } catch (NumberFormatException e) {
             sender.sendError("Count must be a whole number, got '" + args[2] + "'.");
             return 0;
         }
+        if (count < MIN_SPAWN_COUNT || count > MAX_SPAWN_COUNT) {
+            sender.sendError("Count must be between " + MIN_SPAWN_COUNT + " and " + MAX_SPAWN_COUNT
+                    + ", got '" + args[2] + "'.");
+            return 0;
+        }
+        return count;
     }
 
     /** Args[1] when present, else the sender's current dimension, else null. */
@@ -157,20 +166,7 @@ public class SpawnCommand implements ILuaTweakerCommand {
         if (args.length > index) {
             return args[index];
         }
-        ServerPlayer player = playerOf(sender);
+        ServerPlayer player = CoreCommandContext.playerOf(sender);
         return player != null ? player.serverLevel().dimension().location().toString() : null;
-    }
-
-    private static @Nullable ServerPlayer playerOf(@NotNull ICommandSender sender) {
-        if (!(sender instanceof MinecraftCommandSender neoforgeSender)) {
-            return null;
-        }
-        CommandSourceStack source = neoforgeSender.getSource();
-        return source.getEntity() instanceof ServerPlayer player ? player : null;
-    }
-
-    private static @Nullable SpawnRuleServiceImpl currentSpawnService() {
-        Object service = LuaServiceRegistry.get("SpawnRuleServiceImpl");
-        return service instanceof SpawnRuleServiceImpl spawn ? spawn : null;
     }
 }

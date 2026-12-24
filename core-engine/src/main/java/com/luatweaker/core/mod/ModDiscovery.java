@@ -4,6 +4,7 @@ import com.luatweaker.api.log.LogStage;
 import com.luatweaker.api.log.LuaTweakerLog;
 import org.jetbrains.annotations.NotNull;
 
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
@@ -26,6 +27,9 @@ final class ModDiscovery {
     private static final String MANIFEST_FILE = "manifest.json";
     private static final String DEFAULT_CONFIG_FILE = "default_config.json";
     private static final String ZIP_SUFFIX = ".zip";
+    /** Hard cap per zip entry so a zip bomb cannot exhaust the heap during mod discovery. */
+    private static final int MAX_ZIP_ENTRY_BYTES = 8 * 1024 * 1024;
+    private static final int READ_BUFFER_BYTES = 8192;
 
     static @NotNull List<DiscoveredMod> discoverMods(@NotNull File luamodsDir) {
         List<DiscoveredMod> discovered = new ArrayList<>();
@@ -102,7 +106,30 @@ final class ModDiscovery {
             return null;
         }
         try (InputStream stream = zip.getInputStream(entry)) {
-            return new String(stream.readAllBytes(), StandardCharsets.UTF_8);
+            return readZipTextCapped(stream, name);
+        }
+    }
+
+    /** Reads a zip entry stream into UTF-8 text, refusing entries above the size cap. */
+    private static @NotNull String readZipTextCapped(@NotNull InputStream stream, @NotNull String name)
+            throws IOException {
+        if (stream == null) {
+            throw new IOException("Zip entry '" + name + "' could not be opened");
+        }
+        try (ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            byte[] buffer = new byte[READ_BUFFER_BYTES];
+            int total = 0;
+            int read = stream.read(buffer);
+            while (read != -1) {
+                total += read;
+                if (total > MAX_ZIP_ENTRY_BYTES) {
+                    throw new IOException("Zip entry '" + name + "' exceeds "
+                            + MAX_ZIP_ENTRY_BYTES + " bytes");
+                }
+                out.write(buffer, 0, read);
+                read = stream.read(buffer);
+            }
+            return out.toString(StandardCharsets.UTF_8);
         }
     }
 
@@ -129,7 +156,7 @@ final class ModDiscovery {
             }
             LuaModManifest manifest;
             try (InputStream manifestStream = zip.getInputStream(manifestEntry)) {
-                String json = new String(manifestStream.readAllBytes(), StandardCharsets.UTF_8);
+                String json = readZipTextCapped(manifestStream, MANIFEST_FILE);
                 manifest = LuaModManifest.parseJson(json);
             }
             if (manifest == null) {

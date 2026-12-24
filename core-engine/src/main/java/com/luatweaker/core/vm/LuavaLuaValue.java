@@ -5,7 +5,6 @@ import com.luatweaker.api.vm.ILuaValue;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.luava.runtime.LuaBoolean;
-import org.luava.runtime.LuaException;
 import org.luava.runtime.LuaNil;
 import org.luava.runtime.LuaTable;
 import org.luava.runtime.LuaUserdata;
@@ -74,30 +73,20 @@ public class LuavaLuaValue implements ILuaValue {
 
     @Override
     public int asInt() {
-        if (value.isInteger()) {
-            try {
-                return (int) value.toLong();
-            } catch (LuaException ignored) {
-                return (int) (long) value.toDouble();
-            }
-        }
-        if (value.isNumber()) {
-            return (int) (long) value.toDouble();
-        }
-        Double parsed = parseNumericString();
-        return parsed != null ? (int) parsed.longValue() : 0;
+        return LuavaValues.asInt(value);
+    }
+
+    @Override
+    public long asLong() {
+        return LuavaValues.asLong(value);
     }
 
     @Override
     public double asDouble() {
-        if (value.isNumber()) {
-            return value.toDouble();
-        }
         // Lua 5.1 (Cobalt) coerced numeric strings to numbers; Lua 5.4 removed that.
         // The SPI keeps the old behavior so existing configs using numeric or hex
         // strings (e.g. "0xFF88FF" for a color) keep working.
-        Double parsed = parseNumericString();
-        return parsed != null ? parsed : 0.0;
+        return LuavaValues.asDouble(value);
     }
 
     @Override
@@ -127,27 +116,7 @@ public class LuavaLuaValue implements ILuaValue {
 
     @Override
     public boolean isNumber() {
-        return value.isNumber() || parseNumericString() != null;
-    }
-
-    /** Returns the numeric value of a Lua string, accepting decimal and 0x hex forms. */
-    private @Nullable Double parseNumericString() {
-        if (!value.isString()) {
-            return null;
-        }
-        String text = value.toLuaString().trim();
-        if (text.isEmpty()) {
-            return null;
-        }
-        try {
-            if (text.startsWith("0x") || text.startsWith("0X")
-                    || text.startsWith("-0x") || text.startsWith("-0X")) {
-                return Long.decode(text).doubleValue();
-            }
-            return Double.valueOf(text);
-        } catch (NumberFormatException e) {
-            return null;
-        }
+        return LuavaValues.isNumeric(value);
     }
 
     @Override

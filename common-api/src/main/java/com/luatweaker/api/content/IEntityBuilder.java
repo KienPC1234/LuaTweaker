@@ -86,19 +86,19 @@ public interface IEntityBuilder {
     )
     IEntityBuilder tickRate(int intervalTicks);
 
-    @LuaDoc(description = "Sets ambient sound event ID (humanoid/quadruped rigs only; legacy parent rigs keep vanilla sounds).", params = {"soundId: string"}, returnType = LuaDocFragments.Builder.I_ENTITY_BUILDER)
+    @LuaDoc(description = "Sets ambient sound event ID (humanoid/quadruped rigs only; legacy parent rigs keep vanilla sounds).", params = {"soundId: SoundId"}, returnType = LuaDocFragments.Builder.I_ENTITY_BUILDER)
     IEntityBuilder ambientSound(String soundId);
 
-    @LuaDoc(description = "Sets hurt sound event ID (humanoid/quadruped rigs only).", params = {"soundId: string"}, returnType = LuaDocFragments.Builder.I_ENTITY_BUILDER)
+    @LuaDoc(description = "Sets hurt sound event ID (humanoid/quadruped rigs only).", params = {"soundId: SoundId"}, returnType = LuaDocFragments.Builder.I_ENTITY_BUILDER)
     IEntityBuilder hurtSound(String soundId);
 
-    @LuaDoc(description = "Sets death sound event ID (humanoid/quadruped rigs only).", params = {"soundId: string"}, returnType = LuaDocFragments.Builder.I_ENTITY_BUILDER)
+    @LuaDoc(description = "Sets death sound event ID (humanoid/quadruped rigs only).", params = {"soundId: SoundId"}, returnType = LuaDocFragments.Builder.I_ENTITY_BUILDER)
     IEntityBuilder deathSound(String soundId);
 
     @LuaDoc(
         description = "Appends an item drop (each :drop call adds one entry; all entries roll independently). "
                     + "Replaces vanilla drops for this entity type. Blank item ids throw.",
-        params = {"itemId: string", "minCount: integer", "maxCount: integer"},
+        params = {"itemId: ItemId", "minCount: integer", "maxCount: integer"},
         returnType = LuaDocFragments.Builder.I_ENTITY_BUILDER
     )
     IEntityBuilder drop(String itemId, int minCount, int maxCount);
@@ -119,6 +119,39 @@ public interface IEntityBuilder {
     default IEntityBuilder geoModel(String modelPath, String texturePath, String animationPath) {
         return geoModel(modelPath, texturePath, animationPath, null);
     }
+
+    @LuaDoc(description = "Adds (or replaces) a GeckoLib animation controller. Use the name in Entity animation calls.",
+            params = {"name: string", "[defaultAnimation: string]", "[transitionTicks: integer]"},
+            returnType = LuaDocFragments.Builder.I_ENTITY_BUILDER)
+    IEntityBuilder geoController(String name, @Nullable String defaultAnimation, int transitionTicks);
+
+    default IEntityBuilder geoController(String name, @Nullable String defaultAnimation) {
+        return geoController(name, defaultAnimation, 0);
+    }
+
+    default IEntityBuilder geoController(String name) {
+        return geoController(name, null, 0);
+    }
+
+    @LuaDoc(description = "Toggles GeckoLib's emissive glow layer (uses a sibling texture ending in _glowing.png).",
+            params = {"[enabled: boolean]"}, returnType = LuaDocFragments.Builder.I_ENTITY_BUILDER)
+    IEntityBuilder geoGlow(boolean enabled);
+
+    default IEntityBuilder geoGlow() {
+        return geoGlow(true);
+    }
+
+    @LuaDoc(description = "Sets the GeckoLib renderer scale override.",
+            params = {"scale: number"}, returnType = LuaDocFragments.Builder.I_ENTITY_BUILDER)
+    IEntityBuilder geoScale(double scale);
+
+    @LuaDoc(description = "Sets the GeckoLib renderer scale override with separate width/height.",
+            params = {"width: number", "height: number"}, returnType = LuaDocFragments.Builder.I_ENTITY_BUILDER)
+    IEntityBuilder geoScale(double width, double height);
+
+    @LuaDoc(description = "Registers a client-side callback for GeckoLib sound/particle/custom keyframe instructions.",
+            params = {"handler: function(event)"}, returnType = LuaDocFragments.Builder.I_ENTITY_BUILDER)
+    IEntityBuilder onGeoKeyframe(com.luatweaker.api.interaction.GeoKeyframeHandler handler);
 
     @LuaDoc(
         description = "Selects the vanilla mob class to clone behavior, attributes and renderer from "
@@ -216,4 +249,7 @@ public interface IEntityBuilder {
     String getCreativeTab();
     @Nullable
     GeoModelSpec getGeoModel();
+
+    @Nullable
+    com.luatweaker.api.interaction.GeoKeyframeHandler getGeoKeyframeHandler();
 }

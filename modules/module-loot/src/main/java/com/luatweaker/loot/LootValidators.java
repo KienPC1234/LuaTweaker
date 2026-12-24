@@ -22,7 +22,7 @@ final class LootValidators {
     }
 
     static void requireChance(double chance) {
-        if (chance < 0.0 || chance > 1.0) {
+        if (!Double.isFinite(chance) || chance < 0.0 || chance > 1.0) {
             throw new IllegalArgumentException("chance must be between 0.0 and 1.0, got: " + chance);
         }
     }

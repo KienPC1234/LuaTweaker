@@ -99,8 +99,7 @@ final class EnchantmentJson {
     }
 
     private static void validate(Spec spec) {
-        requireSegment(spec.namespace(), "namespace");
-        requireSegment(spec.path(), "path");
+        EnchantmentConfig.validateResourceParts(spec.namespace(), spec.path());
         validateDescription(spec);
         validateNumbers(spec);
         validateSlots(spec.slots());
@@ -118,7 +117,8 @@ final class EnchantmentJson {
         }
         if (spec.descriptionText() == null || spec.descriptionText().isBlank()) {
             throw new IllegalArgumentException(
-                    "Enchantment description must be a non-blank text or a translation key");
+                    "Enchantment description must be a non-blank text or a translation key (for example '"
+                            + defaultDescriptionKey(spec.namespace(), spec.path()) + "')");
         }
     }
 
@@ -147,10 +147,4 @@ final class EnchantmentJson {
         }
     }
 
-    private static void requireSegment(String value, String label) {
-        if (value == null || !value.matches("[a-z0-9_./-]+")) {
-            throw new IllegalArgumentException(
-                    "Enchantment " + label + " is not a valid resource id segment: '" + value + "'");
-        }
-    }
 }

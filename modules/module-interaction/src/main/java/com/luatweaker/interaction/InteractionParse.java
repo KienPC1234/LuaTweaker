@@ -63,13 +63,20 @@ final class InteractionParse {
         if (xyz.length == 0) {
             return null;
         }
+        String dimension = resolveTableDimension(args, posTable, dimOff);
+        return new InteractionBindingSupport.CoordinateArgs(dimension, xyz[0], xyz[1], xyz[2], off + 1);
+    }
+
+    private static String resolveTableDimension(ILuaValue[] args, ILuaTable posTable, int dimOff) {
+        if (dimOff >= 0) {
+            return args[dimOff].asString();
+        }
         ILuaValue dimVal = posTable.rawget(InteractionBindingSupport.KEY_DIMENSION);
         if (dimVal == null || dimVal.isNil()) {
             dimVal = posTable.rawget(InteractionBindingSupport.KEY_DIMENSION_UPPER);
         }
-        String dimension = dimVal != null && !dimVal.isNil() ? dimVal.asString()
-                : dimOff >= 0 ? args[dimOff].asString() : InteractionBindingSupport.DEFAULT_DIMENSION;
-        return new InteractionBindingSupport.CoordinateArgs(dimension, xyz[0], xyz[1], xyz[2], off + 1);
+        return dimVal != null && !dimVal.isNil()
+                ? dimVal.asString() : InteractionBindingSupport.DEFAULT_DIMENSION;
     }
 
     /** Reads X/Y/Z (upper- or lowercase) from a position table; empty array when absent. */

@@ -67,13 +67,23 @@ final class CommandPathValidator {
         return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_' || c == ':';
     }
 
-    /** Reserved: core /lt roots as first segment, or the whole path matching a reserved name. */
+    /**
+     * Reserved: the first path segment matches a core /lt root/sub-command name or a
+     * vanilla root command. Nested segments may reuse reserved words (e.g. {@code shop/reload}).
+     */
     static boolean isReservedPath(@NotNull String path) {
         String firstSegment = path.split("/")[0];
-        if ("lt".equals(firstSegment) || "luatweaker".equals(firstSegment)) {
-            return true;
-        }
-        return CoreCommandNames.RESERVED.contains(path);
+        return CoreCommandNames.RESERVED.contains(firstSegment);
+    }
+
+    /**
+     * Whether two command paths collide in the Brigadier tree: equal paths, or one
+     * path is a slash-prefix of the other ({@code shop} vs {@code shop/buy}).
+     */
+    static boolean pathsConflict(@NotNull String first, @NotNull String second) {
+        return first.equals(second)
+                || first.startsWith(second + "/")
+                || second.startsWith(first + "/");
     }
 
     /** Reads a definition field accepting PascalCase and camelCase aliases. */

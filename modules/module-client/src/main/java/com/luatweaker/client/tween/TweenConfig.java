@@ -66,6 +66,12 @@ record TweenConfig(double duration, double delayTime, int repeatCount, boolean r
 
     private static double readNumber(@NotNull ILuaTable table, @NotNull String key, double fallback) {
         ILuaValue value = table.rawget(key);
-        return value != null && value.isNumber() ? value.asDouble() : fallback;
+        if (value == null || !value.isNumber()) {
+            return fallback;
+        }
+        double number = value.asDouble();
+        // NaN/Infinity would poison every subsequent tween calculation and write NaN
+        // into the target properties, so treat non-finite input as missing.
+        return Double.isFinite(number) ? number : fallback;
     }
 }

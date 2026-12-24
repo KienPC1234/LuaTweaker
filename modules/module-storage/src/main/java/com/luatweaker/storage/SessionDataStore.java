@@ -26,10 +26,11 @@ final class SessionDataStore implements IRobloxStorageService.IDataStore {
 
     @Override
     public void SetAsync(String key, Object value) {
-        if (value == null) {
+        Object stored = value == null ? null : StorageValueCodec.toStorableValue(key, value);
+        if (stored == null) {
             sessionStore.remove(key);
         } else {
-            sessionStore.put(key, StorageValueCodec.toStorableValue(key, value));
+            sessionStore.put(key, stored);
         }
     }
 

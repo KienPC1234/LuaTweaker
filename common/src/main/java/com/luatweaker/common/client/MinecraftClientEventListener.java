@@ -5,7 +5,7 @@ import com.luatweaker.api.log.LuaTweakerLog;
 import com.luatweaker.api.pal.IPlatformClient;
 import com.luatweaker.api.pal.Platform;
 import com.luatweaker.api.vm.ILuaEngine;
-import com.luatweaker.client.ClientEffectsServiceImpl;
+import com.luatweaker.client.ClientScreenFlash;
 import com.luatweaker.client.ClientServiceImpl;
 import com.luatweaker.common.LuaTweakerCommon;
 import com.luatweaker.core.signal.LuaSignalDispatcher;
@@ -56,6 +56,9 @@ public final class MinecraftClientEventListener {
         if (engine == null) {
             return;
         }
+        // TweenService.Play registers tweens; they only advance when ticked on the client.
+        com.luatweaker.client.TweenServiceImpl.tickAll(
+                com.luatweaker.common.runservice.ServerTickClock.NOMINAL_DELTA_SECONDS);
         boolean hasLocalServer = Platform.isInitialized() && Platform.getContent().hasLocalServer();
         if (!com.luatweaker.tasks.TaskPumpPolicy.pumpFromClientTick(hasLocalServer)) {
             return;
@@ -131,7 +134,8 @@ public final class MinecraftClientEventListener {
         }
         IPlatformClient client = Platform.getClientOrNull();
         if (client instanceof MinecraftClientPlatform platform) {
-            platform.updateShaderGlobals();
+            RenderFirewall.run(() -> platform.processShaderPostChain(deltaTicks),
+                    () -> "Shader post-chain processing failed");
         }
         MinecraftGuiService.setGraphics(guiGraphics);
         try {
@@ -147,7 +151,7 @@ public final class MinecraftClientEventListener {
     }
 
     private static void drawScreenFlash(@NotNull GuiGraphics graphics) {
-        int flashColor = ClientEffectsServiceImpl.getActiveFlashColor();
+        int flashColor = ClientScreenFlash.currentColor();
         if (flashColor == 0) {
             return;
         }

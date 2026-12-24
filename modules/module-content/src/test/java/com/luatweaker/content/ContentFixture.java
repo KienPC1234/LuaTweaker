@@ -50,17 +50,15 @@ class ContentFixture {
 
     ILuaEngine engine;
     ContentServiceImpl contentService;
-    StorageServiceImpl storageService;
     DatapackServiceImpl datapackService;
 
     @BeforeEach
     void setUp() {
         engine = LuaEngineFactory.create(false);
         contentService = new ContentServiceImpl();
-        storageService = new StorageServiceImpl(new File("build/tmp/test_storage.json"));
         datapackService = new DatapackServiceImpl();
 
-        ContentLuaBinding.registerBindings(engine, contentService, storageService, datapackService);
+        ContentLuaBinding.registerBindings(engine, contentService, datapackService);
     }
 
     File scriptFile(String content) throws IOException {

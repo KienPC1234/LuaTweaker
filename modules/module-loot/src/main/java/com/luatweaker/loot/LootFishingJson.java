@@ -8,7 +8,6 @@ import java.util.List;
 /** Fishing category loot tables: pool with item weights and random_sequence. */
 final class LootFishingJson {
 
-    private static final double PERCENT_SCALE = 100.0;
     private static final double DEFAULT_ROLLS = 1.0;
     private static final double DEFAULT_BONUS_ROLLS = 0.0;
 
@@ -41,7 +40,8 @@ final class LootFishingJson {
         JsonObject rendered = new JsonObject();
         rendered.addProperty(LootTableJsonBuilder.TYPE_KEY, LootTableJsonBuilder.ITEM_TYPE);
         rendered.addProperty(LootTableJsonBuilder.NAME_KEY, entry.itemId());
-        rendered.addProperty(LootTableJsonBuilder.WEIGHT_KEY, (int) (entry.chance() * PERCENT_SCALE));
+        rendered.addProperty(LootTableJsonBuilder.WEIGHT_KEY,
+                LootTableJsonBuilder.percentWeight(entry.chance()));
         return rendered;
     }
 }

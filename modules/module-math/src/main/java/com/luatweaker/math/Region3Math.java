@@ -37,6 +37,9 @@ final class Region3Math {
 
         Box expand(double amount) {
             requireFinite(amount);
+            if (amount < 0) {
+                throw new IllegalArgumentException("Region3 expand amount must be >= 0, got: " + amount);
+            }
             return new Box(minX - amount, minY - amount, minZ - amount,
                     maxX + amount, maxY + amount, maxZ + amount);
         }

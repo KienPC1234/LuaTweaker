@@ -71,6 +71,19 @@ class LuavaV03UpgradeTest {
                 "diagnostics summary must include engine version and JIT status: " + diagnostics);
     }
 
+    @Test
+    void describeDiagnosticsIncludesInstructionsAndJitTelemetry() {
+        LuavaEngine engine = new LuavaEngine(false);
+        engine.executeStringOrThrow("local total = 0 for i = 1, 10 do total = total + i end", "diag_metrics");
+        String diagnostics = engine.describeDiagnostics();
+        engine.shutdown();
+        assertTrue(diagnostics.contains("instructions=")
+                        && diagnostics.contains("compiled=")
+                        && diagnostics.contains("jitFailed=")
+                        && diagnostics.contains("jitQueue="),
+                "diagnostics must expose instruction and JIT compiler telemetry: " + diagnostics);
+    }
+
     private static String runSyntaxCheck(String chunkName, String source) {
         return LuavaSyntaxChecker.checkSyntax(chunkName, source);
     }

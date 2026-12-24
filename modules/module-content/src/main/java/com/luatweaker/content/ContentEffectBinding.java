@@ -35,7 +35,7 @@ final class ContentEffectBinding {
             ContentBindingSupport.invokeBuilderCallback(engine, "mob effect", id,
                     args[off + 1], table);
             builder.register();
-            return null;
+            return engine.nilValue();
         });
         startupTable.rawset("registerMobEffect", startupTable.rawget("createMobEffect"));
 
@@ -58,7 +58,7 @@ final class ContentEffectBinding {
             ContentBindingSupport.invokeBuilderCallback(engine, "potion", id,
                     args[off + 1], table);
             builder.register();
-            return null;
+            return engine.nilValue();
         });
         startupTable.rawset("registerPotion", startupTable.rawget("createPotion"));
     }
@@ -144,10 +144,7 @@ final class ContentEffectBinding {
             return table;
         });
         table.rawset("Neutral", table.rawget("neutral"));
-        table.rawset("Register", args -> {
-            builder.register();
-            return table;
-        });
+        ContentBuilderMethods.bindRegister(table, builder::register);
         return table;
     }
 
@@ -162,10 +159,7 @@ final class ContentEffectBinding {
             builder.effect(args[off].asString(), args[off + 1].asInt(), args[off + 2].asInt());
             return table;
         });
-        table.rawset("Register", args -> {
-            builder.register();
-            return table;
-        });
+        ContentBuilderMethods.bindRegister(table, builder::register);
         return table;
     }
 }
