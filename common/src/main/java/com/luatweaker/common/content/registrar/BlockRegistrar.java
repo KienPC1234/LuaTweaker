@@ -35,6 +35,7 @@ import java.util.function.Function;
  */
 public final class BlockRegistrar {
     private static final String MOD_ID = "luatweaker";
+    private static final int DEFAULT_TICK_INTERVAL = 1;
 
     private final IContentService contentService;
     private final Map<ResourceLocation, Block> createdBlocks;
@@ -79,13 +80,18 @@ public final class BlockRegistrar {
     }
 
     private static void registerHandlers(Block block, IBlockBuilder builder) {
-        if (builder.getButtonClickHandler() != null) {
-            CustomContainerRegistry.BUTTON_HANDLERS.put(
-                    block, builder.getButtonClickHandler());
+        putIfPresent(CustomContainerRegistry.BUTTON_HANDLERS, block, builder.getButtonClickHandler());
+        putIfPresent(CustomContainerRegistry.NEIGHBOR_HANDLERS, block, builder.getNeighborChangedHandler());
+        putIfPresent(CustomContainerRegistry.ON_PLACE_HANDLERS, block, builder.getOnPlaceHandler());
+        putIfPresent(CustomContainerRegistry.ON_REMOVE_HANDLERS, block, builder.getOnRemoveHandler());
+        putIfPresent(CustomContainerRegistry.SIGNAL_HANDLERS, block, builder.getSignalHandler());
+        putIfPresent(CustomContainerRegistry.DIRECT_SIGNAL_HANDLERS, block, builder.getDirectSignalHandler());
+        putIfPresent(CustomContainerRegistry.COMPARATOR_HANDLERS, block, builder.getComparatorHandler());
+        if (builder.getTickInterval() > DEFAULT_TICK_INTERVAL) {
+            CustomContainerRegistry.TICK_INTERVALS.put(block, builder.getTickInterval());
         }
-        if (builder.getNeighborChangedHandler() != null) {
-            CustomContainerRegistry.NEIGHBOR_HANDLERS.put(
-                    block, builder.getNeighborChangedHandler());
+        if (builder.isSignalSource()) {
+            CustomContainerRegistry.SIGNAL_SOURCES.add(block);
         }
     }
 

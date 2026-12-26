@@ -98,4 +98,37 @@ final class ImGuiFlagTables {
                 Map.entry("Separator", imgui.flag.ImGuiCol.Separator),
                 Map.entry("Border", imgui.flag.ImGuiCol.Border));
     }
+
+    static @NotNull Map<String, Integer> styleVarFloats() {
+        return Map.ofEntries(
+                Map.entry("Alpha", imgui.flag.ImGuiStyleVar.Alpha),
+                Map.entry("DisabledAlpha", imgui.flag.ImGuiStyleVar.DisabledAlpha),
+                Map.entry("WindowRounding", imgui.flag.ImGuiStyleVar.WindowRounding),
+                Map.entry("WindowBorderSize", imgui.flag.ImGuiStyleVar.WindowBorderSize),
+                Map.entry("ChildRounding", imgui.flag.ImGuiStyleVar.ChildRounding),
+                Map.entry("ChildBorderSize", imgui.flag.ImGuiStyleVar.ChildBorderSize),
+                Map.entry("PopupRounding", imgui.flag.ImGuiStyleVar.PopupRounding),
+                Map.entry("PopupBorderSize", imgui.flag.ImGuiStyleVar.PopupBorderSize),
+                Map.entry("FrameRounding", imgui.flag.ImGuiStyleVar.FrameRounding),
+                Map.entry("FrameBorderSize", imgui.flag.ImGuiStyleVar.FrameBorderSize),
+                Map.entry("IndentSpacing", imgui.flag.ImGuiStyleVar.IndentSpacing),
+                Map.entry("ScrollbarSize", imgui.flag.ImGuiStyleVar.ScrollbarSize),
+                Map.entry("ScrollbarRounding", imgui.flag.ImGuiStyleVar.ScrollbarRounding),
+                Map.entry("GrabMinSize", imgui.flag.ImGuiStyleVar.GrabMinSize),
+                Map.entry("GrabRounding", imgui.flag.ImGuiStyleVar.GrabRounding),
+                Map.entry("TabRounding", imgui.flag.ImGuiStyleVar.TabRounding));
+    }
+
+    static @NotNull Map<String, Integer> styleVarVec2s() {
+        return Map.ofEntries(
+                Map.entry("WindowPadding", imgui.flag.ImGuiStyleVar.WindowPadding),
+                Map.entry("WindowMinSize", imgui.flag.ImGuiStyleVar.WindowMinSize),
+                Map.entry("WindowTitleAlign", imgui.flag.ImGuiStyleVar.WindowTitleAlign),
+                Map.entry("FramePadding", imgui.flag.ImGuiStyleVar.FramePadding),
+                Map.entry("ItemSpacing", imgui.flag.ImGuiStyleVar.ItemSpacing),
+                Map.entry("ItemInnerSpacing", imgui.flag.ImGuiStyleVar.ItemInnerSpacing),
+                Map.entry("CellPadding", imgui.flag.ImGuiStyleVar.CellPadding),
+                Map.entry("ButtonTextAlign", imgui.flag.ImGuiStyleVar.ButtonTextAlign),
+                Map.entry("SelectableTextAlign", imgui.flag.ImGuiStyleVar.SelectableTextAlign));
+    }
 }

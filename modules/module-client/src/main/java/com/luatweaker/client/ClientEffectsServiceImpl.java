@@ -21,6 +21,33 @@ public class ClientEffectsServiceImpl implements IClientEffectsService {
     }
 
     @Override
+    public void spawnParticles(String particleId, double x, double y, double z,
+                               int count, double dx, double dy, double dz,
+                               double speed, boolean force) {
+        IPlatformClient client = Platform.getClientOrNull();
+        if (client == null) {
+            LuaTweakerLog.get().debug(LogStage.SYSTEM,
+                    "ClientEffects:SpawnParticles ignored on a dedicated server ('" + particleId + "')");
+            return;
+        }
+        client.spawnParticles(particleId, x, y, z, count, dx, dy, dz, speed, force);
+    }
+
+    @Override
+    public void spawnParticleOptions(String particleId, double x, double y, double z,
+                                     double vx, double vy, double vz,
+                                     @org.jetbrains.annotations.Nullable com.luatweaker.api.vm.ILuaTable options,
+                                     boolean force) {
+        IPlatformClient client = Platform.getClientOrNull();
+        if (client == null) {
+            LuaTweakerLog.get().debug(LogStage.SYSTEM,
+                    "ClientEffects:SpawnParticleOptions ignored on a dedicated server ('" + particleId + "')");
+            return;
+        }
+        client.spawnParticleOptions(particleId, x, y, z, vx, vy, vz, options, force);
+    }
+
+    @Override
     public long playSound(String soundId, double volume, double pitch, String source, boolean loop) {
         IPlatformClient client = Platform.getClientOrNull();
         if (client == null) {

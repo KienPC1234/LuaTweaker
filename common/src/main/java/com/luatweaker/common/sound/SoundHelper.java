@@ -25,6 +25,8 @@ public final class SoundHelper {
 
     /** OpenAL rejects a zero playback rate, so pitch is never allowed to reach 0. */
     public static final float MIN_PITCH = 0.01F;
+    private static final float SILENT_VOLUME = 0.0F;
+    private static final float DEFAULT_PITCH = 1.0F;
 
     private SoundHelper() {
     }
@@ -80,14 +82,33 @@ public final class SoundHelper {
         }
     }
 
-    /** Negative volume mutes; Minecraft itself does not guard against it. */
+    /** Negative volume mutes; non-finite values mute because OpenAL rejects them. */
     public static float volume(double volume) {
-        return (float) Math.max(0.0, volume);
+        if (!Double.isFinite(volume)) {
+            return SILENT_VOLUME;
+        }
+        return (float) Math.max(SILENT_VOLUME, volume);
     }
 
-    /** Keeps pitch strictly positive so the audio channel always has a valid rate. */
+    /** Keeps pitch strictly positive and finite so the audio channel always has a valid rate. */
     public static float pitch(double pitch) {
+        if (!Double.isFinite(pitch)) {
+            return DEFAULT_PITCH;
+        }
         return (float) Math.max(MIN_PITCH, pitch);
+    }
+
+    /** Clamps a Minecraft sound-category slider value into [0.0, 1.0]. */
+    public static float categoryVolume(double volume) {
+        if (!Double.isFinite(volume)) {
+            return SILENT_VOLUME;
+        }
+        return (float) Math.max(SILENT_VOLUME, Math.min(1.0, volume));
+    }
+
+    /** Clamps a delayed-playback offset in client ticks to a non-negative integer. */
+    public static int delayTicks(int ticks) {
+        return Math.max(0, ticks);
     }
 
     private static @NotNull String knownSources() {

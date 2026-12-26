@@ -35,6 +35,11 @@ public final class ClientScreenFlash {
         startAt(hexColor, duration, System.nanoTime());
     }
 
+    /** Clears any active screen flash immediately. */
+    public static void stop() {
+        FLASH.set(NO_FLASH);
+    }
+
     /** Monotonic-clock core so tests can drive expiry without sleeping or touching the wall clock. */
     static void startAt(String hexColor, double duration, long nowNanos) {
         if (hexColor == null || hexColor.isBlank()) {

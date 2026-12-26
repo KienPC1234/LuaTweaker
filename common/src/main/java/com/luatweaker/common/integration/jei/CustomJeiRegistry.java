@@ -6,7 +6,6 @@ import net.minecraft.world.item.ItemStack;
 
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -95,7 +94,7 @@ public final class CustomJeiRegistry {
     public static Collection<CustomCategorySpec> getCategories() {
         REGISTRY_LOCK.lock();
         try {
-            return Collections.unmodifiableCollection(CATEGORIES.values());
+            return List.copyOf(CATEGORIES.values());
         } finally {
             REGISTRY_LOCK.unlock();
         }

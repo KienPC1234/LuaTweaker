@@ -2,7 +2,13 @@
   "required": true,
   "package": "com.luatweaker.fabric.mixin",
   "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "FabricBlockDropMixin",
+    "FabricLivingDropMixin"
+  ],
   "client": [
+    "FabricCameraMixin",
+    "FabricGameRendererMixin",
     "FabricGuiEffectOverlayMixin",
     "FabricEffectInventoryOverlayMixin",
     "InventoryTopPosAccessor"

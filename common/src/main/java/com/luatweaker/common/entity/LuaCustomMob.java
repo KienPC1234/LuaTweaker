@@ -1,5 +1,6 @@
 package com.luatweaker.common.entity;
 
+import com.luatweaker.common.sound.SoundHelper;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvent;
@@ -109,15 +110,7 @@ public class LuaCustomMob extends PathfinderMob {
         if (soundId == null || soundId.isBlank()) {
             return null;
         }
-        ResourceLocation rl = soundId.contains(":")
-                ? ResourceLocation.tryParse(soundId)
-                : ResourceLocation.tryParse("minecraft:" + soundId);
-        if (rl == null) {
-            com.luatweaker.api.log.LuaTweakerLog.get().warn(
-                    com.luatweaker.api.log.LogStage.SYSTEM,
-                    "Ignoring invalid " + slot + " sound id '" + soundId + "'");
-            return null;
-        }
-        return BuiltInRegistries.SOUND_EVENT.getOptional(rl).orElse(null);
+        ResourceLocation rl = SoundHelper.parseId(soundId);
+        return SoundHelper.registered(rl, "custom mob " + slot);
     }
 }

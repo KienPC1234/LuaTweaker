@@ -224,6 +224,27 @@ public interface IBlockBuilder {
     @LuaDoc(description = "Registers a callback invoked when a neighbor block changes or redstone signal updates.", params = {"handler: function(pos, neighborPos)"}, returnType = LuaDocFragments.Builder.I_BLOCK_BUILDER)
     IBlockBuilder onNeighborChanged(BiConsumer<Object, Object> handler);
 
+    @LuaDoc(description = "Registers a callback invoked when this block is placed (not on same-block state changes).", params = {"handler: function(pos, data)"}, returnType = LuaDocFragments.Builder.I_BLOCK_BUILDER)
+    default IBlockBuilder onPlace(BiConsumer<Object, Object> handler) { return this; }
+
+    @LuaDoc(description = "Registers a callback invoked when this block is removed from the world.", params = {"handler: function(pos, movedByPiston)"}, returnType = LuaDocFragments.Builder.I_BLOCK_BUILDER)
+    default IBlockBuilder onRemove(BiConsumer<Object, Object> handler) { return this; }
+
+    @LuaDoc(description = "Sets how often :OnTick runs in game ticks (1 = every tick, 20 = once per second). Clamped to >= 1.", params = {"ticks: integer"}, returnType = LuaDocFragments.Builder.I_BLOCK_BUILDER)
+    default IBlockBuilder tickInterval(int ticks) { return this; }
+
+    @LuaDoc(description = "Marks whether this block emits redstone power (required for :OnGetSignal).", params = {"emitsSignal: boolean"}, returnType = LuaDocFragments.Builder.I_BLOCK_BUILDER)
+    default IBlockBuilder signalSource(boolean emitsSignal) { return this; }
+
+    @LuaDoc(description = "Registers a callback returning weak redstone output (0-15) toward the queried direction.", params = {"handler: function(pos, direction) -> integer"}, returnType = LuaDocFragments.Builder.I_BLOCK_BUILDER)
+    default IBlockBuilder onGetSignal(java.util.function.BiFunction<Object, Object, Integer> handler) { return this; }
+
+    @LuaDoc(description = "Registers a callback returning strong (direct) redstone output (0-15) toward the queried direction.", params = {"handler: function(pos, direction) -> integer"}, returnType = LuaDocFragments.Builder.I_BLOCK_BUILDER)
+    default IBlockBuilder onGetDirectSignal(java.util.function.BiFunction<Object, Object, Integer> handler) { return this; }
+
+    @LuaDoc(description = "Registers a callback returning comparator output (0-15) for this block.", params = {"handler: function(data) -> integer"}, returnType = LuaDocFragments.Builder.I_BLOCK_BUILDER)
+    default IBlockBuilder comparatorOutput(java.util.function.Function<Object, Integer> handler) { return this; }
+
     @LuaDoc(description = "Sets the GeckoLib skeletal model and animation specs for this block. Only the model path is required; texture/animation derive from it when omitted.", params = {"modelPath: string", "[texturePath: string]", "[animationPath: string]", "[defaultAnimation: string]"}, returnType = LuaDocFragments.Builder.I_BLOCK_BUILDER)
     IBlockBuilder geoModel(String modelPath, @org.jetbrains.annotations.Nullable String texturePath, @org.jetbrains.annotations.Nullable String animationPath, @org.jetbrains.annotations.Nullable String defaultAnimation);
 
@@ -328,6 +349,13 @@ public interface IBlockBuilder {
     java.util.List<MachineLabelSpec> getLabels();
     BiConsumer<Object, String> getButtonClickHandler();
     BiConsumer<Object, Object> getNeighborChangedHandler();
+    default BiConsumer<Object, Object> getOnPlaceHandler() { return null; }
+    default BiConsumer<Object, Object> getOnRemoveHandler() { return null; }
+    default int getTickInterval() { return 1; }
+    default boolean isSignalSource() { return false; }
+    default java.util.function.BiFunction<Object, Object, Integer> getSignalHandler() { return null; }
+    default java.util.function.BiFunction<Object, Object, Integer> getDirectSignalHandler() { return null; }
+    default java.util.function.Function<Object, Integer> getComparatorHandler() { return null; }
     @org.jetbrains.annotations.Nullable
     GeoModelSpec getGeoModel();
 

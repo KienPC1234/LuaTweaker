@@ -35,6 +35,7 @@ bin/
 Thumbs.db
 **/__pycache__/
 *.py[cod]
+**/.venv/
 
 ### Minecraft Modding ###
 run/

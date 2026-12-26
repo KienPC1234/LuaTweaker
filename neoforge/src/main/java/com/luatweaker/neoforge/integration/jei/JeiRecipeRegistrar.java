@@ -3,8 +3,6 @@ package com.luatweaker.neoforge.integration.jei;
 import com.luatweaker.api.content.IContentService;
 import com.luatweaker.api.content.IItemBuilder;
 import com.luatweaker.api.log.LogStage;
-import com.luatweaker.api.wrapper.IngredientWrapper;
-import com.luatweaker.api.wrapper.ItemCount;
 import com.luatweaker.common.integration.jei.CustomJeiRegistry;
 import com.luatweaker.common.recipe.CommonRecipeManager;
 import com.luatweaker.common.recipe.InterceptionHelper;
@@ -51,13 +49,13 @@ final class JeiRecipeRegistrar {
     @Nullable
     private static IJeiAnvilRecipe anvilRecipe(IVanillaRecipeFactory factory, CommonRecipeManager.AnvilData data) {
         return CallbackFirewall.supply(() -> {
-            ItemStack left = parseStack(data.leftInput());
-            ItemStack right = parseStack(data.rightInput());
-            ItemStack output = parseOutput(data.output());
+            List<ItemStack> left = JeiItemStackResolver.parseStacks(data.leftInput());
+            List<ItemStack> right = JeiItemStackResolver.parseStacks(data.rightInput());
+            ItemStack output = JeiItemStackResolver.parseOutput(data.output());
             if (left.isEmpty() || right.isEmpty() || output.isEmpty()) {
                 return null;
             }
-            return factory.createAnvilRecipe(left, List.of(right), List.of(output));
+            return factory.createAnvilRecipe(left, right, List.of(output));
         }, null, LogStage.SYSTEM,
                 () -> "Ignored invalid JEI anvil recipe for output '" + data.output() + "'");
     }
@@ -85,12 +83,12 @@ final class JeiRecipeRegistrar {
     @Nullable
     private static IJeiBrewingRecipe buildBrewingRecipe(IVanillaRecipeFactory factory,
                                                         CommonRecipeManager.BrewingData data) {
-        ItemStack catalystStack = parseStack(data.ingredient());
-        if (catalystStack.isEmpty()) {
+        List<ItemStack> catalystStacks = JeiItemStackResolver.parseStacks(data.ingredient());
+        if (catalystStacks.isEmpty()) {
             return null;
         }
-        ResourceLocation inputId = ResourceLocation.tryParse(data.inputPotion());
-        ResourceLocation outputId = ResourceLocation.tryParse(data.outputPotion());
+        ResourceLocation inputId = JeiItemStackResolver.parseResourceLocation(data.inputPotion());
+        ResourceLocation outputId = JeiItemStackResolver.parseResourceLocation(data.outputPotion());
         if (inputId == null || outputId == null) {
             return null;
         }
@@ -103,7 +101,7 @@ final class JeiRecipeRegistrar {
         }
         ItemStack inputPotion = PotionContents.createItemStack(Items.POTION, inputHolderOpt.get());
         ItemStack outputPotion = PotionContents.createItemStack(Items.POTION, outputHolderOpt.get());
-        return factory.createBrewingRecipe(List.of(catalystStack), inputPotion, outputPotion);
+        return factory.createBrewingRecipe(catalystStacks, inputPotion, outputPotion);
     }
 
     static void registerItemInfo(IRecipeRegistration registration) {
@@ -117,11 +115,10 @@ final class JeiRecipeRegistrar {
             }
             String rawId = item.getId();
             String fullId = rawId.contains(":") ? rawId : ("luatweaker:" + rawId);
-            ResourceLocation rl = ResourceLocation.tryParse(fullId);
-            if (rl == null || !BuiltInRegistries.ITEM.containsKey(rl)) {
+            Item mcItem = JeiItemStackResolver.resolveItem(fullId);
+            if (mcItem == null) {
                 continue;
             }
-            Item mcItem = BuiltInRegistries.ITEM.get(rl);
             List<Component> lines = item.getTooltips().stream()
                     .map(line -> (Component) Component.literal(line))
                     .toList();
@@ -138,48 +135,5 @@ final class JeiRecipeRegistrar {
                 registration.addRecipes(recipeType, recipes);
             }
         }
-    }
-
-    private static ItemStack parseStack(IngredientWrapper ing) {
-        if (ing == null || ing.descriptor() == null) {
-            return ItemStack.EMPTY;
-        }
-        String desc = ing.descriptor().trim();
-        String itemId = desc.startsWith("#") ? desc.substring(1) : desc;
-        ResourceLocation rl = itemId.contains(":") ? ResourceLocation.tryParse(itemId)
-                : ResourceLocation.tryParse("minecraft:" + itemId);
-        if (rl == null) {
-            return ItemStack.EMPTY;
-        }
-        Item item = BuiltInRegistries.ITEM.getOptional(rl).orElse(null);
-        if (item == null || item == Items.AIR) {
-            return ItemStack.EMPTY;
-        }
-        return new ItemStack(item);
-    }
-
-    private static ItemStack parseOutput(ItemCount data) {
-        if (data == null) {
-            return ItemStack.EMPTY;
-        }
-        ResourceLocation rl = data.itemId() != null && data.itemId().contains(":")
-                ? ResourceLocation.tryParse(data.itemId())
-                : ResourceLocation.tryParse("minecraft:" + data.itemId());
-        if (rl == null) {
-            return ItemStack.EMPTY;
-        }
-        Item item = BuiltInRegistries.ITEM.getOptional(rl).orElse(null);
-        if (item == null || item == Items.AIR) {
-            return ItemStack.EMPTY;
-        }
-        ItemStack stack = new ItemStack(item, data.count());
-        if (outputNamePresent(data)) {
-            stack.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME, Component.literal(data.customName()));
-        }
-        return stack;
-    }
-
-    private static boolean outputNamePresent(ItemCount data) {
-        return data.customName() != null && !data.customName().isEmpty();
     }
 }

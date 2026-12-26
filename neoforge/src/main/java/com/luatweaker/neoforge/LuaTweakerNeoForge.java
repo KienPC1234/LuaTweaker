@@ -59,6 +59,7 @@ public class LuaTweakerNeoForge {
 
         NeoForgeRecipeHandler.register();
         NeoForgeRuntimeLootHandler.register();
+        com.luatweaker.neoforge.event.NeoForgePlayerDataCloneHandler.register();
     }
 
     private void registerCapabilities(RegisterCapabilitiesEvent event) {

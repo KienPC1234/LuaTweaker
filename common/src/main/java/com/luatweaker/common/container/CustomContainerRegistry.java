@@ -26,6 +26,20 @@ public final class CustomContainerRegistry {
     public static final Map<net.minecraft.world.level.block.Block, java.util.function.BiConsumer<Object, String>> BUTTON_HANDLERS = new ConcurrentHashMap<>();
     /** Neighbor change callbacks per block. */
     public static final Map<net.minecraft.world.level.block.Block, java.util.function.BiConsumer<Object, Object>> NEIGHBOR_HANDLERS = new ConcurrentHashMap<>();
+    /** Block placement callbacks per block. */
+    public static final Map<net.minecraft.world.level.block.Block, java.util.function.BiConsumer<Object, Object>> ON_PLACE_HANDLERS = new ConcurrentHashMap<>();
+    /** Block removal callbacks per block. */
+    public static final Map<net.minecraft.world.level.block.Block, java.util.function.BiConsumer<Object, Object>> ON_REMOVE_HANDLERS = new ConcurrentHashMap<>();
+    /** Tick interval override (in game ticks) per block; default 1. */
+    public static final Map<net.minecraft.world.level.block.Block, Integer> TICK_INTERVALS = new ConcurrentHashMap<>();
+    /** Blocks that emit redstone signals. */
+    public static final java.util.Set<net.minecraft.world.level.block.Block> SIGNAL_SOURCES = ConcurrentHashMap.newKeySet();
+    /** Weak redstone output callbacks per block. */
+    public static final Map<net.minecraft.world.level.block.Block, java.util.function.BiFunction<Object, Object, Integer>> SIGNAL_HANDLERS = new ConcurrentHashMap<>();
+    /** Strong (direct) redstone output callbacks per block. */
+    public static final Map<net.minecraft.world.level.block.Block, java.util.function.BiFunction<Object, Object, Integer>> DIRECT_SIGNAL_HANDLERS = new ConcurrentHashMap<>();
+    /** Comparator analog output (0..15) callbacks per block. */
+    public static final Map<net.minecraft.world.level.block.Block, java.util.function.Function<Object, Integer>> COMPARATOR_HANDLERS = new ConcurrentHashMap<>();
     /** Every block created from a Lua builder, keyed by registry id (reload rebinding). */
     public static final Map<ResourceLocation, net.minecraft.world.level.block.Block> CREATED_BLOCKS = new ConcurrentHashMap<>();
     /** Container blocks by registry id, used to rebind runtime behaviour after a reload. */

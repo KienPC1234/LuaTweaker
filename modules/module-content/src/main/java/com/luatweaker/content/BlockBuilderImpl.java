@@ -610,6 +610,40 @@ public class BlockBuilderImpl implements IBlockBuilder {
 
     @Override public BiConsumer<Object, String> getButtonClickHandler() { return buttonClickHandler; }
     @Override public BiConsumer<Object, Object> getNeighborChangedHandler() { return neighborChangedHandler; }
+    private BiConsumer<Object, Object> onPlaceHandler;
+    private BiConsumer<Object, Object> onRemoveHandler;
+    private int tickIntervalTicks = 1;
+    private boolean emitsRedstoneSignal;
+    private java.util.function.BiFunction<Object, Object, Integer> signalHandler;
+    private java.util.function.BiFunction<Object, Object, Integer> directSignalHandler;
+    private java.util.function.Function<Object, Integer> comparatorHandler;
+
+    @Override public IBlockBuilder onPlace(BiConsumer<Object, Object> handler) { this.onPlaceHandler = handler; return this; }
+    @Override public IBlockBuilder onRemove(BiConsumer<Object, Object> handler) { this.onRemoveHandler = handler; return this; }
+    @Override public IBlockBuilder tickInterval(int ticks) { this.tickIntervalTicks = Math.max(1, ticks); return this; }
+    @Override public IBlockBuilder signalSource(boolean emitsSignal) { this.emitsRedstoneSignal = emitsSignal; return this; }
+    @Override public IBlockBuilder onGetSignal(java.util.function.BiFunction<Object, Object, Integer> handler) {
+        this.signalHandler = handler;
+        this.emitsRedstoneSignal = handler != null || this.emitsRedstoneSignal;
+        return this;
+    }
+    @Override public IBlockBuilder onGetDirectSignal(java.util.function.BiFunction<Object, Object, Integer> handler) {
+        this.directSignalHandler = handler;
+        this.emitsRedstoneSignal = handler != null || this.emitsRedstoneSignal;
+        return this;
+    }
+    @Override public IBlockBuilder comparatorOutput(java.util.function.Function<Object, Integer> handler) {
+        this.comparatorHandler = handler;
+        return this;
+    }
+
+    @Override public BiConsumer<Object, Object> getOnPlaceHandler() { return onPlaceHandler; }
+    @Override public BiConsumer<Object, Object> getOnRemoveHandler() { return onRemoveHandler; }
+    @Override public int getTickInterval() { return tickIntervalTicks; }
+    @Override public boolean isSignalSource() { return emitsRedstoneSignal; }
+    @Override public java.util.function.BiFunction<Object, Object, Integer> getSignalHandler() { return signalHandler; }
+    @Override public java.util.function.BiFunction<Object, Object, Integer> getDirectSignalHandler() { return directSignalHandler; }
+    @Override public java.util.function.Function<Object, Integer> getComparatorHandler() { return comparatorHandler; }
     @Override @Nullable public com.luatweaker.integration.geo.GeoModelSpec getGeoModel() { return geoState.getSpec(); }
     @Override @Nullable public com.luatweaker.api.interaction.GeoKeyframeHandler getGeoKeyframeHandler() {
         return geoState.getKeyframeHandler();

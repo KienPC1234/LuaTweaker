@@ -1,6 +1,8 @@
 package com.luatweaker.common.entity;
 
 import com.luatweaker.api.entity.IPlayer;
+import com.luatweaker.api.log.LogStage;
+import com.luatweaker.api.log.LuaTweakerLog;
 import com.luatweaker.api.text.TextSpec;
 import com.luatweaker.common.text.TextComponentConverter;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -529,23 +531,41 @@ public class MinecraftPlayerWrapper extends MinecraftEntityWrapper implements IP
 
     @Override
     public boolean hasItemCooldown(@NotNull String itemId) {
-        if (player != null) {
-            ResourceLocation rl = ResourceLocation.tryParse(itemId);
-            if (rl != null && BuiltInRegistries.ITEM.containsKey(rl)) {
-                return player.getCooldowns().isOnCooldown(BuiltInRegistries.ITEM.get(rl));
-            }
+        if (player == null) {
+            return false;
         }
-        return false;
+        Item item = resolveCooldownItem(itemId, "hasItemCooldown");
+        return item != null && player.getCooldowns().isOnCooldown(item);
     }
 
     @Override
     public void setItemCooldown(@NotNull String itemId, int ticks) {
-        if (player != null) {
-            ResourceLocation rl = ResourceLocation.tryParse(itemId);
-            if (rl != null && BuiltInRegistries.ITEM.containsKey(rl)) {
-                player.getCooldowns().addCooldown(BuiltInRegistries.ITEM.get(rl), ticks);
-            }
+        if (player == null) {
+            return;
         }
+        Item item = resolveCooldownItem(itemId, "setItemCooldown");
+        if (item != null) {
+            player.getCooldowns().addCooldown(item, Math.max(0, ticks));
+        }
+    }
+
+    private static @Nullable Item resolveCooldownItem(@Nullable String itemId, @NotNull String context) {
+        if (itemId == null || itemId.isBlank()) {
+            LuaTweakerLog.get().warn(LogStage.SYSTEM, "[Player." + context + "] Empty or null item id");
+            return null;
+        }
+        ResourceLocation location = parseItemLocation(itemId.trim());
+        if (location == null) {
+            LuaTweakerLog.get().warn(LogStage.SYSTEM, "[Player." + context + "] Invalid item id '" + itemId + "'");
+            return null;
+        }
+        java.util.Optional<Item> resolved = BuiltInRegistries.ITEM.getOptional(location);
+        if (resolved.isEmpty()) {
+            LuaTweakerLog.get().warn(LogStage.SYSTEM,
+                    "[Player." + context + "] Unknown item id '" + itemId + "' (resolved as '" + location + "')");
+            return null;
+        }
+        return resolved.get();
     }
 
     @Override

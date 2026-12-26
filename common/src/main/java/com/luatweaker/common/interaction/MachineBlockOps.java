@@ -23,6 +23,19 @@ final class MachineBlockOps {
         return true;
     }
 
+    static boolean writeFluid(@NotNull String dimension, int x, int y, int z, @NotNull String fluidId, int amount) {
+        return ServerLevels.map(ServerLevels.resolve(dimension), false,
+                level -> applyFluid(level, WorldBlockOps.pos(x, y, z), fluidId, amount));
+    }
+
+    private static boolean applyFluid(ServerLevel level, BlockPos pos, String fluidId, int amount) {
+        if (!(level.getBlockEntity(pos) instanceof com.luatweaker.common.container.CustomContainerBlockEntity container)) {
+            return false;
+        }
+        container.setFluid(fluidId, amount);
+        return true;
+    }
+
     static int produceEnergy(@NotNull String dimension, int x, int y, int z, int amount) {
         if (amount <= 0) {
             return 0;

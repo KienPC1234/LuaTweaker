@@ -107,4 +107,60 @@ final class PlayerDataStore implements IRobloxStorageService.IDataStore {
     public void Flush() {
         flushNow.run();
     }
+
+    @Override
+    public boolean HasKey(String key) {
+        Map<String, Object> player = playerStore.get(playerUuid);
+        return player != null && player.containsKey(key);
+    }
+
+    @Override
+    public Object GetOrDefault(String key, Object defaultValue) {
+        Map<String, Object> player = playerStore.get(playerUuid);
+        Object value = player == null ? null : player.get(key);
+        return value != null ? StorageBsonCodec.convertToJavaObject(engine, value) : defaultValue;
+    }
+
+    @Override
+    public boolean CompareAndSet(String key, Object expectedValue, Object newValue) {
+        Object expected = expectedValue == null ? null : StorageValueCodec.toStorableValue(key, expectedValue);
+        Object nextValue = newValue == null ? null : StorageValueCodec.toStorableValue(key, newValue);
+        boolean[] updated = new boolean[1];
+        playerStore.compute(playerUuid, (uuid, existing) -> {
+            Object current = existing == null ? null : existing.get(key);
+            if (!java.util.Objects.equals(current, expected)) {
+                return existing;
+            }
+            updated[0] = true;
+            Map<String, Object> next = existing == null
+                    ? new ConcurrentHashMap<>() : new ConcurrentHashMap<>(existing);
+            if (nextValue == null) {
+                next.remove(key);
+            } else {
+                next.put(key, nextValue);
+            }
+            return next;
+        });
+        if (updated[0]) {
+            playerDocCache.remove(playerUuid);
+            playerDirty.set(true);
+            scheduleFlush.run();
+        }
+        return updated[0];
+    }
+
+    @Override
+    public int Clear() {
+        int[] removed = new int[1];
+        playerStore.computeIfPresent(playerUuid, (uuid, existing) -> {
+            removed[0] = existing.size();
+            return new ConcurrentHashMap<>();
+        });
+        if (removed[0] > 0) {
+            playerDocCache.remove(playerUuid);
+            playerDirty.set(true);
+            scheduleFlush.run();
+        }
+        return removed[0];
+    }
 }

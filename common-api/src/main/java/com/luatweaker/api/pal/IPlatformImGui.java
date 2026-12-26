@@ -321,4 +321,64 @@ public interface IPlatformImGui {
     default double imguiGetWindowWidth() { return 0.0; }
 
     default double imguiGetWindowHeight() { return 0.0; }
+
+    default void imguiPushId(String id) {}
+
+    default void imguiPopId() {}
+
+    default void imguiBeginGroup() {}
+
+    default void imguiEndGroup() {}
+
+    default void imguiPushStyleVar(String varName, float value) {}
+
+    default void imguiPushStyleVarVec2(String varName, float x, float y) {}
+
+    default void imguiPopStyleVar(int count) {}
+
+    default void imguiSetNextWindowBgAlpha(float alpha) {}
+
+    default void imguiSetWindowFontScale(float scale) {}
+
+    default java.util.List<Double> imguiGetContentRegionAvail() { return java.util.List.of(0.0, 0.0); }
+
+    default java.util.List<Double> imguiGetDisplaySize() { return java.util.List.of(0.0, 0.0); }
+
+    default double imguiGetGuiScale() { return 1.0; }
+
+    default java.util.List<Double> imguiGetItemRectMin() { return java.util.List.of(0.0, 0.0); }
+
+    default java.util.List<Double> imguiGetItemRectMax() { return java.util.List.of(0.0, 0.0); }
+
+    default boolean imguiIsMouseClicked(int button) { return false; }
+
+    default boolean imguiIsMouseDown(int button) { return false; }
+
+    default boolean imguiIsMouseDragging(int button) { return false; }
+
+    default double imguiGetMouseWheel() { return 0.0; }
+
+    default boolean imguiIsKeyPressed(int keyCode) { return false; }
+
+    default boolean imguiIsKeyDown(int keyCode) { return false; }
+
+    default String imguiGetClipboardText() { return ""; }
+
+    default void imguiSetClipboardText(String text) {}
+
+    default void imguiDrawLine(float x1, float y1, float x2, float y2, int argb, float thickness) {}
+
+    default void imguiDrawRect(float x1, float y1, float x2, float y2, int argb, float rounding, float thickness) {}
+
+    default void imguiDrawRectFilled(float x1, float y1, float x2, float y2, int argb, float rounding) {}
+
+    default void imguiDrawCircle(float cx, float cy, float radius, int argb, int segments, float thickness) {}
+
+    default void imguiDrawCircleFilled(float cx, float cy, float radius, int argb, int segments) {}
+
+    default void imguiDrawText(float x, float y, int argb, String text) {}
+
+    default void imguiPushClipRect(float x1, float y1, float x2, float y2) {}
+
+    default void imguiPopClipRect() {}
 }

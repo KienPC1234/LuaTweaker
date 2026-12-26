@@ -203,22 +203,38 @@ public class ShaderServiceImpl implements IShaderService {
         return Pattern.compile("\\b" + Pattern.quote(uniform) + "\\b").matcher(body).find();
     }
 
-    boolean readCacheMarker(String id, String sha) {
+    private record CachedPassArtifacts(String chainJson, String programJson, String fragmentFile) {}
+
+    private File cacheFile(String sha, String suffix) {
+        return new File(cacheDir, sha + suffix);
+    }
+
+    @Nullable
+    private CachedPassArtifacts readCachedPass(String id, String sha) {
         try {
-            File marker = new File(cacheDir, sha + JSON_SUFFIX);
-            if (!marker.isFile()) {
-                return false;
+            File marker = cacheFile(sha, JSON_SUFFIX);
+            File chain = cacheFile(sha, ".chain.txt");
+            File program = cacheFile(sha, ".program.txt");
+            File fragment = cacheFile(sha, ".fsh");
+            if (!marker.isFile() || !chain.isFile() || !program.isFile() || !fragment.isFile()) {
+                return null;
             }
             String content = Files.readString(marker.toPath(), StandardCharsets.UTF_8);
-            return content.contains("\"sha\": \"" + sha + "\"") && content.contains("\"id\": \"" + id + "\"");
+            if (!content.contains("\"sha\": \"" + sha + "\"") || !content.contains("\"id\": \"" + id + "\"")) {
+                return null;
+            }
+            return new CachedPassArtifacts(
+                    Files.readString(chain.toPath(), StandardCharsets.UTF_8),
+                    Files.readString(program.toPath(), StandardCharsets.UTF_8),
+                    Files.readString(fragment.toPath(), StandardCharsets.UTF_8));
         } catch (IOException | SecurityException e) {
             LuaTweakerLog.get().warn(LogStage.SYSTEM,
                     "[Shaders] cache read failed for pass '" + id + "' (" + e.getMessage() + "); regenerating.");
-            return false;
+            return null;
         }
     }
 
-    void writeCacheMarker(String id, String sha) {
+    private void writeCachedPass(String id, String sha, CachedPassArtifacts artifacts) {
         try {
             if (!cacheDir.isDirectory() && !cacheDir.mkdirs()) {
                 LuaTweakerLog.get().warn(LogStage.SYSTEM,
@@ -226,9 +242,11 @@ public class ShaderServiceImpl implements IShaderService {
                                 + "; continuing RAM-only.");
                 return;
             }
-            String content = "{\"id\": \"" + id + "\", \"sha\": \"" + sha + "\"}\n";
-            Files.writeString(new File(cacheDir, sha + JSON_SUFFIX).toPath(), content,
-                    StandardCharsets.UTF_8);
+            Files.writeString(cacheFile(sha, ".chain.txt").toPath(), artifacts.chainJson(), StandardCharsets.UTF_8);
+            Files.writeString(cacheFile(sha, ".program.txt").toPath(), artifacts.programJson(), StandardCharsets.UTF_8);
+            Files.writeString(cacheFile(sha, ".fsh").toPath(), artifacts.fragmentFile(), StandardCharsets.UTF_8);
+            String marker = "{\"id\": \"" + id + "\", \"sha\": \"" + sha + "\"}\n";
+            Files.writeString(cacheFile(sha, JSON_SUFFIX).toPath(), marker, StandardCharsets.UTF_8);
         } catch (IOException | SecurityException e) {
             LuaTweakerLog.get().warn(LogStage.SYSTEM,
                     "[Shaders] cache write failed for pass '" + id + "' (" + e.getMessage()
@@ -237,22 +255,27 @@ public class ShaderServiceImpl implements IShaderService {
     }
 
     void publishPass(String id, String fragmentFile, String sha, String fragmentBody) {
-        boolean cacheHit = readCacheMarker(id, sha);
-        String chainJson = buildChainJson(id);
-        // OutSize is always emitted because minecraft:blit.vsh divides Position.xy by OutSize;
-        // optional engine globals and declared user uniforms are bound in EffectInstance.
-        List<String> customUniforms = GlslUniformExtractor.extractJsonEntries(fragmentBody);
-        String programJson = buildProgramJson(id,
-                usesSizeUniform(fragmentBody, "InSize"),
-                usesSizeUniform(fragmentBody, "ScreenSize"),
-                usesSizeUniform(fragmentBody, "Time"),
-                customUniforms);
-        if (!cacheHit) {
-            writeCacheMarker(id, sha);
+        CachedPassArtifacts cached = readCachedPass(id, sha);
+        boolean cacheHit = cached != null;
+        CachedPassArtifacts artifacts;
+        if (cacheHit) {
+            artifacts = cached;
+        } else {
+            String chainJson = buildChainJson(id);
+            // OutSize is always emitted because minecraft:blit.vsh divides Position.xy by OutSize;
+            // optional engine globals and declared user uniforms are bound in EffectInstance.
+            List<String> customUniforms = GlslUniformExtractor.extractJsonEntries(fragmentBody);
+            String programJson = buildProgramJson(id,
+                    usesSizeUniform(fragmentBody, "InSize"),
+                    usesSizeUniform(fragmentBody, "ScreenSize"),
+                    usesSizeUniform(fragmentBody, "Time"),
+                    customUniforms);
+            artifacts = new CachedPassArtifacts(chainJson, programJson, fragmentFile);
+            writeCachedPass(id, sha, artifacts);
         }
-        datapackService.addData("assets/luatweaker/shaders/post/lt_" + id + JSON_SUFFIX, chainJson);
-        datapackService.addData("assets/luatweaker/shaders/program/lt_" + id + JSON_SUFFIX, programJson);
-        datapackService.addData("assets/luatweaker/shaders/program/lt_" + id + ".fsh", fragmentFile);
+        datapackService.addData("assets/luatweaker/shaders/post/lt_" + id + JSON_SUFFIX, artifacts.chainJson());
+        datapackService.addData("assets/luatweaker/shaders/program/lt_" + id + JSON_SUFFIX, artifacts.programJson());
+        datapackService.addData("assets/luatweaker/shaders/program/lt_" + id + ".fsh", artifacts.fragmentFile());
         PASS_REGISTRY.put(id, "luatweaker:shaders/post/lt_" + id + JSON_SUFFIX);
         LuaTweakerLog.get().debug(LogStage.SYSTEM,
                 "[Shaders] pass '" + id + "' registered (sha " + sha.substring(0, 12)

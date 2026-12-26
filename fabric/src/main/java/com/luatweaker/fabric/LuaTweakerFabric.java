@@ -1,13 +1,19 @@
 package com.luatweaker.fabric;
 
+import com.luatweaker.api.content.IContentService;
+import com.luatweaker.api.content.IDatapackService;
 import com.luatweaker.api.pal.Platform;
 import com.luatweaker.common.LuaTweakerCommon;
 import com.luatweaker.common.container.CustomContainerBlockEntity;
 import com.luatweaker.common.container.CustomContainerRegistry;
+import com.luatweaker.common.entity.EntityDataCopier;
 import com.luatweaker.fabric.capability.FabricCapabilityPlatform;
 import com.luatweaker.fabric.capability.FabricFluidStorage;
+import com.luatweaker.fabric.content.FabricFluidBucketAssets;
+import com.luatweaker.fabric.loot.FabricLootTableInjector;
 import com.luatweaker.fabric.recipe.FabricRecipeAndLootHandler;
 import net.fabricmc.api.ModInitializer;
+import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.fabricmc.fabric.api.transfer.v1.fluid.FluidStorage;
 import net.fabricmc.fabric.api.transfer.v1.item.InventoryStorage;
 import net.fabricmc.fabric.api.transfer.v1.item.ItemStorage;
@@ -21,11 +27,17 @@ public class LuaTweakerFabric implements ModInitializer {
     @Override
     public void onInitialize() {
         com.luatweaker.common.datapack.DatapackMaterializer.addRebuildHook(
-                com.luatweaker.fabric.content.FabricFluidBucketAssets::inject);
+                FabricFluidBucketAssets::inject);
         // Capability layer must exist before startup Lua scripts execute.
         Platform.setCapability(new FabricCapabilityPlatform());
         Platform.setTransferCapability(new com.luatweaker.fabric.capability.FabricTransferCapability());
         LuaTweakerCommon.init();
+
+        IContentService contentService = LuaTweakerCommon.getContentService();
+        IDatapackService datapackService = LuaTweakerCommon.getDatapackService();
+        if (contentService != null && datapackService != null) {
+            FabricFluidBucketAssets.inject(datapackService, contentService);
+        }
 
         for (BlockEntityType<?> type : CustomContainerRegistry.CONTAINER_BE_TYPES.values()) {
             ItemStorage.SIDED.registerForBlockEntity(LuaTweakerFabric::provideItemStorage, type);
@@ -35,6 +47,9 @@ public class LuaTweakerFabric implements ModInitializer {
         }
 
         FabricRecipeAndLootHandler.register();
+        FabricLootTableInjector.register();
+        ServerPlayerEvents.COPY_FROM.register((oldPlayer, newPlayer, alive) ->
+                EntityDataCopier.copyPersistentData(oldPlayer, newPlayer));
     }
 
     @Nullable

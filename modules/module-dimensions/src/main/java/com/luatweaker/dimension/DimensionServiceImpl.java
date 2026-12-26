@@ -13,10 +13,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
-import java.util.Optional;
-import java.util.OptionalDouble;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 
@@ -40,6 +37,7 @@ public class DimensionServiceImpl implements IDimensionService {
     private static final java.util.regex.Pattern RESOURCE_LOCATION = LuaTableValues.RESOURCE_LOCATION;
 
     private final ILuaEngine engine;
+    private final DimensionColumnSampler columnSampler;
     private final Map<String, DimensionConfig> configs = new ConcurrentHashMap<>();
     private final Map<String, ILuaValue> terrainGenerators = new ConcurrentHashMap<>();
     private final Map<String, ILuaValue> biomeProviders = new ConcurrentHashMap<>();
@@ -68,13 +66,12 @@ public class DimensionServiceImpl implements IDimensionService {
     /** Shared empty result for dimensions without a batch biome provider. */
     private static final String[] EMPTY_BIOME_BATCH = new String[0];
 
-    private static final String DIMENSION_PREFIX = "Dimension '";
+    static final String DIMENSION_PREFIX = "Dimension '";
     private static final String UNKNOWN_DIMENSION_PREFIX = "Unknown dimension '";
     private static final String PARAM_BLOCK_ID = "blockId";
     private static final String BLOCK_PICKER_PREFIX = "Block picker for '";
     static final String CHUNK_CALLBACK_PREFIX = "Chunk terrain callback for '";
     static final String CHUNK_AT = "' chunk (";
-    private static final String WEIGHT_KEY = "weight";
 
     /**
      * How a dimension's terrain is produced. The last terrain setter called wins,
@@ -95,6 +92,7 @@ public class DimensionServiceImpl implements IDimensionService {
 
     public DimensionServiceImpl(@NotNull ILuaEngine engine) {
         this.engine = engine;
+        this.columnSampler = new DimensionColumnSampler(this, engine);
     }
 
     @Override
@@ -712,10 +710,6 @@ public class DimensionServiceImpl implements IDimensionService {
     /** Upper bound for {@link #findSurface}: 64 blocks is a 9 x 9 chunk scan. */
     public static final int MAX_SURFACE_SEARCH = 64;
 
-    /** One chunk of queried columns: absolute heights, top block ids and slopes. */
-    private record ChunkColumns(@NotNull int[] heights, @NotNull String[] surfaces,
-                                @NotNull float[] slopes) {}
-
     /**
      * Surface Y of one world column, or {@code minY - 1} for a void column.
      *
@@ -724,80 +718,14 @@ public class DimensionServiceImpl implements IDimensionService {
      */
     @Override
     public int getColumnHeight(@NotNull String dimensionId, int x, int z) {
-        DimensionConfig cfg = requireConfig(dimensionId);
-        TerrainMode mode = getTerrainMode(dimensionId);
-        if (mode == TerrainMode.SPEC) {
-            TerrainSampler sampler = createTerrainSampler(dimensionId);
-            if (sampler == null) {
-                throw new IllegalStateException(DIMENSION_PREFIX + dimensionId
-                        + "' is in spec mode but has no terrain spec");
-            }
-            if (sampler.hasDensity()) {
-                DensityField field = sampler.sampleDensity(
-                        Math.floorDiv(x, 16), Math.floorDiv(z, 16), cfg.minHeight(), cfg.maxHeight());
-                return TerrainColumn.clampHeight(
-                        field.topSolid(Math.floorMod(x, 16), Math.floorMod(z, 16)),
-                        cfg.minHeight(), cfg.maxHeight());
-            }
-            return TerrainColumn.clampHeight(sampler.heightAt(x, z), cfg.minHeight(), cfg.maxHeight());
-        }
-        if (mode == TerrainMode.CHUNK) {
-            ChunkTerrainResult result = computeChunkTerrain(
-                    dimensionId, Math.floorDiv(x, 16), Math.floorDiv(z, 16));
-            return TerrainColumn.clampHeight(result.heights()[columnIndex(x, z)],
-                    cfg.minHeight(), cfg.maxHeight());
-        }
-        return TerrainColumn.clampHeight(
-                computeSurface(dimensionId, x, z, cfg.seaLevel()).height(),
-                cfg.minHeight(), cfg.maxHeight());
+        return columnSampler.getColumnHeight(requireConfig(dimensionId), x, z);
     }
 
     /** Top block id of a world column, or null when the column has no ground. */
     @Nullable
     @Override
     public String getSurfaceBlock(@NotNull String dimensionId, int x, int z) {
-        DimensionConfig cfg = requireConfig(dimensionId);
-        TerrainMode mode = getTerrainMode(dimensionId);
-        if (mode == TerrainMode.SPEC) {
-            return surfaceBlockSpec(cfg, dimensionId, x, z);
-        }
-        if (mode == TerrainMode.CHUNK) {
-            return surfaceBlockChunk(cfg, dimensionId, x, z);
-        }
-        SurfaceResult surface = computeSurface(dimensionId, x, z, cfg.seaLevel());
-        int top = TerrainColumn.clampHeight(surface.height(), cfg.minHeight(), cfg.maxHeight());
-        return top <= cfg.minHeight() ? null : surface.blockId();
-    }
-
-    @Nullable
-    private String surfaceBlockSpec(@NotNull DimensionConfig cfg, @NotNull String dimensionId, int x, int z) {
-        TerrainSampler sampler = createTerrainSampler(dimensionId);
-        if (sampler == null) {
-            throw new IllegalStateException(DIMENSION_PREFIX + dimensionId
-                    + "' is in spec mode but has no terrain spec");
-        }
-        if (sampler.hasDensity()) {
-            // One density sample for the chunk beats sampling the column and its neighbours.
-            ChunkColumns columns = sampleChunkColumns(cfg, Math.floorDiv(x, 16), Math.floorDiv(z, 16));
-            int index = columnIndex(x, z);
-            return columns.heights()[index] <= cfg.minHeight() ? null : columns.surfaces()[index];
-        }
-        int height = TerrainColumn.clampHeight(sampler.heightAt(x, z), cfg.minHeight(), cfg.maxHeight());
-        if (height <= cfg.minHeight()) {
-            return null;
-        }
-        String rule = sampler.surfaceBlockAt(0, height, getSlope(dimensionId, x, z));
-        return rule != null ? rule : cfg.surfaceBlock();
-    }
-
-    @Nullable
-    private String surfaceBlockChunk(@NotNull DimensionConfig cfg, @NotNull String dimensionId, int x, int z) {
-        ChunkTerrainResult result = computeChunkTerrain(
-                dimensionId, Math.floorDiv(x, 16), Math.floorDiv(z, 16));
-        int index = columnIndex(x, z);
-        int top = TerrainColumn.clampHeight(result.heights()[index],
-                cfg.minHeight(), cfg.maxHeight());
-        return top <= cfg.minHeight() ? null : result.surfaces()[index];
+        return columnSampler.getSurfaceBlock(requireConfig(dimensionId), x, z);
     }
 
     /**
@@ -806,69 +734,14 @@ public class DimensionServiceImpl implements IDimensionService {
      */
     @Override
     public double getSlope(@NotNull String dimensionId, int x, int z) {
-        DimensionConfig cfg = requireConfig(dimensionId);
-        if (getTerrainMode(dimensionId) == TerrainMode.SPEC) {
-            OptionalDouble slope = specSlope(cfg, dimensionId, x, z);
-            if (slope.isPresent()) {
-                return slope.getAsDouble();
-            }
-        }
-        int center = getColumnHeight(dimensionId, x, z);
-        if (center <= cfg.minHeight()) {
-            return 0.0;
-        }
-        int left = getColumnHeight(dimensionId, x - 1, z);
-        int right = getColumnHeight(dimensionId, x + 1, z);
-        int down = getColumnHeight(dimensionId, x, z - 1);
-        int up = getColumnHeight(dimensionId, x, z + 1);
-        double slopeX = (right - left) * 0.5;
-        double slopeZ = (up - down) * 0.5;
-        return Math.max(Math.abs(slopeX), Math.abs(slopeZ));
-    }
-
-    @NotNull
-    private OptionalDouble specSlope(@NotNull DimensionConfig cfg,
-            @NotNull String dimensionId, int x, int z) {
-        TerrainSampler sampler = createTerrainSampler(dimensionId);
-        if (sampler == null || !sampler.hasDensity()) {
-            return OptionalDouble.empty();
-        }
-        // Clamped in-chunk neighbours: sampling the border would cost another field.
-        DensityField field = sampler.sampleDensity(
-                Math.floorDiv(x, 16), Math.floorDiv(z, 16), cfg.minHeight(), cfg.maxHeight());
-        int localX = Math.floorMod(x, 16);
-        int localZ = Math.floorMod(z, 16);
-        int center = field.topSolid(localX, localZ);
-        if (center <= cfg.minHeight()) {
-            return OptionalDouble.of(0.0);
-        }
-        int left = field.topSolid(Math.max(0, localX - 1), localZ);
-        int right = field.topSolid(Math.min(15, localX + 1), localZ);
-        int down = field.topSolid(localX, Math.max(0, localZ - 1));
-        int up = field.topSolid(localX, Math.min(15, localZ + 1));
-        return OptionalDouble.of(
-                Math.max(Math.abs((right - left) * 0.5), Math.abs((up - down) * 0.5)));
+        return columnSampler.getSlope(requireConfig(dimensionId), x, z);
     }
 
     /** Biome id the biome source resolves at a world position (never null when biomes exist). */
     @NotNull
     @Override
     public String getBiomeAt(@NotNull String dimensionId, int x, int z) {
-        requireConfig(dimensionId);
-        if (hasBiomeBatch(dimensionId)) {
-            String[] batch = computeBiomeBatch(
-                    dimensionId, Math.floorDiv(x, 16), Math.floorDiv(z, 16));
-            int index = Math.floorMod(z, 16) / 4 * 4 + Math.floorMod(x, 16) / 4;
-            if (index < batch.length && batch[index] != null) {
-                return batch[index];
-            }
-        }
-        String biome = computeBiomeId(dimensionId, x, z);
-        if (biome == null) {
-            throw new IllegalStateException(DIMENSION_PREFIX + dimensionId
-                    + "' has no biomes; configure biomes in Dimensions:Create");
-        }
-        return biome;
+        return columnSampler.getBiomeAt(requireConfig(dimensionId), x, z);
     }
 
     /**
@@ -878,56 +751,7 @@ public class DimensionServiceImpl implements IDimensionService {
     @NotNull
     @Override
     public ILuaTable previewChunk(@NotNull String dimensionId, int chunkX, int chunkZ) {
-        DimensionConfig cfg = requireConfig(dimensionId);
-        ChunkColumns columns = sampleChunkColumns(cfg, chunkX, chunkZ);
-
-        ILuaTable heightsTable = engine.createTable();
-        ILuaTable surfacesTable = engine.createTable();
-        ILuaTable slopesTable = engine.createTable();
-        copyColumnTables(columns, heightsTable, surfacesTable, slopesTable);
-
-        ILuaTable biomesTable = engine.createTable();
-        String[] batch = hasBiomeBatch(dimensionId)
-                ? computeBiomeBatch(dimensionId, chunkX, chunkZ) : new String[0];
-        copyBiomeQuart(dimensionId, chunkX, chunkZ, batch, biomesTable);
-
-        ILuaTable out = engine.createTable();
-        out.rawset("chunkX", chunkX);
-        out.rawset("chunkZ", chunkZ);
-        out.rawset("heights", heightsTable);
-        out.rawset("surfaces", surfacesTable);
-        out.rawset("slopes", slopesTable);
-        out.rawset("biomes", biomesTable);
-        return out;
-    }
-
-    private void copyColumnTables(@NotNull ChunkColumns columns, @NotNull ILuaTable heightsTable,
-            @NotNull ILuaTable surfacesTable, @NotNull ILuaTable slopesTable) {
-        for (int i = 0; i < CHUNK_COLUMNS; i++) {
-            heightsTable.rawset(i + 1, columns.heights()[i]);
-            slopesTable.rawset(i + 1, columns.slopes()[i]);
-            if (columns.surfaces()[i] != null) {
-                surfacesTable.rawset(i + 1, columns.surfaces()[i]);
-            }
-        }
-    }
-
-    private void copyBiomeQuart(@NotNull String dimensionId, int chunkX, int chunkZ,
-            @NotNull String[] batch, @NotNull ILuaTable biomesTable) {
-        int baseX = chunkX * 16;
-        int baseZ = chunkZ * 16;
-        for (int qz = 0; qz < 4; qz++) {
-            for (int qx = 0; qx < 4; qx++) {
-                int index = qz * 4 + qx;
-                String biome = index < batch.length ? batch[index] : null;
-                if (biome == null) {
-                    biome = computeBiomeId(dimensionId, baseX + qx * 4, baseZ + qz * 4);
-                }
-                if (biome != null) {
-                    biomesTable.rawset(index + 1, biome);
-                }
-            }
-        }
+        return columnSampler.previewChunk(requireConfig(dimensionId), chunkX, chunkZ);
     }
 
     /**
@@ -938,259 +762,7 @@ public class DimensionServiceImpl implements IDimensionService {
     @Nullable
     @Override
     public ILuaTable findSurface(@NotNull String dimensionId, int x, int z, int radius) {
-        DimensionConfig cfg = requireConfig(dimensionId);
-        if (radius < 0 || radius > MAX_SURFACE_SEARCH) {
-            throw new IllegalArgumentException("findSurface radius must be between 0 and "
-                    + MAX_SURFACE_SEARCH + ", got: " + radius);
-        }
-        SurfaceHit hit = scanRingsForSurface(cfg, x, z, radius);
-        if (hit == null) {
-            return null;
-        }
-
-        ILuaTable out = engine.createTable();
-        out.rawset("x", hit.x());
-        out.rawset("y", hit.y());
-        out.rawset("z", hit.z());
-        out.rawset("block", hit.block());
-        out.rawset("biome", getBiomeAt(dimensionId, hit.x(), hit.z()));
-        return out;
-    }
-
-    /** Nearest buildable column hit, or null when no ring produced a candidate. */
-    private record SurfaceHit(int x, int y, int z, @NotNull String block) {
-    }
-
-    @Nullable
-    private SurfaceHit scanRingsForSurface(@NotNull DimensionConfig cfg, int x, int z, int radius) {
-        int seaLevel = effectiveSeaLevel(cfg);
-        boolean fillsWater = waterEnabled(cfg);
-        int chunkRadius = (radius + 15) / 16;
-        int centerChunkX = Math.floorDiv(x, 16);
-        int centerChunkZ = Math.floorDiv(z, 16);
-
-        for (int ring = 0; ring <= chunkRadius; ring++) {
-            SurfaceHit hit = scanRing(cfg, x, z, radius, seaLevel, fillsWater,
-                    centerChunkX, centerChunkZ, ring);
-            if (hit != null) {
-                return hit; // the nearest ring already produced a candidate
-            }
-        }
-        return null;
-    }
-
-    @Nullable
-    private SurfaceHit scanRing(@NotNull DimensionConfig cfg, int x, int z, int radius,
-            int seaLevel, boolean fillsWater, int centerChunkX, int centerChunkZ, int ring) {
-        long maxDistance = (long) radius * radius;
-        long bestDistance = Long.MAX_VALUE;
-        Optional<SurfaceHit> best = Optional.empty();
-        for (int cx = centerChunkX - ring; cx <= centerChunkX + ring; cx++) {
-            for (int cz = centerChunkZ - ring; cz <= centerChunkZ + ring; cz++) {
-                if (Math.max(Math.abs(cx - centerChunkX), Math.abs(cz - centerChunkZ)) != ring) {
-                    continue; // only the current ring
-                }
-                ChunkColumns columns = sampleChunkColumns(cfg, cx, cz);
-                Optional<SurfaceHit> hit = scanChunkBest(cfg, columns, x, z, cx, cz,
-                        seaLevel, fillsWater, maxDistance, bestDistance);
-                if (hit.isPresent()) {
-                    best = hit;
-                    bestDistance = distanceOf(x, z, hit.get().x(), hit.get().z());
-                }
-            }
-        }
-        return best.orElse(null);
-    }
-
-    @NotNull
-    private Optional<SurfaceHit> scanChunkBest(@NotNull DimensionConfig cfg, @NotNull ChunkColumns columns,
-            int x, int z, int cx, int cz, int seaLevel, boolean fillsWater,
-            long maxDistance, long bestDistance) {
-        Optional<SurfaceHit> best = Optional.empty();
-        long nearest = bestDistance;
-        for (int lz = 0; lz < 16; lz++) {
-            for (int lx = 0; lx < 16; lx++) {
-                int worldX = cx * 16 + lx;
-                int worldZ = cz * 16 + lz;
-                long distance = distanceOf(x, z, worldX, worldZ);
-                if (distance > maxDistance || distance >= nearest) {
-                    continue;
-                }
-                SurfaceHit hit = checkColumn(cfg, columns, lx, lz, worldX, worldZ,
-                        seaLevel, fillsWater);
-                if (hit != null) {
-                    best = Optional.of(hit);
-                    nearest = distance;
-                }
-            }
-        }
-        return best;
-    }
-
-    private static long distanceOf(int x, int z, int worldX, int worldZ) {
-        long dx = worldX - x;
-        long dz = worldZ - z;
-        return dx * dx + dz * dz;
-    }
-
-    @Nullable
-    private SurfaceHit checkColumn(@NotNull DimensionConfig cfg, @NotNull ChunkColumns columns,
-            int lx, int lz, int worldX, int worldZ,
-            int seaLevel, boolean fillsWater) {
-        int height = columns.heights()[lz * 16 + lx];
-        if (height <= cfg.minHeight()) {
-            return null;
-        }
-        if (fillsWater && height < seaLevel) {
-            return null;
-        }
-        String block = columns.surfaces()[lz * 16 + lx];
-        if (block == null) {
-            return null;
-        }
-        return new SurfaceHit(worldX, height, worldZ, block);
-    }
-
-    /** Sea level including a terrain spec override. */
-    private int effectiveSeaLevel(@NotNull DimensionConfig cfg) {
-        TerrainSpec spec = terrainSpecs.get(cfg.id());
-        if (spec != null && spec.seaLevel() != null) {
-            return spec.seaLevel();
-        }
-        return cfg.seaLevel();
-    }
-
-    /** False only for spec dimensions that opt out of water fill. */
-    private boolean waterEnabled(@NotNull DimensionConfig cfg) {
-        TerrainSpec spec = terrainSpecs.get(cfg.id());
-        return spec == null || spec.water();
-    }
-
-    /**
-     * Fills the 256 columns of a chunk through the active pipeline. Used by previews and the
-     * spawn scan so they cost one chunk evaluation instead of 256 column queries.
-     */
-    @NotNull
-    private ChunkColumns sampleChunkColumns(@NotNull DimensionConfig cfg, int chunkX, int chunkZ) {
-        int[] heights = new int[CHUNK_COLUMNS];
-        String[] surfaces = new String[CHUNK_COLUMNS];
-        float[] slopes;
-        TerrainMode mode = getTerrainMode(cfg.id());
-
-        if (mode == TerrainMode.SPEC) {
-            slopes = fillSpecColumns(cfg, chunkX, chunkZ, heights, surfaces);
-        } else if (mode == TerrainMode.CHUNK) {
-            slopes = fillChunkCallbackColumns(cfg, chunkX, chunkZ, heights, surfaces);
-        } else {
-            fillLegacyColumns(cfg, chunkX, chunkZ, heights, surfaces, cfg.minHeight());
-            slopes = inChunkSlopes(heights);
-        }
-        return new ChunkColumns(heights, surfaces, slopes);
-    }
-
-    @NotNull
-    private float[] fillSpecColumns(@NotNull DimensionConfig cfg, int chunkX, int chunkZ,
-            @NotNull int[] heights, @NotNull String... surfaces) {
-        int minY = cfg.minHeight();
-        int maxY = cfg.maxHeight();
-        TerrainSampler sampler = createTerrainSampler(cfg.id());
-        if (sampler == null) {
-            throw new IllegalStateException(DIMENSION_PREFIX + cfg.id()
-                    + "' is in spec mode but has no terrain spec");
-        }
-        if (sampler.hasDensity()) {
-            fillDensityColumns(sampler, cfg, chunkX, chunkZ, heights, surfaces, minY, maxY);
-            return inChunkSlopes(heights);
-        }
-        int[] rawHeights = new int[CHUNK_COLUMNS];
-        float[] slopes = new float[CHUNK_COLUMNS];
-        sampler.sampleChunk(chunkX, chunkZ, rawHeights, slopes);
-        for (int i = 0; i < CHUNK_COLUMNS; i++) {
-            int top = TerrainColumn.clampHeight(rawHeights[i], minY, maxY);
-            heights[i] = top;
-            if (top > minY) {
-                surfaces[i] = surfaceFor(sampler, cfg, top, slopes[i]);
-            }
-        }
-        return slopes;
-    }
-
-    private void fillDensityColumns(@NotNull TerrainSampler sampler, @NotNull DimensionConfig cfg,
-            int chunkX, int chunkZ, @NotNull int[] heights, @NotNull String[] surfaces,
-            int minY, int maxY) {
-        DensityField field = sampler.sampleDensity(chunkX, chunkZ, minY, maxY);
-        for (int z = 0; z < 16; z++) {
-            for (int x = 0; x < 16; x++) {
-                int i = z * 16 + x;
-                int top = TerrainColumn.clampHeight(field.topSolid(x, z), minY, maxY);
-                heights[i] = top;
-                if (top > minY) {
-                    surfaces[i] = surfaceFor(sampler, cfg, top, 0.0);
-                }
-            }
-        }
-    }
-
-    @NotNull
-    private float[] fillChunkCallbackColumns(@NotNull DimensionConfig cfg, int chunkX, int chunkZ,
-            @NotNull int[] heights, @NotNull String... surfaces) {
-        int minY = cfg.minHeight();
-        int maxY = cfg.maxHeight();
-        ChunkTerrainResult result = computeChunkTerrain(cfg.id(), chunkX, chunkZ);
-        for (int i = 0; i < CHUNK_COLUMNS; i++) {
-            int top = TerrainColumn.clampHeight(result.heights()[i], minY, maxY);
-            heights[i] = top;
-            if (top > minY) {
-                surfaces[i] = result.surfaces()[i];
-            }
-        }
-        return inChunkSlopes(heights);
-    }
-
-    private void fillLegacyColumns(@NotNull DimensionConfig cfg, int chunkX, int chunkZ,
-            @NotNull int[] heights, @NotNull String[] surfaces, int minY) {
-        for (int z = 0; z < 16; z++) {
-            for (int x = 0; x < 16; x++) {
-                SurfaceResult surface = computeSurface(
-                        cfg.id(), chunkX * 16 + x, chunkZ * 16 + z, cfg.seaLevel());
-                int top = TerrainColumn.clampHeight(surface.height(), minY, cfg.maxHeight());
-                heights[z * 16 + x] = top;
-                if (top > minY) {
-                    surfaces[z * 16 + x] = surface.blockId();
-                }
-            }
-        }
-    }
-
-    @NotNull
-    private static String surfaceFor(@NotNull TerrainSampler sampler, @NotNull DimensionConfig cfg,
-                                     int y, double slope) {
-        String rule = sampler.surfaceBlockAt(0, y, slope);
-        return rule != null ? rule : cfg.surfaceBlock();
-    }
-
-    /**
-     * Slopes from the in-chunk neighbours (clamped at the chunk border). Preview/scan only:
-     * the generator computes border slopes from the 18 x 18 grid.
-     */
-    @NotNull
-    private static float[] inChunkSlopes(@NotNull int... heights) {
-        float[] slopes = new float[CHUNK_COLUMNS];
-        for (int z = 0; z < 16; z++) {
-            for (int x = 0; x < 16; x++) {
-                int left = heights[z * 16 + Math.max(0, x - 1)];
-                int right = heights[z * 16 + Math.min(15, x + 1)];
-                int down = heights[Math.max(0, z - 1) * 16 + x];
-                int up = heights[Math.min(15, z + 1) * 16 + x];
-                slopes[z * 16 + x] = (float) Math.max(
-                        Math.abs((right - left) * 0.5), Math.abs((up - down) * 0.5));
-            }
-        }
-        return slopes;
-    }
-
-    private static int columnIndex(int x, int z) {
-        return Math.floorMod(z, 16) * 16 + Math.floorMod(x, 16);
+        return columnSampler.findSurface(requireConfig(dimensionId), x, z, radius);
     }
 
     private DimensionConfig requireConfig(@NotNull String dimensionId) {
@@ -1367,116 +939,18 @@ public class DimensionServiceImpl implements IDimensionService {
         return ctx;
     }
 
-    // -------------------------------------------------------------------------
-    // Config parsing
-    // -------------------------------------------------------------------------
-
-    // -------------------------------------------------------------------------
-    // Config parsing (delegated to DimensionConfigParser)
-    // -------------------------------------------------------------------------
-
-    // Info table for getDimension
-    // -------------------------------------------------------------------------
-
     private ILuaTable buildInfoTable(DimensionConfig cfg) {
-        ILuaTable table = engine.createTable();
-        putDimensionFlags(table, cfg);
-        putWorldShape(table, cfg);
-        putSpawnPoint(table, cfg);
-        putCapabilities(table, cfg);
-        putEcologyTables(table, cfg);
-        return table;
-    }
-
-    private void putDimensionFlags(@NotNull ILuaTable table, @NotNull DimensionConfig cfg) {
-        table.rawset("id", cfg.id());
-        table.rawset("hasSkyLight", cfg.hasSkyLight());
-        table.rawset("hasCeiling", cfg.hasCeiling());
-        table.rawset("ultraWarm", cfg.ultraWarm());
-        table.rawset("natural", cfg.natural());
-        table.rawset("coordinateScale", cfg.coordinateScale());
-        table.rawset("bedWorks", cfg.bedWorks());
-        table.rawset("respawnAnchorWorks", cfg.respawnAnchorWorks());
-        table.rawset("piglinSafe", cfg.piglinSafe());
-        table.rawset("hasRaids", cfg.hasRaids());
-        table.rawset("monsterSpawnLightLevel", cfg.monsterSpawnLightLevel());
-        table.rawset("monsterSpawnBlockLightLimit", cfg.monsterSpawnBlockLightLimit());
-        table.rawset("infiniburn", cfg.infiniburn());
-        table.rawset("effectsLocation", cfg.effectsLocation());
-        if (cfg.fixedTime() != null) {
-            table.rawset("fixedTime", cfg.fixedTime());
-        }
-        table.rawset("skyColor", cfg.skyColor());
-        table.rawset("fogColor", cfg.fogColor());
-        table.rawset("ambientLight", cfg.ambientLight());
-    }
-
-    private void putWorldShape(@NotNull ILuaTable table, @NotNull DimensionConfig cfg) {
-        table.rawset("seaLevel", cfg.seaLevel());
-        table.rawset("minHeight", cfg.minHeight());
-        table.rawset("maxHeight", cfg.maxHeight());
-        table.rawset("logicalHeight", cfg.logicalHeight());
-        table.rawset("surfaceBlock", cfg.surfaceBlock());
-        table.rawset("subsurfaceBlock", cfg.subsurfaceBlock());
-        table.rawset("fillerBlock", cfg.fillerBlock());
-        table.rawset("waterBlock", cfg.waterBlock());
-        table.rawset("hasBedrock", cfg.hasBedrock());
-        table.rawset("biomeSize", cfg.biomeSize());
-    }
-
-    private void putSpawnPoint(@NotNull ILuaTable table, @NotNull DimensionConfig cfg) {
-        if (cfg.spawnX() != null && cfg.spawnZ() != null) {
-            table.rawset("spawnX", cfg.spawnX());
-            table.rawset("spawnZ", cfg.spawnZ());
-        }
-        SpawnPoint spawnOverride = spawnPoints.get(cfg.id());
-        if (spawnOverride != null) {
-            table.rawset("spawnX", spawnOverride.x());
-            table.rawset("spawnZ", spawnOverride.z());
-        }
-    }
-
-    private void putCapabilities(@NotNull ILuaTable table, @NotNull DimensionConfig cfg) {
-        table.rawset("hasTerrainGenerator", terrainGenerators.containsKey(cfg.id()));
-        table.rawset("hasBiomeProvider", biomeProviders.containsKey(cfg.id()));
-        table.rawset("hasBlockPicker", blockPickers.containsKey(cfg.id()));
-        table.rawset("terrainMode", getTerrainMode(cfg.id()).name().toLowerCase(Locale.ROOT));
-        table.rawset("hasChunkTerrain", chunkTerrains.containsKey(cfg.id()));
-        table.rawset("hasBiomeBatch", biomeBatches.containsKey(cfg.id()));
-        table.rawset("hasTerrainSpec", terrainSpecs.containsKey(cfg.id()));
-        table.rawset("hasCaveSpec", caveSpecs.containsKey(cfg.id()));
-    }
-
-    private void putEcologyTables(@NotNull ILuaTable table, @NotNull DimensionConfig cfg) {
-        ILuaTable biomesTable = engine.createTable();
-        for (int i = 0; i < cfg.biomes().size(); i++) {
-            DimensionConfig.BiomeEntry b = cfg.biomes().get(i);
-            ILuaTable entry = engine.createTable();
-            entry.rawset("id", b.id());
-            entry.rawset(WEIGHT_KEY, b.weight());
-            biomesTable.rawset(i + 1, entry);
-        }
-        table.rawset("biomes", biomesTable);
-
-        ILuaTable spawnTable = engine.createTable();
-        for (int i = 0; i < cfg.spawnEntities().size(); i++) {
-            DimensionConfig.SpawnEntry s = cfg.spawnEntities().get(i);
-            ILuaTable entry = engine.createTable();
-            entry.rawset("entity", s.entity());
-            entry.rawset(WEIGHT_KEY, s.weight());
-            entry.rawset("minGroup", s.minGroup());
-            entry.rawset("maxGroup", s.maxGroup());
-            spawnTable.rawset(i + 1, entry);
-        }
-        table.rawset("spawnEntities", spawnTable);
-
-        ILuaTable portalsTable = engine.createTable();
-        for (Map.Entry<String, String> p : portals.entrySet()) {
-            if (p.getValue().equals(cfg.id())) {
-                portalsTable.rawset(p.getKey(), p.getValue());
-            }
-        }
-        table.rawset("portals", portalsTable);
+        DimensionInfoTableBuilder.CapabilitySnapshot capabilities =
+                new DimensionInfoTableBuilder.CapabilitySnapshot(
+                        terrainGenerators.containsKey(cfg.id()),
+                        biomeProviders.containsKey(cfg.id()),
+                        blockPickers.containsKey(cfg.id()),
+                        getTerrainMode(cfg.id()),
+                        chunkTerrains.containsKey(cfg.id()),
+                        biomeBatches.containsKey(cfg.id()),
+                        terrainSpecs.containsKey(cfg.id()),
+                        caveSpecs.containsKey(cfg.id()));
+        return DimensionInfoTableBuilder.build(engine, cfg, spawnPoints.get(cfg.id()), capabilities, portals);
     }
 
     // -------------------------------------------------------------------------

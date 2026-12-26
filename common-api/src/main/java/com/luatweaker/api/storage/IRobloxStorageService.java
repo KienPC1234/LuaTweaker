@@ -32,6 +32,36 @@ public interface IRobloxStorageService {
 
         @LuaDoc(description = "Flushes any pending debounced writes in this store to disk synchronously.")
         default void Flush() {}
+
+        @LuaDoc(
+            description = "Returns true when key is present in this store.",
+            params = {LuaDocFragments.Common.KEY_STRING},
+            returnType = "boolean"
+        )
+        default boolean HasKey(String key) { return GetAsync(key) != null; }
+
+        @LuaDoc(
+            description = "Returns the stored value for key, or defaultValue when absent.",
+            params = {LuaDocFragments.Common.KEY_STRING, "defaultValue: any"},
+            returnType = "any"
+        )
+        default Object GetOrDefault(String key, Object defaultValue) {
+            Object value = GetAsync(key);
+            return value != null ? value : defaultValue;
+        }
+
+        @LuaDoc(
+            description = "Atomically replaces key with newValue only if the current stored value equals expectedValue. Returns true when updated.",
+            params = {LuaDocFragments.Common.KEY_STRING, "expectedValue: any", "newValue: any"},
+            returnType = "boolean"
+        )
+        default boolean CompareAndSet(String key, Object expectedValue, Object newValue) { return false; }
+
+        @LuaDoc(
+            description = "Removes all keys from this store and returns how many were removed.",
+            returnType = "integer"
+        )
+        default int Clear() { return 0; }
     }
 
     @LuaDoc(description = "Returns the World storage data store.", returnType = "IDataStore")
@@ -42,6 +72,20 @@ public interface IRobloxStorageService {
 
     @LuaDoc(description = "Returns the Session in-memory storage data store.", returnType = "IDataStore")
     IDataStore GetSessionStorage();
+
+    @LuaDoc(
+        description = "Returns a namespace-prefixed view over World storage (e.g. mod_id, 'dim:overworld', 'chunk:overworld:0:0').",
+        params = {"scope: string"},
+        returnType = "IDataStore"
+    )
+    default IDataStore GetScopedWorldStorage(String scope) { return GetWorldStorage(); }
+
+    @LuaDoc(
+        description = "Returns a namespace-prefixed view over one player's storage.",
+        params = {"playerUuid: string", "scope: string"},
+        returnType = "IDataStore"
+    )
+    default IDataStore GetScopedPlayerStorage(String playerUuid, String scope) { return GetPlayerStorage(playerUuid); }
 
     @LuaDoc(description = "Flushes all pending debounced writes across all stores to disk synchronously.")
     default void Flush() {}

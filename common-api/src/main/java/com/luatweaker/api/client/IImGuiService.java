@@ -46,7 +46,7 @@ public interface IImGuiService {
     @LuaDoc(description = "Sets the size of the NEXT Begin window (call before Begin).", params = {LuaDocFragments.Geometry.WIDTH_NUMBER, LuaDocFragments.Geometry.HEIGHT_NUMBER})
     void setNextWindowSize(double width, double height);
 
-    @LuaDoc(description = "Sets the position of the NEXT Begin window (call before Begin).", params = {"x: number", "y: number"})
+    @LuaDoc(description = "Sets the position of the NEXT Begin window (call before Begin).", params = {LuaDocFragments.Geometry.X_NUMBER, LuaDocFragments.Geometry.Y_NUMBER})
     void setNextWindowPos(double x, double y);
 
     @LuaDoc(description = "Places the next widget on the same line.", params = {})
@@ -151,7 +151,7 @@ public interface IImGuiService {
     @LuaDoc(description = "True when ImGui wants the keyboard (a field is focused). Gate game keys on this.", params = {}, returnType = LuaDocFragments.Types.BOOLEAN)
     boolean wantCaptureKeyboard();
 
-    @LuaDoc(description = "Overrides one theme color (ARGB integer, same convention as GuiService). Popped by PopStyleColor.", params = {"colorName: string (Text,WindowBg,Button,ButtonHovered,ButtonActive,FrameBg,Header,CheckMark,SliderGrab,TitleBg,Separator)", "argbColor: number"})
+    @LuaDoc(description = "Overrides one theme color (ARGB integer, same convention as GuiService). Popped by PopStyleColor.", params = {"colorName: string (Text,WindowBg,Button,ButtonHovered,ButtonActive,FrameBg,Header,CheckMark,SliderGrab,TitleBg,Separator)", LuaDocFragments.Geometry.ARGB_COLOR_NUMBER})
     void pushStyleColor(String colorName, int argbColor);
 
     @LuaDoc(description = "Undoes PushStyleColor.", params = {"count: number (optional, default 1)"})
@@ -258,7 +258,7 @@ public interface IImGuiService {
     @LuaDoc(description = "Closes the innermost BeginTooltip.", params = {})
     void endTooltip();
 
-    @LuaDoc(description = "One-line hover tooltip for the last item (no Begin/End needed).", params = {"text: string"})
+    @LuaDoc(description = "One-line hover tooltip for the last item (no Begin/End needed).", params = {LuaDocFragments.Common.TEXT_STRING})
     void setTooltip(String text);
 
     @LuaDoc(description = "Greys out everything until EndDisabled (disabled=true) or a no-op scope (false). Must pair 1:1.", params = {"disabled: boolean (optional, default true)"})
@@ -276,7 +276,7 @@ public interface IImGuiService {
     @LuaDoc(description = "Forces the next TreeNode/CollapsingHeader open (true) or closed (false).", params = {"open: boolean"})
     void setNextItemOpen(boolean open);
 
-    @LuaDoc(description = "Colored text line (RGB 0-1, opaque).", params = {"text: string", "r: number", "g: number", "b: number"})
+    @LuaDoc(description = "Colored text line (RGB 0-1, opaque).", params = {LuaDocFragments.Common.TEXT_STRING, "r: number", "g: number", "b: number"})
     void textColored(String text, double r, double g, double b);
 
     @LuaDoc(description = "Word-wrapped text line.", params = {LuaDocFragments.Common.MESSAGE_STRING})
@@ -336,7 +336,7 @@ public interface IImGuiService {
     @LuaDoc(description = "True when the last widget changed its value this frame.", params = {}, returnType = LuaDocFragments.Types.BOOLEAN)
     boolean isItemEdited();
 
-    @LuaDoc(description = "Pixel size the text would take: {width, height}. Use with Image/Sub planning and right-aligned rows.", params = {"text: string"}, returnType = LuaDocFragments.Types.TABLE)
+    @LuaDoc(description = "Pixel size the text would take: {width, height}. Use with Image/Sub planning and right-aligned rows.", params = {LuaDocFragments.Common.TEXT_STRING}, returnType = LuaDocFragments.Types.TABLE)
     java.util.List<Double> calcTextSize(String text);
 
     @LuaDoc(description = "Pixel size of the last widget: {width, height}.", params = {}, returnType = LuaDocFragments.Types.TABLE)
@@ -384,7 +384,7 @@ public interface IImGuiService {
     @LuaDoc(description = "Returns the cursor Y position in the current window.", params = {}, returnType = LuaDocFragments.Types.NUMBER)
     double getCursorPosY();
 
-    @LuaDoc(description = "Sets the cursor position in the current window.", params = {"x: number", "y: number"})
+    @LuaDoc(description = "Sets the cursor position in the current window.", params = {LuaDocFragments.Geometry.X_NUMBER, LuaDocFragments.Geometry.Y_NUMBER})
     void setCursorPos(double x, double y);
 
     @LuaDoc(description = "Returns the current window X position.", params = {}, returnType = LuaDocFragments.Types.NUMBER)
@@ -398,4 +398,94 @@ public interface IImGuiService {
 
     @LuaDoc(description = "Returns the current window height.", params = {}, returnType = LuaDocFragments.Types.NUMBER)
     double getWindowHeight();
+
+    @LuaDoc(description = "Pushes a string scope onto the ImGui ID stack to prevent widget ID collisions in loops.", params = {LuaDocFragments.Common.ID_STRING})
+    void pushId(String id);
+
+    @LuaDoc(description = "Pops the innermost ID scope pushed by PushId.", params = {})
+    void popId();
+
+    @LuaDoc(description = "Begins a layout group so multiple widgets behave as one item for SameLine/IsItemHovered.", params = {})
+    void beginGroup();
+
+    @LuaDoc(description = "Closes the innermost BeginGroup scope.", params = {})
+    void endGroup();
+
+    @LuaDoc(description = "Overrides a single-float style variable. Names: Alpha,DisabledAlpha,WindowRounding,WindowBorderSize,ChildRounding,ChildBorderSize,PopupRounding,PopupBorderSize,FrameRounding,FrameBorderSize,IndentSpacing,ScrollbarSize,ScrollbarRounding,GrabMinSize,GrabRounding,TabRounding.", params = {"varName: string", LuaDocFragments.Common.VALUE_NUMBER})
+    void pushStyleVar(String varName, double value);
+
+    @LuaDoc(description = "Overrides a vec2 style variable. Names: WindowPadding,WindowMinSize,WindowTitleAlign,FramePadding,ItemSpacing,ItemInnerSpacing,CellPadding,ButtonTextAlign,SelectableTextAlign.", params = {"varName: string", LuaDocFragments.Geometry.X_NUMBER, LuaDocFragments.Geometry.Y_NUMBER})
+    void pushStyleVarVec2(String varName, double x, double y);
+
+    @LuaDoc(description = "Undoes PushStyleVar / PushStyleVarVec2.", params = {"count: number (optional, default 1)"})
+    void popStyleVar(@LuaDefault("1") int count);
+
+    @LuaDoc(description = "Sets background alpha (0-1) of the NEXT Begin window.", params = {"alpha: number"})
+    void setNextWindowBgAlpha(double alpha);
+
+    @LuaDoc(description = "Sets the font scale multiplier for the current window.", params = {"scale: number"})
+    void setWindowFontScale(double scale);
+
+    @LuaDoc(description = "Remaining available space inside the current window: {width, height}.", params = {}, returnType = LuaDocFragments.Types.TABLE)
+    java.util.List<Double> getContentRegionAvail();
+
+    @LuaDoc(description = "ImGui display size in framebuffer/window coordinates: {width, height}.", params = {}, returnType = LuaDocFragments.Types.TABLE)
+    java.util.List<Double> getDisplaySize();
+
+    @LuaDoc(description = "Minecraft GUI scale factor for converting between ImGui pixels and GuiService coordinates.", params = {}, returnType = LuaDocFragments.Types.NUMBER)
+    double getGuiScale();
+
+    @LuaDoc(description = "Top-left screen corner of the last widget: {x, y}.", params = {}, returnType = LuaDocFragments.Types.TABLE)
+    java.util.List<Double> getItemRectMin();
+
+    @LuaDoc(description = "Bottom-right screen corner of the last widget: {x, y}.", params = {}, returnType = LuaDocFragments.Types.TABLE)
+    java.util.List<Double> getItemRectMax();
+
+    @LuaDoc(description = "True on the frame the given mouse button (0=left,1=right,2=middle) was clicked.", params = {"button: number (optional, default 0)"}, returnType = LuaDocFragments.Types.BOOLEAN)
+    boolean isMouseClicked(@LuaDefault("0") int button);
+
+    @LuaDoc(description = "True while the given mouse button (0=left,1=right,2=middle) is held down.", params = {"button: number (optional, default 0)"}, returnType = LuaDocFragments.Types.BOOLEAN)
+    boolean isMouseDown(@LuaDefault("0") int button);
+
+    @LuaDoc(description = "True while dragging with the given mouse button (0=left,1=right,2=middle).", params = {"button: number (optional, default 0)"}, returnType = LuaDocFragments.Types.BOOLEAN)
+    boolean isMouseDragging(@LuaDefault("0") int button);
+
+    @LuaDoc(description = "Vertical mouse wheel delta this frame.", params = {}, returnType = LuaDocFragments.Types.NUMBER)
+    double getMouseWheel();
+
+    @LuaDoc(description = "True on the frame the given ImGui key code was pressed.", params = {"keyCode: number"}, returnType = LuaDocFragments.Types.BOOLEAN)
+    boolean isKeyPressed(int keyCode);
+
+    @LuaDoc(description = "True while the given ImGui key code is held down.", params = {"keyCode: number"}, returnType = LuaDocFragments.Types.BOOLEAN)
+    boolean isKeyDown(int keyCode);
+
+    @LuaDoc(description = "Reads plain text from the system clipboard.", params = {}, returnType = LuaDocFragments.Types.STRING)
+    String getClipboardText();
+
+    @LuaDoc(description = "Writes plain text to the system clipboard.", params = {LuaDocFragments.Common.TEXT_STRING})
+    void setClipboardText(String text);
+
+    @LuaDoc(description = "Draws a line on the current window DrawList using ARGB color.", params = {LuaDocFragments.Geometry.X1_NUMBER, LuaDocFragments.Geometry.Y1_NUMBER, LuaDocFragments.Geometry.X2_NUMBER, LuaDocFragments.Geometry.Y2_NUMBER, LuaDocFragments.Geometry.ARGB_COLOR_NUMBER, "thickness: number (optional, default 1.0)"})
+    void drawLine(double x1, double y1, double x2, double y2, int argbColor, @LuaDefault("1.0") double thickness);
+
+    @LuaDoc(description = "Draws an outlined rectangle on the current window DrawList using ARGB color.", params = {LuaDocFragments.Geometry.X1_NUMBER, LuaDocFragments.Geometry.Y1_NUMBER, LuaDocFragments.Geometry.X2_NUMBER, LuaDocFragments.Geometry.Y2_NUMBER, LuaDocFragments.Geometry.ARGB_COLOR_NUMBER, "rounding: number (optional, default 0.0)", "thickness: number (optional, default 1.0)"})
+    void drawRect(double x1, double y1, double x2, double y2, int argbColor, @LuaDefault("0.0") double rounding, @LuaDefault("1.0") double thickness);
+
+    @LuaDoc(description = "Draws a filled rectangle on the current window DrawList using ARGB color.", params = {LuaDocFragments.Geometry.X1_NUMBER, LuaDocFragments.Geometry.Y1_NUMBER, LuaDocFragments.Geometry.X2_NUMBER, LuaDocFragments.Geometry.Y2_NUMBER, LuaDocFragments.Geometry.ARGB_COLOR_NUMBER, "rounding: number (optional, default 0.0)"})
+    void drawRectFilled(double x1, double y1, double x2, double y2, int argbColor, @LuaDefault("0.0") double rounding);
+
+    @LuaDoc(description = "Draws an outlined circle on the current window DrawList using ARGB color.", params = {"cx: number", "cy: number", "radius: number", LuaDocFragments.Geometry.ARGB_COLOR_NUMBER, "segments: number (optional, default 0)", "thickness: number (optional, default 1.0)"})
+    void drawCircle(double cx, double cy, double radius, int argbColor, @LuaDefault("0") int segments, @LuaDefault("1.0") double thickness);
+
+    @LuaDoc(description = "Draws a filled circle on the current window DrawList using ARGB color.", params = {"cx: number", "cy: number", "radius: number", LuaDocFragments.Geometry.ARGB_COLOR_NUMBER, "segments: number (optional, default 0)"})
+    void drawCircleFilled(double cx, double cy, double radius, int argbColor, @LuaDefault("0") int segments);
+
+    @LuaDoc(description = "Draws text on the current window DrawList using ARGB color.", params = {LuaDocFragments.Geometry.X_NUMBER, LuaDocFragments.Geometry.Y_NUMBER, LuaDocFragments.Geometry.ARGB_COLOR_NUMBER, LuaDocFragments.Common.TEXT_STRING})
+    void drawText(double x, double y, int argbColor, String text);
+
+    @LuaDoc(description = "Pushes a clip rectangle onto the current window DrawList.", params = {LuaDocFragments.Geometry.X1_NUMBER, LuaDocFragments.Geometry.Y1_NUMBER, LuaDocFragments.Geometry.X2_NUMBER, LuaDocFragments.Geometry.Y2_NUMBER})
+    void pushClipRect(double x1, double y1, double x2, double y2);
+
+    @LuaDoc(description = "Pops the innermost clip rectangle from the current window DrawList.", params = {})
+    void popClipRect();
 }

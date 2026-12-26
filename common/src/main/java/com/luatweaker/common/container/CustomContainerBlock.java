@@ -268,8 +268,11 @@ public final class CustomContainerBlock extends CustomBlock implements EntityBlo
 
     @Override
     protected void onPlace(BlockState state, Level level, BlockPos pos, BlockState oldState, boolean movedByPiston) {
-        if (!oldState.is(state.getBlock()) && !level.isClientSide() && isConnected()) {
-            PipeConnections.update(level, pos, state, this);
+        if (!oldState.is(state.getBlock()) && !level.isClientSide()) {
+            if (isConnected()) {
+                PipeConnections.update(level, pos, state, this);
+            }
+            MachineLifecycleHooks.fireOnPlace(this, level, pos);
         }
     }
 
@@ -284,10 +287,40 @@ public final class CustomContainerBlock extends CustomBlock implements EntityBlo
 
     @Override
     protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean isMoving) {
-        if (!newState.is(state.getBlock()) && isConnected() && !level.isClientSide()) {
-            PipeConnections.detachNeighbors(level, pos, this);
+        if (!newState.is(state.getBlock()) && !level.isClientSide()) {
+            if (isConnected()) {
+                PipeConnections.detachNeighbors(level, pos, this);
+            }
+            MachineLifecycleHooks.fireOnRemove(this, pos, isMoving);
         }
         super.onRemove(state, level, pos, newState, isMoving);
+    }
+
+    @Override
+    protected boolean isSignalSource(BlockState state) {
+        return MachineLifecycleHooks.isSignalSource(this);
+    }
+
+    @Override
+    protected int getSignal(BlockState state, BlockGetter level, BlockPos pos,
+                            net.minecraft.core.Direction direction) {
+        return MachineLifecycleHooks.getSignal(this, level, pos, direction);
+    }
+
+    @Override
+    protected int getDirectSignal(BlockState state, BlockGetter level, BlockPos pos,
+                                  net.minecraft.core.Direction direction) {
+        return MachineLifecycleHooks.getDirectSignal(this, level, pos, direction);
+    }
+
+    @Override
+    protected boolean hasAnalogOutputSignal(BlockState state) {
+        return MachineLifecycleHooks.hasAnalogOutputSignal(this);
+    }
+
+    @Override
+    protected int getAnalogOutputSignal(BlockState state, Level level, BlockPos pos) {
+        return MachineLifecycleHooks.getAnalogOutputSignal(this, level, pos);
     }
 
     private boolean isConnected() {

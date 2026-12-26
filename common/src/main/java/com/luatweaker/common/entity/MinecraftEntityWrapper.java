@@ -422,7 +422,7 @@ public class MinecraftEntityWrapper implements IEntity {
     @Override public boolean isGlowing() { return entity != null && entity.isCurrentlyGlowing(); }
     @Override public void setGlowing(boolean value) { if (entity != null) { entity.setGlowingTag(value); } }
     @Override public boolean isInvulnerable() { return entity != null && entity.isInvulnerable(); }
-    @Override public void setInvulnerable(boolean value) { if (entity != null) { entity.setInvulnerable(value); } }
+    @Override public void setInvulnerable(boolean value) { EntityMagicOps.setInvulnerable(entity, value); }
     @Override public boolean isInWater() { return entity != null && entity.isInWater(); }
     @Override public boolean isInLava() { return entity != null && entity.isInLava(); }
     @Override public boolean isOnGround() { return entity != null && entity.onGround(); }
@@ -521,15 +521,8 @@ public class MinecraftEntityWrapper implements IEntity {
         return entity instanceof Mob mob && mob.getNavigation().isInProgress();
     }
 
-    @Override public void setTarget(IEntity target) {
-        if (entity instanceof Mob mob) {
-            if (target != null && target.getRawEntity() instanceof LivingEntity livingTarget) {
-                mob.setTarget(livingTarget);
-            } else {
-                mob.setTarget(null);
-            }
-        }
-    }
+    @Override public void setTarget(@Nullable IEntity target) { EntityMagicOps.setTarget(entity, target); }
+    @Override public void clearTarget() { EntityMagicOps.clearTarget(entity); }
 
     @Override public IEntity getTarget() {
         if (entity instanceof Mob mob && mob.getTarget() != null) {
@@ -560,20 +553,20 @@ public class MinecraftEntityWrapper implements IEntity {
 
     @Override
     public @Nullable Double getAttributeValue(String attributeId) {
-        net.minecraft.world.entity.ai.attributes.AttributeInstance instance = attributeInstance(attributeId);
+        var instance = EntityMagicOps.attributeInstance(entity, attributeId);
         return instance == null ? null : instance.getValue();
     }
 
     @Override
     public @Nullable Double getAttributeBaseValue(String attributeId) {
-        net.minecraft.world.entity.ai.attributes.AttributeInstance instance = attributeInstance(attributeId);
+        var instance = EntityMagicOps.attributeInstance(entity, attributeId);
         return instance == null ? null : instance.getBaseValue();
     }
 
     @Override
     public boolean setAttributeBaseValue(String attributeId, double value) {
-        net.minecraft.world.entity.ai.attributes.AttributeInstance instance = attributeInstance(attributeId);
-        if (instance == null) {
+        var instance = EntityMagicOps.attributeInstance(entity, attributeId);
+        if (instance == null || !Double.isFinite(value)) {
             return false;
         }
         instance.setBaseValue(value);
@@ -582,72 +575,27 @@ public class MinecraftEntityWrapper implements IEntity {
 
     @Override
     public boolean addAttributeModifier(String attributeId, String modifierId, double amount, String operation) {
-        net.minecraft.world.entity.ai.attributes.AttributeInstance instance = attributeInstance(attributeId);
-        if (instance == null || modifierId == null || modifierId.isBlank()) {
-            return false;
-        }
-        net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation op = parseModifierOperation(operation);
-        if (op == null) {
-            com.luatweaker.api.log.LuaTweakerLog.get().warn(com.luatweaker.api.log.LogStage.SYSTEM,
-                    "AddAttributeModifier ignored: unknown operation '" + operation
-                            + "' (expected ADD_VALUE/ADD_MULTIPLIED_BASE/ADD_MULTIPLIED_TOTAL)");
-            return false;
-        }
-        ResourceLocation rl = modifierId.contains(":")
-                ? ResourceLocation.tryParse(modifierId)
-                : ResourceLocation.fromNamespaceAndPath("luatweaker", modifierId);
-        if (rl == null) {
-            return false;
-        }
-        // addOrReplacePermanentModifier would survive a reload of the entity from NBT twice
-        // over; the transient variant is the script-owned layer and is replaced on re-apply.
-        instance.addOrUpdateTransientModifier(
-                new net.minecraft.world.entity.ai.attributes.AttributeModifier(rl, amount, op));
-        return true;
+        return EntityMagicOps.addAttributeModifier(entity, attributeId, modifierId, amount, operation);
     }
 
     @Override
     public boolean removeAttributeModifier(String attributeId, String modifierId) {
-        net.minecraft.world.entity.ai.attributes.AttributeInstance instance = attributeInstance(attributeId);
-        if (instance == null || modifierId == null || modifierId.isBlank()) {
-            return false;
-        }
-        ResourceLocation rl = modifierId.contains(":")
-                ? ResourceLocation.tryParse(modifierId)
-                : ResourceLocation.fromNamespaceAndPath("luatweaker", modifierId);
-        return rl != null && instance.removeModifier(rl);
+        return EntityMagicOps.removeAttributeModifier(entity, attributeId, modifierId);
     }
 
-    /** @return the attribute instance, or {@code null} when the entity lacks that attribute */
-    private @Nullable net.minecraft.world.entity.ai.attributes.AttributeInstance attributeInstance(String attributeId) {
-        if (!(entity instanceof LivingEntity living) || attributeId == null || attributeId.isBlank()) {
-            return null;
-        }
-        ResourceLocation rl = attributeId.contains(":")
-                ? ResourceLocation.tryParse(attributeId)
-                : ResourceLocation.fromNamespaceAndPath(ResourceLocation.DEFAULT_NAMESPACE, attributeId);
-        if (rl == null) {
-            return null;
-        }
-        var holder = BuiltInRegistries.ATTRIBUTE.getHolder(rl);
-        if (holder.isEmpty()) {
-            com.luatweaker.api.log.LuaTweakerLog.get().debug(com.luatweaker.api.log.LogStage.SYSTEM,
-                    "Unknown attribute '" + attributeId + "' on " + getType());
-            return null;
-        }
-        return living.getAttribute(holder.get());
+    @Override
+    public boolean hasAttributeModifier(String attributeId, String modifierId) {
+        return EntityMagicOps.hasAttributeModifier(entity, attributeId, modifierId);
     }
 
-    private static net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation parseModifierOperation(String operation) {
-        if (operation == null || operation.isBlank()) {
-            return net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADD_VALUE;
-        }
-        try {
-            return net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation
-                    .valueOf(operation.trim().toUpperCase(java.util.Locale.ROOT));
-        } catch (IllegalArgumentException e) {
-            return null;
-        }
+    @Override
+    public java.util.List<Map<String, Object>> getAttributeModifiers(String attributeId) {
+        return EntityMagicOps.getAttributeModifiers(entity, attributeId);
+    }
+
+    @Override
+    public int clearAttributeModifiers(String attributeId) {
+        return EntityMagicOps.clearAttributeModifiers(entity, attributeId);
     }
 
     @Override
@@ -671,6 +619,43 @@ public class MinecraftEntityWrapper implements IEntity {
             return getPersistentData().get(key).getAsString();
         }
         return null;
+    }
+
+    @Override
+    public boolean hasCustomData(@NotNull String key) {
+        return entity != null && key != null && getPersistentData().contains(key);
+    }
+
+    @Override
+    public boolean removeCustomData(@NotNull String key) {
+        if (entity == null || key == null || !getPersistentData().contains(key)) {
+            return false;
+        }
+        getPersistentData().remove(key);
+        return true;
+    }
+
+    @Override
+    public @NotNull java.util.List<String> getCustomDataKeys() {
+        if (entity == null) {
+            return java.util.List.of();
+        }
+        java.util.List<String> keys = new java.util.ArrayList<>(getPersistentData().getAllKeys());
+        java.util.Collections.sort(keys);
+        return keys;
+    }
+
+    @Override
+    public int clearCustomData() {
+        if (entity == null) {
+            return 0;
+        }
+        var tag = getPersistentData();
+        int count = tag.getAllKeys().size();
+        for (String key : new java.util.ArrayList<>(tag.getAllKeys())) {
+            tag.remove(key);
+        }
+        return count;
     }
 
     @Override
@@ -1076,14 +1061,12 @@ public class MinecraftEntityWrapper implements IEntity {
 
     @Override
     public float getAbsorption() {
-        return entity instanceof LivingEntity living ? living.getAbsorptionAmount() : 0.0f;
+        return EntityMagicOps.getAbsorption(entity);
     }
 
     @Override
     public void setAbsorption(float amount) {
-        if (entity instanceof LivingEntity living) {
-            living.setAbsorptionAmount(amount);
-        }
+        EntityMagicOps.setAbsorption(entity, amount);
     }
 
     @Override

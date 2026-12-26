@@ -202,6 +202,10 @@ public interface IPlatformInteraction {
         return false;
     }
 
+    default boolean setFluid(@NotNull String dimension, int x, int y, int z, @NotNull String fluidId, int amount) {
+        return false;
+    }
+
     default int produceEnergy(@NotNull String dimension, int x, int y, int z, int amount) {
         return 0;
     }
@@ -331,5 +335,57 @@ public interface IPlatformInteraction {
 
     default boolean setGameRule(@NotNull String ruleName, @NotNull Object value) {
         return false;
+    }
+
+    /** Triggers a neighbor update at the given block position for redstone/block physics. */
+    default boolean updateNeighbors(@NotNull String dimension, int x, int y, int z) {
+        return false;
+    }
+
+    /** Marks or unmarks a chunk as force-loaded in the given dimension. */
+    default boolean setChunkForced(@NotNull String dimension, int chunkX, int chunkZ, boolean forced) {
+        return false;
+    }
+
+    /** Schedules a block tick at the given position after {@code delayTicks}. */
+    default boolean scheduleBlockTick(@NotNull String dimension, int x, int y, int z, int delayTicks) {
+        return false;
+    }
+
+    /** Creates an explosion at the given position with the specified power and flags. */
+    default boolean createExplosion(@NotNull String dimension, double x, double y, double z,
+                                    float power, boolean causesFire, boolean breakBlocks) {
+        return false;
+    }
+
+    /** Strikes a lightning bolt at the given position, optionally visual-only. */
+    default boolean strikeLightning(@NotNull String dimension, double x, double y, double z, boolean visualOnly) {
+        return false;
+    }
+
+    /** Spawns an item entity with the given item id, count, and initial velocity. */
+    default boolean spawnItem(@NotNull String dimension, double x, double y, double z,
+                              @NotNull String itemId, int count, double vx, double vy, double vz) {
+        return false;
+    }
+
+    /** Updates comparators reading the block at {@code (x, y, z)} (including through solid walls). */
+    default boolean updateComparatorOutput(@NotNull String dimension, int x, int y, int z) {
+        return false;
+    }
+
+    /** Reads the strong redstone signal (0..15) arriving from the given direction. */
+    default int getDirectSignal(@NotNull String dimension, int x, int y, int z, @Nullable String direction) {
+        return 0;
+    }
+
+    /** Returns true when any neighboring block supplies redstone power to {@code (x, y, z)}. */
+    default boolean hasNeighborSignal(@NotNull String dimension, int x, int y, int z) {
+        return false;
+    }
+
+    /** Reads the comparator analog output signal (0..15) of the block at {@code (x, y, z)}. */
+    default int getAnalogOutputSignal(@NotNull String dimension, int x, int y, int z) {
+        return 0;
     }
 }

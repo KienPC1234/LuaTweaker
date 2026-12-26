@@ -9,7 +9,6 @@ import mezz.jei.api.recipe.vanilla.IVanillaRecipeFactory;
 import mezz.jei.api.registration.IRecipeCatalystRegistration;
 import mezz.jei.api.registration.IRecipeCategoryRegistration;
 import mezz.jei.api.registration.IRecipeRegistration;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
@@ -53,11 +52,8 @@ public class LuaTweakerJeiPlugin implements IModPlugin {
 
     @Nullable
     private static ItemStack catalystStack(String catalystId) {
-        ResourceLocation rl = ResourceLocation.tryParse(catalystId);
-        if (rl == null || !BuiltInRegistries.ITEM.containsKey(rl)) {
-            return null;
-        }
-        return new ItemStack(BuiltInRegistries.ITEM.get(rl));
+        net.minecraft.world.item.Item item = JeiItemStackResolver.resolveItem(catalystId);
+        return item != null ? new ItemStack(item) : null;
     }
 
     @Override

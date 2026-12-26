@@ -293,7 +293,6 @@
                       or @SimpleName='LuaTweakerCommon'
                       or @SimpleName='LuavaEngine'
                       or @SimpleName='MinecraftClientPlatform'
-                      or @SimpleName='MinecraftContentRegistry'
                     )
                   )
                   or self::CompilationUnit[.//*[
@@ -314,7 +313,6 @@
                       or @SimpleName='LuaTweakerCommon'
                       or @SimpleName='LuavaEngine'
                       or @SimpleName='MinecraftClientPlatform'
-                      or @SimpleName='MinecraftContentRegistry'
                     )
                   ]]
                 ]"/>
@@ -547,8 +545,7 @@
                    or self::RecordDeclaration
                    or self::AnnotationTypeDeclaration)
                   and (
-                    @SimpleName='IDataStore'
-                    or @SimpleName='IInteractableBlock'
+                    @SimpleName='IInteractableBlock'
                     or @SimpleName='IInteractableEntity'
                     or @SimpleName='IInteractionService'
                     or @SimpleName='IRobloxStorageService'
@@ -597,7 +594,6 @@
                   and (
                     @SimpleName='BlockBuilderImpl'
                     or @SimpleName='EntityBuilderImpl'
-                    or @SimpleName='GuiWidget'
                     or @SimpleName='ItemBuilderImpl'
                     or @SimpleName='MinecraftClientPlatform'
                   )
@@ -677,14 +673,11 @@
                     or @SimpleName='MinecraftGuiService'
                     or @SimpleName='MinecraftInteractableBlock'
                     or @SimpleName='MobGoalHelper'
-                    or @SimpleName='ModExportHandle'
                     or @SimpleName='MinecraftClientEventListener'
                     or @SimpleName='MinecraftClientPlatform'
                     or @SimpleName='MinecraftDimensionPlatform'
                     or @SimpleName='MinecraftEntityPlatform'
                     or @SimpleName='MinecraftEntityWrapper'
-                    or @SimpleName='NeoForgeGuiService'
-                    or @SimpleName='NeoForgeInteractableBlock'
                     or @SimpleName='MinecraftInteractableItem'
                     or @SimpleName='MinecraftInteractionPlatform'
                     or @SimpleName='MinecraftPlayerWrapper'

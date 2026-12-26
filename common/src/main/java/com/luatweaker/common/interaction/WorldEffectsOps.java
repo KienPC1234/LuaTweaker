@@ -52,7 +52,7 @@ final class WorldEffectsOps {
             return false;
         }
         SoundSource category =
-                com.luatweaker.common.sound.SoundHelper.parseSource(source, SoundSource.MASTER);
+                com.luatweaker.common.sound.SoundHelper.parseSource(source, SoundSource.PLAYERS);
         if (level.players().isEmpty()) {
             return false;
         }

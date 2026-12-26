@@ -67,17 +67,13 @@ public class StorageServiceImpl implements IRobloxStorageService, AutoCloseable 
      * Called before any storage instance reads from disk to guarantee data consistency.
      */
     public static void flushAllActive() {
-        ACTIVE_INSTANCES.forEach(StorageServiceImpl::flushNow);
+        ACTIVE_INSTANCES.forEach(instance -> instance.scheduler.flushNow());
     }
 
     /** Flushes and retires every live storage instance (engine reload teardown). */
     public static void closeAllActive() {
         flushAllActive();
         ACTIVE_INSTANCES.clear();
-    }
-
-    private void flushNow() {
-        scheduler.flushNow();
     }
 
     /**
@@ -134,6 +130,16 @@ public class StorageServiceImpl implements IRobloxStorageService, AutoCloseable 
     public IDataStore GetSessionStorage() {
         ensureInitialized();
         return sessionDataStore;
+    }
+
+    @Override
+    public IDataStore GetScopedWorldStorage(String scope) {
+        return new ScopedDataStore(GetWorldStorage(), scope);
+    }
+
+    @Override
+    public IDataStore GetScopedPlayerStorage(String playerUuid, String scope) {
+        return new ScopedDataStore(GetPlayerStorage(playerUuid), scope);
     }
 
     @Override

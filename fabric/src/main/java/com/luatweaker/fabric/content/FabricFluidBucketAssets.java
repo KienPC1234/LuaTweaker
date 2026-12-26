@@ -29,8 +29,8 @@ public final class FabricFluidBucketAssets {
         }
     }
 
-    private static void injectBucketAsset(@NotNull IDatapackService datapackService,
-                                          @NotNull IFluidBuilder builder) {
+    static void injectBucketAsset(@NotNull IDatapackService datapackService,
+                                  @NotNull IFluidBuilder builder) {
         String[] parts = parseId(builder.getId());
         String namespace = parts[0];
         String id = parts[1];

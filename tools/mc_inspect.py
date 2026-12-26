@@ -12,6 +12,9 @@ Supports:
 - Mixin-ready target descriptor generator ('mixin-target')
 - Vanilla shaders & assets inspection ('shaders', 'assets')
 - Subclass/implementor search ('subclasses') and fast regex grep ('grep')
+- Bytecode-level analysis: callers, callees, mixin-points, overrides
+- Token-budgeted AI context bundle ('context') and API diff ('diff')
+- Environment diagnostics ('doctor') with JAR pair compatibility checks
 - Game mechanics & Registry inspection:
     * Components, Attributes, Properties, Packets, Effects, Potions,
       Sounds, Particles, Entities, Registries, Tags, Capabilities, Events, Extensions
@@ -26,12 +29,15 @@ import json
 import os
 import re
 import shlex
+import shutil
 import subprocess
 import sys
 import tempfile
 import zipfile
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Set, Tuple
+
+import mc_bytecode as mb
 
 # Terminal color codes (ANSI)
 USE_COLOR = sys.stdout.isatty() and os.environ.get("NO_COLOR") is None
@@ -45,7 +51,19 @@ BOLD = "\033[1m" if USE_COLOR else ""
 DIM = "\033[2m" if USE_COLOR else ""
 RESET = "\033[0m" if USE_COLOR else ""
 
-CACHE_VERSION = 4
+CACHE_VERSION = 5
+DEFAULT_JAVAP_TIMEOUT = 30.0
+
+try:
+    JAVAP_TIMEOUT = float(os.environ.get("MC_JAVAP_TIMEOUT", str(DEFAULT_JAVAP_TIMEOUT)))
+    if JAVAP_TIMEOUT <= 0:
+        JAVAP_TIMEOUT = DEFAULT_JAVAP_TIMEOUT
+except ValueError:
+    JAVAP_TIMEOUT = DEFAULT_JAVAP_TIMEOUT
+
+CLI_EXIT_OK = 0
+CLI_EXIT_ERROR = 1
+CLI_EXIT_USAGE = 2
 
 THIRD_PARTY_MOD_MARKERS = (
     "teamreborn", "energy-", "geckolib", "jei-", "rei-", "emi-",
@@ -62,8 +80,13 @@ VALID_COMMANDS = [
     "events", "extensions", "registries", "tags", "components", "attributes", "properties",
     "packets", "effects", "potions", "sounds", "particles", "entities", "capabilities", "caps",
     "usages", "references", "refs", "grep", "subclasses", "mixin-target", "mixin",
-    "shaders", "assets", "cache", "classpath", "status", "platform", "shell", "repl",
+    "callers", "callees", "mixin-points", "context", "diff", "overrides", "doctor",
+    "shaders", "assets", "cache", "classpath", "status", "platform", "shell", "repl", "-i",
+    "-f", "-s", "-d", "list-methods",
 ]
+
+GLOBAL_VALUE_OPTIONS = ("--platform", "--sources", "--jar")
+GLOBAL_FLAG_OPTIONS = ("--json", "--refresh")
 
 
 def get_repo_root() -> Path:
@@ -243,6 +266,10 @@ class JarIndex:
         self._source_namelist: List[str] = []
         self._simple_name_map: Dict[str, List[str]] = {}
         self._merged_simple_map: Optional[Dict[str, List[str]]] = None
+        self._merged_namelist: Optional[List[str]] = None
+        self._jar_entries_cache: Dict[str, Set[str]] = {}
+        self.class_cache = mb.ClassCache()
+        self._hierarchy_cache: Optional[Dict[str, Dict[str, Any]]] = None
 
         self.discovered_platforms: List[Dict[str, Any]] = []
         self.active_platform_type: str = "Unknown"
@@ -334,10 +361,36 @@ class JarIndex:
         except OSError:
             pass
 
+    def _index_sources_jar(self) -> None:
+        if not self.sources_jar or not self.sources_jar.exists():
+            return
+        try:
+            with zipfile.ZipFile(self.sources_jar, "r") as z:
+                self._source_namelist = [n for n in z.namelist() if n.endswith(".java")]
+                for entry in self._source_namelist:
+                    cls_name = entry[:-5].replace("/", ".")
+                    self._source_index.add(cls_name)
+                    simple = cls_name.split(".")[-1]
+                    self._simple_name_map.setdefault(simple.lower(), []).append(cls_name)
+        except (zipfile.BadZipFile, OSError):
+            pass
+
     def _discover_all(self) -> None:
         pref_lower = (self.platform_pref or "").lower()
         target_mc_ver = get_project_mc_version(self.repo_root)
         gradle_home = Path(os.environ.get("GRADLE_USER_HOME", os.path.expanduser("~/.gradle")))
+
+        # Fast path: explicit sources + merged JARs (no broad Gradle/workspace scan needed).
+        if self.custom_sources and self.custom_merged:
+            self.sources_jar = Path(self.custom_sources)
+            self.merged_jar = Path(self.custom_merged)
+            if self.merged_jar.exists():
+                self.all_jars.append(self.merged_jar)
+            self._index_sources_jar()
+            self._detect_environment_info(target_mc_ver)
+            if self.merged_jar.exists() and _jar_has_prefix(self.merged_jar, "assets/minecraft/shaders/"):
+                self.assets_jar = self.merged_jar
+            return
 
         mc_src_candidates: List[Path] = []
         mc_merged_candidates: List[Path] = []
@@ -416,13 +469,19 @@ class JarIndex:
         # Full Mojmap Minecraft+NeoForge sources produced by neoformruntime (preferred ONLY if MC version matches)
         neoform_dir = gradle_home / "caches" / "neoformruntime" / "intermediate_results"
         if neoform_dir.is_dir():
-            for jar in neoform_dir.glob("sourcesAndCompiled*_output.jar"):
-                if not jar.is_file():
-                    continue
-                jar_ver = _jar_detected_mc_version(jar)
-                if target_mc_ver and jar_ver and jar_ver != target_mc_ver:
-                    continue
-                mc_src_candidates.append(jar)
+            for pattern in (
+                "sourcesAndCompiled*_output.jar",
+                "decompile_*_output.jar",
+                "transformSources_*_output.zip",
+                "sourcesWithNeoForge_*_output.zip",
+            ):
+                for jar in sorted(neoform_dir.glob(pattern)):
+                    if not jar.is_file():
+                        continue
+                    jar_ver = _jar_detected_mc_version(jar)
+                    if target_mc_ver and jar_ver and jar_ver != target_mc_ver:
+                        continue
+                    mc_src_candidates.append(jar)
 
         # 3. Choose the best matched (merged_jar, sources_jar) pair
         score_pref = pref_lower or "neoforge"
@@ -453,7 +512,11 @@ class JarIndex:
             self.sources_jar = Path(self.custom_sources)
         elif mc_src_candidates:
             self.sources_jar = mc_src_candidates[0]
-            # Keep any other candidate (e.g. NeoForge patch-only sibling) as extra fallback
+            # Keep other version-matched source jars as fallback layers (e.g. NeoForge patches
+            # plus full decompiled Minecraft sources) so get_source can search across them.
+            for cand in mc_src_candidates:
+                if cand != self.sources_jar and cand not in self.extra_sources_jars:
+                    self.extra_sources_jars.append(cand)
             if self.merged_jar:
                 sib_src = _sibling_sources_jar(self.merged_jar)
                 if sib_src and sib_src != self.sources_jar and sib_src not in self.extra_sources_jars:
@@ -482,17 +545,7 @@ class JarIndex:
                         self.all_jars.append(jar)
 
         # 5. Index primary sources.jar
-        if self.sources_jar and self.sources_jar.exists():
-            try:
-                with zipfile.ZipFile(self.sources_jar, "r") as z:
-                    self._source_namelist = [n for n in z.namelist() if n.endswith(".java")]
-                    for entry in self._source_namelist:
-                        cls_name = entry[:-5].replace("/", ".")
-                        self._source_index.add(cls_name)
-                        simple = cls_name.split(".")[-1]
-                        self._simple_name_map.setdefault(simple.lower(), []).append(cls_name)
-            except (zipfile.BadZipFile, OSError):
-                pass
+        self._index_sources_jar()
 
         # 6. Detect environment info and locate assets_jar (vanilla shaders/textures/lang)
         self._detect_environment_info(target_mc_ver)
@@ -574,17 +627,75 @@ class JarIndex:
             return self._merged_simple_map
         m: Dict[str, List[str]] = {}
         if self.merged_jar and self.merged_jar.exists():
-            try:
-                with zipfile.ZipFile(self.merged_jar, "r") as z:
-                    for entry in z.namelist():
-                        if entry.endswith(".class"):
-                            cls = entry[:-6].replace("/", ".")
-                            simple = cls.split(".")[-1]
-                            m.setdefault(simple.lower(), []).append(cls)
-            except (zipfile.BadZipFile, OSError):
-                pass
+            for entry in self._merged_entries():
+                if entry.endswith(".class"):
+                    cls = entry[:-6].replace("/", ".")
+                    simple = cls.split(".")[-1]
+                    m.setdefault(simple.lower(), []).append(cls)
         self._merged_simple_map = m
         return m
+
+    def _merged_entries(self) -> List[str]:
+        if self._merged_namelist is None:
+            names: List[str] = []
+            if self.merged_jar and self.merged_jar.exists():
+                try:
+                    with zipfile.ZipFile(self.merged_jar, "r") as z:
+                        names = z.namelist()
+                except (zipfile.BadZipFile, OSError):
+                    names = []
+            self._merged_namelist = names
+        return self._merged_namelist
+
+    def jar_entries(self, jar: Path) -> Set[str]:
+        key = str(jar)
+        cached = self._jar_entries_cache.get(key)
+        if cached is not None:
+            return cached
+        entries: Set[str] = set()
+        try:
+            with zipfile.ZipFile(jar, "r") as z:
+                entries = set(z.namelist())
+        except (zipfile.BadZipFile, OSError):
+            entries = set()
+        self._jar_entries_cache[key] = entries
+        return entries
+
+    def bytecode_jars(self, include_libraries: bool = False) -> List[Path]:
+        jars: List[Path] = []
+        if include_libraries:
+            jars = [j for j in self.all_jars if j.is_file()]
+            if self.merged_jar and self.merged_jar.is_file() and self.merged_jar not in jars:
+                jars.insert(0, self.merged_jar)
+        else:
+            if self.merged_jar and self.merged_jar.is_file():
+                jars = [self.merged_jar]
+            else:
+                jars = [j for j in self.all_jars if j.is_file()]
+        return jars
+
+    def load_bytecode_class(self, class_name: str, include_libraries: bool = False) -> Optional[mb.ClassFile]:
+        resolved = self.resolve_class(class_name)
+        internal = resolved.replace(".", "/")
+        cls = mb.load_class_from_jars(self.bytecode_jars(include_libraries), internal, cache=self.class_cache)
+        if cls is not None:
+            return cls
+        if not include_libraries:
+            remaining = [j for j in self.all_jars if j.is_file() and j not in self.bytecode_jars(False)]
+            cls = mb.load_class_from_jars(remaining, internal, cache=self.class_cache)
+        return cls
+
+    def get_hierarchy(self) -> Dict[str, Dict[str, Any]]:
+        if self._hierarchy_cache is None:
+            self._hierarchy_cache = mb.build_hierarchy(self.bytecode_jars(False))
+        return self._hierarchy_cache
+
+    def has_class(self, resolved_name: str) -> bool:
+        internal = resolved_name.replace(".", "/")
+        entry = internal + ".class"
+        if self.merged_jar and entry in self.jar_entries(self.merged_jar):
+            return True
+        return resolved_name in self._source_index
 
     def get_classpath(self) -> str:
         sep = ";" if os.name == "nt" else ":"
@@ -807,11 +918,28 @@ def extract_method_sources(source_text: str, method_name: str) -> List[str]:
 # Bytecode Disassembler via javap
 # -----------------------------------------------------------------------------
 
+def resolve_javap_binary() -> str:
+    override = os.environ.get("MC_JAVAP")
+    if override:
+        return override
+    java_home = os.environ.get("JAVA_HOME")
+    if java_home:
+        exe = "javap.exe" if os.name == "nt" else "javap"
+        candidate = Path(java_home) / "bin" / exe
+        if candidate.is_file():
+            return str(candidate)
+    return "javap"
+
+
+def is_tool_error_output(text: str) -> bool:
+    return text.startswith("Error:") or text.startswith("javap error")
+
+
 def run_javap(class_name: str, index: JarIndex, verbose: bool = False, bytecode: bool = False, signatures: bool = False) -> str:
     resolved = index.resolve_class(class_name)
     cp = index.get_classpath()
 
-    cmd = ["javap"]
+    cmd = [resolve_javap_binary()]
     if cp:
         cmd.extend(["-cp", cp])
     if not bytecode and not verbose:
@@ -825,12 +953,23 @@ def run_javap(class_name: str, index: JarIndex, verbose: bool = False, bytecode:
     cmd.append(resolved)
 
     try:
-        proc = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, check=False)
+        proc = subprocess.run(
+            cmd,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            check=False,
+            timeout=JAVAP_TIMEOUT,
+        )
         if proc.returncode == 0:
             return proc.stdout
         return f"javap error (exit {proc.returncode}):\n{proc.stderr.strip()}"
     except FileNotFoundError:
         return "Error: 'javap' command not found in PATH. Ensure JDK 21 is installed and available."
+    except subprocess.TimeoutExpired:
+        return f"Error: javap timed out after {JAVAP_TIMEOUT:g}s for '{resolved}'."
+    except OSError as exc:
+        return f"Error: failed to execute javap: {exc}"
 
 
 def parse_class_members(javap_output: str) -> Dict[str, Any]:
@@ -1387,8 +1526,996 @@ def search_usages(symbol: str, index: JarIndex, limit: int = 30, path_filter: Op
 
 
 # -----------------------------------------------------------------------------
+# Bytecode Analysis: Callers, Callees, Mixin Points, Overrides, Context
+# -----------------------------------------------------------------------------
+
+def _internal_name(dotted: str) -> str:
+    return dotted.replace(".", "/")
+
+
+def _dotted_name(internal: str) -> str:
+    return internal.replace("/", ".")
+
+
+def _load_target_class(index: JarIndex, class_name: str) -> Tuple[Optional[mb.ClassFile], str, Optional[str]]:
+    resolved = index.resolve_class(class_name)
+    cls = index.load_bytecode_class(resolved)
+    if cls is None:
+        return None, resolved, (
+            f"Class '{class_name}' ({resolved}) not found in compiled bytecode JAR. "
+            "Ensure a merged/mapped JAR is available or pass --jar <path>."
+        )
+    return cls, resolved, None
+
+
+def _select_methods(
+    cls: mb.ClassFile,
+    method_name: Optional[str],
+    descriptor: Optional[str],
+    allow_all: bool = True,
+) -> Tuple[List[mb.MemberInfo], Optional[str]]:
+    search_name = method_name
+    if search_name in ("<init>", "init", "constructor", cls.simple_name()):
+        search_name = "<init>"
+
+    if search_name is None and descriptor is None:
+        if not allow_all:
+            return [], f"Method name is required for class '{cls.dotted_name()}'."
+        return [m for m in cls.methods if m.name != "<clinit>"], None
+
+    candidates = [
+        m for m in cls.methods
+        if m.name != "<clinit>"
+        and (search_name is None or m.name == search_name)
+        and (descriptor is None or m.descriptor == descriptor)
+    ]
+    if candidates:
+        return candidates, None
+
+    available = sorted({m.name for m in cls.methods if m.name != "<clinit>"})
+    if search_name:
+        suggestions = difflib.get_close_matches(search_name, available, n=5, cutoff=0.45)
+        hint = f" Did you mean: {', '.join(suggestions)}?" if suggestions else ""
+        if descriptor:
+            matching_names = sorted({m.name for m in cls.methods if m.name == search_name and m.name != "<clinit>"})
+            if matching_names:
+                descs = [m.descriptor for m in cls.methods if m.name == search_name]
+                hint = f" Available descriptors for '{search_name}': {', '.join(descs)}"
+        return [], f"Method '{search_name}' not found in '{cls.dotted_name()}'.{hint}"
+    return [], f"No method matching descriptor '{descriptor}' found in '{cls.dotted_name()}'."
+
+
+def _method_summary(methods: List[mb.MemberInfo]) -> List[Dict[str, str]]:
+    return [
+        {
+            "name": m.name,
+            "descriptor": m.descriptor,
+            "signature": m.signature(),
+            "flags": m.flags_string(),
+        }
+        for m in methods
+    ]
+
+
+def analyze_callers(
+    index: JarIndex,
+    class_name: str,
+    method_name: Optional[str] = None,
+    descriptor: Optional[str] = None,
+    limit: int = 200,
+    include_libraries: bool = False,
+) -> Tuple[Optional[Dict[str, Any]], Optional[str]]:
+    cls, resolved, err = _load_target_class(index, class_name)
+    if err or cls is None:
+        return None, err
+    methods, err = _select_methods(cls, method_name, descriptor, allow_all=method_name is None and descriptor is None)
+    if err:
+        return None, err
+    if not methods:
+        return None, f"No methods selected in '{resolved}'."
+    targets = [(m.name, m.descriptor) for m in methods]
+    scanned = mb.scan_callers(
+        index.bytecode_jars(include_libraries=include_libraries),
+        cls.name,
+        targets,
+        limit=limit,
+        class_cache=index.class_cache,
+    )
+    result: Dict[str, Any] = {
+        "class": resolved,
+        "class_internal": cls.name,
+        "methods": _method_summary(methods),
+        "callers": scanned["callers"],
+        "total": scanned["total"],
+        "returned": len(scanned["callers"]),
+        "truncated": scanned["truncated"],
+        "scanned_classes": scanned["scanned_classes"],
+        "scanned_jars": scanned["scanned_jars"],
+    }
+    return result, None
+
+
+def analyze_callees(
+    index: JarIndex,
+    class_name: str,
+    method_name: Optional[str] = None,
+    descriptor: Optional[str] = None,
+    limit: int = 200,
+    type_filter: str = "all",
+) -> Tuple[Optional[Dict[str, Any]], Optional[str]]:
+    cls, resolved, err = _load_target_class(index, class_name)
+    if err or cls is None:
+        return None, err
+    methods, err = _select_methods(cls, method_name, descriptor, allow_all=method_name is None and descriptor is None)
+    if err:
+        return None, err
+    if not methods:
+        return None, f"No methods selected in '{resolved}'."
+    all_callees = mb.collect_callees(cls, methods)
+    if type_filter.lower() != "all":
+        wanted = type_filter.upper()
+        all_callees = [c for c in all_callees if c["type"] == wanted]
+    total = len(all_callees)
+    truncated = total > limit
+    return {
+        "class": resolved,
+        "class_internal": cls.name,
+        "methods": _method_summary(methods),
+        "callees": all_callees[:limit],
+        "total": total,
+        "returned": min(total, limit),
+        "truncated": truncated,
+    }, None
+
+
+def analyze_mixin_points(
+    index: JarIndex,
+    class_name: str,
+    method_name: Optional[str] = None,
+    descriptor: Optional[str] = None,
+    point_type: str = "all",
+    limit: Optional[int] = None,
+) -> Tuple[Optional[Dict[str, Any]], Optional[str]]:
+    cls, resolved, err = _load_target_class(index, class_name)
+    if err or cls is None:
+        return None, err
+    methods, err = _select_methods(cls, method_name, descriptor, allow_all=method_name is None and descriptor is None)
+    if err:
+        return None, err
+    if not methods:
+        return None, f"No methods selected in '{resolved}'."
+    points = mb.collect_mixin_points(cls, methods)
+    if point_type.lower() != "all":
+        wanted = point_type.upper()
+        points = [p for p in points if p["type"] == wanted]
+    total = len(points)
+    truncated = limit is not None and total > limit
+    if limit is not None:
+        points = points[:limit]
+    return {
+        "class": resolved,
+        "class_internal": cls.name,
+        "methods": _method_summary(methods),
+        "points": points,
+        "total": total,
+        "returned": len(points),
+        "truncated": truncated,
+    }, None
+
+
+def analyze_overrides(
+    index: JarIndex,
+    class_name: str,
+    method_name: Optional[str] = None,
+    descriptor: Optional[str] = None,
+    limit: int = 200,
+) -> Tuple[Optional[Dict[str, Any]], Optional[str]]:
+    cls, resolved, err = _load_target_class(index, class_name)
+    if err or cls is None:
+        return None, err
+    methods, err = _select_methods(cls, method_name, descriptor, allow_all=False)
+    if err:
+        return None, err
+    instance_methods = [m for m in methods if not (m.access & (mb.ACC_STATIC | mb.ACC_PRIVATE))]
+    if not instance_methods:
+        return {
+            "class": resolved,
+            "methods": _method_summary(methods),
+            "overrides": [],
+            "total": 0,
+            "returned": 0,
+            "truncated": False,
+            "descendants_scanned": 0,
+            "note": "Selected method(s) are static or private and cannot be overridden.",
+        }, None
+    targets = [(m.name, m.descriptor) for m in instance_methods]
+    hierarchy = index.get_hierarchy()
+    res = mb.find_overrides(
+        index.bytecode_jars(False),
+        cls.name,
+        targets,
+        hierarchy=hierarchy,
+        class_cache=index.class_cache,
+        limit=limit,
+    )
+    return {
+        "class": resolved,
+        "class_internal": cls.name,
+        "methods": _method_summary(instance_methods),
+        "overrides": res["overrides"],
+        "total": res["total"],
+        "returned": len(res["overrides"]),
+        "truncated": res["truncated"],
+        "descendants_scanned": res["descendants_scanned"],
+    }, None
+
+
+def _split_qualified_symbol(index: JarIndex, symbol: str, explicit_class: Optional[str] = None) -> Tuple[Optional[str], Optional[str]]:
+    if explicit_class:
+        return explicit_class, symbol
+    for sep in ("#", "::"):
+        if sep in symbol:
+            class_part, member_part = symbol.split(sep, 1)
+            return class_part, member_part
+    if "." in symbol:
+        left, right = symbol.rsplit(".", 1)
+        if left and right:
+            resolved_left = index.resolve_class(left)
+            if index.has_class(resolved_left):
+                return left, right
+    return None, None
+
+
+def analyze_usages(
+    index: JarIndex,
+    symbol: str,
+    limit: int = 30,
+    path_filter: Optional[str] = None,
+    explicit_class: Optional[str] = None,
+    descriptor: Optional[str] = None,
+) -> Tuple[Optional[List[Dict[str, Any]]], Optional[str]]:
+    class_part, member_part = _split_qualified_symbol(index, symbol, explicit_class=explicit_class)
+    if class_part and member_part:
+        cls, resolved, err = _load_target_class(index, class_part)
+        if err or cls is None:
+            return None, err
+        search_name = member_part
+        if search_name in (cls.simple_name(), "<init>", "init", "constructor"):
+            search_name = "<init>"
+        methods = [
+            m for m in cls.methods
+            if m.name == search_name and (descriptor is None or m.descriptor == descriptor)
+        ]
+        fields = [
+            f for f in cls.fields
+            if f.name == search_name and (descriptor is None or f.descriptor == descriptor)
+        ]
+        if not methods and not fields:
+            return None, (
+                f"Member '{member_part}' not found in '{resolved}'. "
+                "Use 'mc methods' or 'mc fields' to list available members."
+            )
+        scanned = mb.scan_callers(
+            index.bytecode_jars(False),
+            cls.name,
+            [(m.name, m.descriptor) for m in methods],
+            target_fields=[(f.name, f.descriptor) for f in fields],
+            limit=limit,
+            class_cache=index.class_cache,
+        )
+        source_cache: Dict[str, Optional[List[str]]] = {}
+        items: List[Dict[str, Any]] = []
+        for hit in scanned["callers"]:
+            line_no = hit.get("line")
+            code = ""
+            if line_no is not None:
+                caller_cls = hit["class"]
+                if caller_cls not in source_cache:
+                    src = index.get_source(caller_cls)
+                    source_cache[caller_cls] = src.splitlines() if src else None
+                lines = source_cache.get(caller_cls)
+                if lines and 1 <= line_no <= len(lines):
+                    code = lines[line_no - 1].strip()
+            if not code:
+                code = f"{hit['instruction']} {hit['target']}"
+            items.append({
+                "class": hit["class"],
+                "line": line_no,
+                "code": code,
+                "method": hit["method"],
+                "method_signature": hit["method_signature"],
+                "kind": hit["kind"],
+                "target": hit["target"],
+                "instruction": hit["instruction"],
+                "offset": hit["offset"],
+            })
+        return items, None
+
+    if descriptor is not None and not explicit_class:
+        return None, "--desc requires a qualified member symbol like Class#method or --class <Class>."
+    hits = search_sources_grep(
+        r"\b" + re.escape(symbol) + r"\b",
+        index,
+        limit=limit,
+        path_filter=path_filter,
+    )
+    return [
+        {"class": c, "line": n, "code": s, "kind": "source_regex"}
+        for c, n, s in hits
+    ], None
+
+
+def _build_class_header(cls: mb.ClassFile) -> str:
+    flags = mb.access_flags_to_string(cls.access)
+    kind = "interface" if cls.access & mb.ACC_INTERFACE else ("enum" if cls.access & mb.ACC_ENUM else "class")
+    parts = [p for p in (flags, kind, cls.dotted_name()) if p]
+    if cls.super_name and cls.super_name != "java/lang/Object":
+        parts.extend(["extends", _dotted_name(cls.super_name)])
+    if cls.interfaces:
+        parts.extend(["implements", ", ".join(_dotted_name(i) for i in cls.interfaces)])
+    return " ".join(parts)
+
+
+def _estimate_tokens(text: str) -> int:
+    return max(1, (len(text) + 3) // 4)
+
+
+def _context_size_tokens(ctx: Dict[str, Any]) -> int:
+    probe = dict(ctx)
+    probe["estimated_tokens"] = 999999
+    probe["budget_ok"] = True
+    return _estimate_tokens(json.dumps(probe, indent=2, ensure_ascii=False))
+
+
+def fit_context_to_budget(ctx: Dict[str, Any], max_tokens: int) -> Dict[str, Any]:
+    ctx["budget_tokens"] = max_tokens
+    ctx["truncated"] = False
+    ctx["truncated_sections"] = []
+    if max_tokens <= 0:
+        ctx["estimated_tokens"] = _context_size_tokens(ctx)
+        ctx["budget_ok"] = True
+        return ctx
+
+    def record_truncated(section: str) -> None:
+        if section not in ctx["truncated_sections"]:
+            ctx["truncated_sections"].append(section)
+
+    # Phase 1: trim the full declared-method summary first (matching_methods stays intact),
+    # but keep a useful slice of methods if the rest of the bundle can be trimmed.
+    while _context_size_tokens(ctx) > max_tokens:
+        methods_list = ctx.get("methods")
+        if not isinstance(methods_list, list) or len(methods_list) <= 12:
+            break
+        count = len(methods_list)
+        new_len = max(12, count // 2 if count > 2 else 0)
+        if new_len >= count:
+            new_len = count - 1
+        ctx["methods"] = methods_list[:new_len]
+        record_truncated("methods")
+        counts = ctx.get("counts")
+        if isinstance(counts, dict):
+            counts["methods_returned"] = len(ctx["methods"])
+
+    # Phase 2: trim the largest remaining content block (source or reference lists).
+    while _context_size_tokens(ctx) > max_tokens:
+        candidates: List[Tuple[str, int, int]] = []
+        source = ctx.get("source")
+        if isinstance(source, dict) and isinstance(source.get("code"), str) and source["code"]:
+            candidates.append(("source", len(source["code"]), len(source["code"].splitlines())))
+        for key in ("callers", "callees", "overrides", "mixin_points"):
+            value = ctx.get(key)
+            if isinstance(value, list) and value:
+                candidates.append((key, len(json.dumps(value, ensure_ascii=False)), len(value)))
+        if not candidates:
+            break
+        candidates.sort(key=lambda c: c[1], reverse=True)
+        key, _, count = candidates[0]
+        if key == "source":
+            lines = ctx["source"]["code"].splitlines()
+            keep = count // 2 if count > 2 else 0
+            if keep >= count:
+                keep = count - 1
+            if keep <= 0:
+                ctx["source"]["code"] = ""
+            else:
+                ctx["source"]["code"] = "\n".join(lines[:keep]) + f"\n// ... ({count - keep} lines truncated)"
+            ctx["source"]["truncated"] = True
+            ctx["source"]["lines_returned"] = keep
+            record_truncated("source")
+        else:
+            items = ctx[key]
+            new_len = count // 2 if count > 2 else 0
+            if new_len >= count:
+                new_len = count - 1
+            ctx[key] = items[:new_len]
+            record_truncated(key)
+            counts = ctx.get("counts")
+            if isinstance(counts, dict):
+                counts[f"{key}_returned"] = len(ctx[key])
+
+    # Phase 3: last resort - reduce the methods summary below the soft floor.
+    while _context_size_tokens(ctx) > max_tokens:
+        methods_list = ctx.get("methods")
+        if not isinstance(methods_list, list) or not methods_list:
+            break
+        count = len(methods_list)
+        new_len = count // 2 if count > 2 else 0
+        if new_len >= count:
+            new_len = count - 1
+        ctx["methods"] = methods_list[:new_len]
+        record_truncated("methods")
+        counts = ctx.get("counts")
+        if isinstance(counts, dict):
+            counts["methods_returned"] = len(ctx["methods"])
+
+    ctx["estimated_tokens"] = _context_size_tokens(ctx)
+    ctx["budget_ok"] = ctx["estimated_tokens"] <= max_tokens
+    ctx["truncated"] = bool(ctx["truncated_sections"])
+    return ctx
+
+
+def analyze_context(
+    index: JarIndex,
+    class_name: str,
+    method_name: Optional[str] = None,
+    descriptor: Optional[str] = None,
+    include_callers: bool = False,
+    include_callees: bool = False,
+    include_overrides: bool = False,
+    include_mixin_points: bool = False,
+    max_tokens: int = 8000,
+    reference_limit: int = 80,
+) -> Tuple[Optional[Dict[str, Any]], Optional[str]]:
+    cls, resolved, err = _load_target_class(index, class_name)
+    if err or cls is None:
+        return None, err
+    all_methods = [m for m in cls.methods if m.name != "<clinit>"]
+    if method_name or descriptor:
+        selected_methods, err = _select_methods(cls, method_name, descriptor, allow_all=True)
+        if err:
+            return None, err
+    else:
+        selected_methods = []
+
+    header = _build_class_header(cls)
+    hierarchy = {
+        "class": resolved,
+        "header": header,
+        "super": _dotted_name(cls.super_name) if cls.super_name else None,
+        "interfaces": [_dotted_name(i) for i in cls.interfaces],
+        "access": mb.access_flags_to_string(cls.access),
+    }
+    if cls.super_name == "java/lang/Object":
+        hierarchy["super"] = "java.lang.Object"
+
+    source_text = index.get_source(resolved)
+    source_info: Dict[str, Any] = {"available": source_text is not None}
+    if source_text is not None:
+        if method_name:
+            search_name = method_name
+            if search_name in ("<init>", "init", "constructor", cls.simple_name()):
+                search_name = cls.simple_name()
+            blocks = extract_method_sources(source_text, search_name)
+            if blocks:
+                code = "\n\n// --- overload ---\n\n".join(blocks)
+                source_info.update({
+                    "method": method_name,
+                    "overloads": len(blocks),
+                    "code": code,
+                    "lines_total": len(code.splitlines()),
+                    "lines_returned": len(code.splitlines()),
+                    "truncated": False,
+                })
+            else:
+                source_info["error"] = f"Method '{method_name}' not found in Java source for '{resolved}'."
+        else:
+            lines_total = len(source_text.splitlines())
+            source_info.update({
+                "code": source_text,
+                "lines_total": lines_total,
+                "lines_returned": lines_total,
+                "truncated": False,
+            })
+    else:
+        source_info["error"] = "Source not available in sources.jar (bytecode metadata is still included)."
+
+    context: Dict[str, Any] = {
+        "class": resolved,
+        "class_internal": cls.name,
+        "platform": index.active_platform_type,
+        "minecraft_version": index.active_mc_version,
+        "query": {"method": method_name, "descriptor": descriptor},
+        "hierarchy": hierarchy,
+        "methods": [f"{m.flags_string()} {m.signature()}" for m in all_methods],
+        "matching_methods": _method_summary(selected_methods) if (method_name or descriptor) else [],
+        "source": source_info,
+        "counts": {
+            "methods_total": len(all_methods),
+            "methods_returned": len(all_methods),
+            "matching_methods_total": len(selected_methods),
+        },
+        "included_sections": ["hierarchy", "methods", "source"],
+    }
+    ref_methods = selected_methods if selected_methods else all_methods
+    target_methods = [(m.name, m.descriptor) for m in ref_methods]
+
+    if include_callers:
+        scanned = mb.scan_callers(
+            index.bytecode_jars(False),
+            cls.name,
+            target_methods,
+            limit=reference_limit,
+            class_cache=index.class_cache,
+        )
+        context["callers"] = scanned["callers"]
+        context["counts"]["callers_total"] = scanned["total"]
+        context["counts"]["callers_returned"] = len(scanned["callers"])
+        context["included_sections"].append("callers")
+
+    if include_callees:
+        all_callees = mb.collect_callees(cls, ref_methods)
+        context["callees"] = all_callees[:reference_limit]
+        context["counts"]["callees_total"] = len(all_callees)
+        context["counts"]["callees_returned"] = len(context["callees"])
+        context["included_sections"].append("callees")
+
+    if include_mixin_points:
+        all_points = mb.collect_mixin_points(cls, ref_methods)
+        context["mixin_points"] = all_points[:reference_limit]
+        context["counts"]["mixin_points_total"] = len(all_points)
+        context["counts"]["mixin_points_returned"] = len(context["mixin_points"])
+        context["included_sections"].append("mixin_points")
+
+    if include_overrides:
+        instance_methods = [m for m in ref_methods if not (m.access & (mb.ACC_STATIC | mb.ACC_PRIVATE))]
+        if instance_methods:
+            hierarchy_map = index.get_hierarchy()
+            res = mb.find_overrides(
+                index.bytecode_jars(False),
+                cls.name,
+                [(m.name, m.descriptor) for m in instance_methods],
+                hierarchy=hierarchy_map,
+                class_cache=index.class_cache,
+                limit=reference_limit,
+            )
+            context["overrides"] = res["overrides"]
+            context["counts"]["overrides_total"] = res["total"]
+            context["counts"]["overrides_returned"] = len(res["overrides"])
+            context["counts"]["overrides_descendants_scanned"] = res["descendants_scanned"]
+        else:
+            context["overrides"] = []
+            context["counts"]["overrides_total"] = 0
+            context["counts"]["overrides_returned"] = 0
+        context["included_sections"].append("overrides")
+
+    fit_context_to_budget(context, max_tokens)
+    return context, None
+
+
+def format_context_text(ctx: Dict[str, Any]) -> str:
+    lines: List[str] = []
+    lines.append(f"{BOLD}=== Context: {CYAN}{ctx['class']}{RESET} ===")
+    lines.append(f"Platform: {ctx.get('platform')} (MC {ctx.get('minecraft_version')})")
+    hierarchy = ctx.get("hierarchy", {})
+    if hierarchy.get("header"):
+        lines.append(f"Header: {hierarchy['header']}")
+    if hierarchy.get("super"):
+        lines.append(f"Superclass: {YELLOW}{hierarchy['super']}{RESET}")
+    if hierarchy.get("interfaces"):
+        lines.append("Interfaces: " + ", ".join(f"{GREEN}{i}{RESET}" for i in hierarchy["interfaces"]))
+
+    matching = ctx.get("matching_methods") or []
+    if matching:
+        lines.append(f"\n{BOLD}Matching methods ({len(matching)}):{RESET}")
+        for m in matching[:20]:
+            lines.append(f"  {m['flags']} {m['signature']}  {DIM}{m['descriptor']}{RESET}")
+
+    methods = ctx.get("methods") or []
+    counts = ctx.get("counts") or {}
+    lines.append(f"\n{BOLD}Declared methods ({counts.get('methods_total', len(methods))} total, {len(methods)} shown):{RESET}")
+    for sig in methods[:40]:
+        lines.append(f"  {sig}")
+    if len(methods) > 40:
+        lines.append(f"  {DIM}... ({len(methods) - 40} more){RESET}")
+
+    source = ctx.get("source") or {}
+    lines.append(f"\n{BOLD}Source:{RESET}")
+    if source.get("available") and source.get("code"):
+        lines.append(highlight_java(source["code"]))
+    elif source.get("error"):
+        lines.append(f"  {YELLOW}{source['error']}{RESET}")
+    else:
+        lines.append("  (empty)")
+
+    for section, title in (("callers", "Callers"), ("callees", "Callees"), ("mixin_points", "Mixin points"), ("overrides", "Overrides")):
+        if section in ctx:
+            items = ctx.get(section) or []
+            total = counts.get(f"{section}_total", len(items))
+            lines.append(f"\n{BOLD}{title} ({len(items)} shown / {total} total):{RESET}")
+            for item in items:
+                if section == "callers":
+                    line_part = f":{item.get('line')}" if item.get("line") is not None else ""
+                    lines.append(f"  {CYAN}{item.get('class')}{RESET}.{item.get('method')}{line_part} -> {item.get('instruction')} {item.get('target')}")
+                elif section == "callees":
+                    line_part = f" [line {item.get('line')}]" if item.get("line") is not None else ""
+                    lines.append(f"  [{item.get('type')}] {item.get('instruction')} {item.get('target')}{line_part}")
+                elif section == "mixin_points":
+                    lines.append(f"  [{item.get('type')}] ordinal={item.get('ordinal')} (type_ordinal={item.get('type_ordinal')}) line={item.get('line')} -> {item.get('target')}")
+                elif section == "overrides":
+                    lines.append(f"  {CYAN}{item.get('class')}{RESET} -> {item.get('signature')} [{item.get('access')}]")
+    if ctx.get("truncated"):
+        lines.append(f"\n{YELLOW}Truncated to token budget ({ctx.get('estimated_tokens')}/{ctx.get('budget_tokens')} tokens): {', '.join(ctx.get('truncated_sections', []))}{RESET}")
+    return "\n".join(lines)
+
+
+# -----------------------------------------------------------------------------
+# Diff, Compatibility & Doctor
+# -----------------------------------------------------------------------------
+
+def _jar_file_version(path: Optional[Path]) -> Optional[str]:
+    if not path:
+        return None
+    match = re.search(r"(?<![0-9.])1\.[0-9]+(?:\.[0-9]+)?(?![0-9.])", path.name)
+    return match.group(0) if match else None
+
+
+def _detected_version_in_jar(jar: Optional[Path]) -> Optional[str]:
+    if not jar or not jar.is_file():
+        return None
+    try:
+        with zipfile.ZipFile(jar, "r") as z:
+            names = set(z.namelist())
+            if "net/minecraft/DetectedVersion.java" in names:
+                src = z.read("net/minecraft/DetectedVersion.java").decode("utf-8", errors="ignore")
+                match = re.search(r'this\.name\s*=\s*"([^"]+)"', src)
+                if match:
+                    return match.group(1)
+            if "net/minecraft/DetectedVersion.class" in names:
+                raw = z.read("net/minecraft/DetectedVersion.class")
+                versions = re.findall(rb"1\.\d+(?:\.\d+)?", raw)
+                if versions:
+                    return versions[0].decode("ascii", errors="ignore")
+    except (zipfile.BadZipFile, KeyError, OSError):
+        return None
+    return None
+
+
+def build_jar_compatibility_report(index: JarIndex) -> Dict[str, Any]:
+    issues: List[str] = []
+    sources = index.sources_jar
+    merged = index.merged_jar
+    sources_version = _detected_version_in_jar(sources)
+    merged_version = _detected_version_in_jar(merged)
+    name_src_ver = _jar_file_version(sources)
+    name_mrg_ver = _jar_file_version(merged)
+
+    if not sources or not sources.is_file():
+        issues.append("sources JAR is missing")
+    if not merged or not merged.is_file():
+        issues.append("merged/mapped JAR is missing")
+
+    sibling_pair = False
+    if sources and merged and sources.is_file() and merged.is_file():
+        expected_sibling = _sibling_sources_jar(merged)
+        sibling_pair = expected_sibling is not None and expected_sibling.resolve() == sources.resolve()
+        if not sibling_pair:
+            src_stem = re.sub(r"[-_.]sources\.jar$", "", sources.name, flags=re.IGNORECASE)
+            mrg_stem = re.sub(r"\.jar$", "", merged.name, flags=re.IGNORECASE)
+            if src_stem != mrg_stem:
+                issues.append("sources JAR filename does not pair with merged JAR filename")
+
+    all_versions = {v for v in (sources_version, merged_version, name_src_ver, name_mrg_ver) if v}
+    if sources_version and merged_version and sources_version != merged_version:
+        issues.append(f"detected MC version mismatch: sources={sources_version}, merged={merged_version}")
+    elif name_src_ver and name_mrg_ver and name_src_ver != name_mrg_ver:
+        issues.append(f"filename MC version mismatch: sources={name_src_ver}, merged={name_mrg_ver}")
+    elif len(all_versions) > 1:
+        issues.append(f"conflicting MC versions detected: {', '.join(sorted(all_versions))}")
+
+    shared_sources = 0
+    overlap_ratio: Optional[float] = None
+    if sources and merged and sources.is_file() and merged.is_file() and index._source_index:
+        merged_classes = {entry[:-6] for entry in index._merged_entries() if entry.endswith(".class") and not entry.startswith("META-INF/versions/")}
+        source_classes = {name.replace(".", "/") for name in index._source_index}
+        if source_classes:
+            shared_sources = len(source_classes & merged_classes)
+            overlap_ratio = round(shared_sources / len(source_classes), 4)
+            if overlap_ratio < 0.5:
+                issues.append(
+                    f"low source/bytecode class overlap ({shared_sources}/{len(source_classes)} = {overlap_ratio:.0%})"
+                )
+
+    compatible = not issues if (sources and merged) else False
+    return {
+        "compatible": compatible,
+        "sibling_pair": sibling_pair,
+        "sources_version": sources_version or name_src_ver,
+        "merged_version": merged_version or name_mrg_ver,
+        "sources_class_count": len(index._source_index),
+        "shared_source_classes": shared_sources,
+        "overlap_ratio": overlap_ratio,
+        "issues": issues,
+    }
+
+
+def _resolve_diff_target_jar(path_str: str) -> Tuple[Optional[Path], Optional[str]]:
+    path = Path(path_str)
+    if not path.exists():
+        return None, f"Path not found: '{path_str}'."
+    jar: Optional[Path] = None
+    if path.is_dir():
+        jars = sorted(
+            p for p in path.iterdir()
+            if p.is_file() and p.suffix.lower() in (".jar", ".zip") and not p.name.lower().endswith(".backup")
+        )
+        if not jars:
+            jars = sorted(
+                p for p in path.rglob("*.jar")
+                if p.is_file() and not p.name.lower().endswith(".backup")
+            )
+        class_jars = [p for p in jars if _jar_has_prefix_name(p, ".class")]
+        if not class_jars:
+            return None, f"No compiled .class JAR found in directory '{path_str}'."
+        class_jars.sort(key=lambda p: (_score_mc_merged_jar(p, ""), str(p)), reverse=True)
+        jar = class_jars[0]
+    elif path.is_file():
+        jar = path
+    else:
+        return None, f"Unsupported path: '{path_str}'."
+
+    if not _jar_has_prefix_name(jar, ".class"):
+        sibling = _sibling_merged_jar(jar)
+        if sibling and sibling.is_file() and _jar_has_prefix_name(sibling, ".class"):
+            jar = sibling
+        else:
+            return None, (
+                f"'{jar}' does not contain compiled .class files and no sibling merged JAR was found. "
+                "Pass a compiled/mapped JAR (or a sources JAR with its merged sibling)."
+            )
+    return jar, None
+
+
+def _jar_has_prefix_name(jar: Path, suffix: str) -> bool:
+    try:
+        with zipfile.ZipFile(jar, "r") as z:
+            return any(name.endswith(suffix) for name in z.namelist())
+    except (zipfile.BadZipFile, OSError):
+        return False
+
+
+def _tool_version_output(binary: str, args: List[str], timeout: float = 5.0) -> Tuple[Optional[str], Optional[str]]:
+    try:
+        proc = subprocess.run(args, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, check=False, timeout=timeout)
+        output = (proc.stdout or "") + (proc.stderr or "")
+        if proc.returncode != 0:
+            return None, output.strip() or f"exit {proc.returncode}"
+        return output.strip(), None
+    except FileNotFoundError:
+        return None, f"'{binary}' not found"
+    except subprocess.TimeoutExpired:
+        return None, f"'{binary}' timed out after {timeout:g}s"
+    except OSError as exc:
+        return None, str(exc)
+
+
+def _parse_java_major(version_output: str) -> Optional[int]:
+    match = re.search(r'version\s+"(\d+)(?:\.(\d+))?', version_output)
+    if not match:
+        match = re.search(r'^(?:openjdk|java)\s+(\d+)', version_output, re.MULTILINE)
+    if not match:
+        return None
+    major = int(match.group(1))
+    if major == 1 and match.lastindex and match.lastindex >= 2 and match.group(2):
+        return int(match.group(2))
+    return major
+
+
+def run_doctor(index: JarIndex) -> Dict[str, Any]:
+    checks: List[Dict[str, Any]] = []
+
+    def add(name: str, status: str, detail: str) -> None:
+        checks.append({"name": name, "status": status, "detail": detail})
+
+    py_ver = f"{sys.version_info.major}.{sys.version_info.minor}.{sys.version_info.micro}"
+    add("python", "ok" if sys.version_info >= (3, 9) else "fail", py_ver)
+
+    gradlew = index.repo_root / ("gradlew.bat" if os.name == "nt" else "gradlew")
+    wrapper_props = index.repo_root / "gradle" / "wrapper" / "gradle-wrapper.properties"
+    gradle_ok = gradlew.is_file() and wrapper_props.is_file()
+    gradle_detail = f"gradle.properties MC={get_project_mc_version(index.repo_root) or 'unknown'}"
+    if wrapper_props.is_file():
+        try:
+            dist = ""
+            for line in wrapper_props.read_text(encoding="utf-8", errors="ignore").splitlines():
+                if "distributionUrl=" in line:
+                    dist = line.split("=", 1)[1].strip().split("/")[-1]
+                    break
+            if dist:
+                gradle_detail += f", wrapper={dist}"
+        except OSError:
+            pass
+    add("gradle", "ok" if gradle_ok else "warn", gradle_detail)
+
+    javap_bin = resolve_javap_binary()
+    javap_out, javap_err = _tool_version_output(javap_bin, [javap_bin, "-version"])
+    if javap_out:
+        javap_first = javap_out.splitlines()[0]
+        javap_match = re.match(r"(\d+)\.(\d+)", javap_first)
+        javap_major = None
+        if javap_match:
+            major_a = int(javap_match.group(1))
+            javap_major = int(javap_match.group(2)) if major_a == 1 else major_a
+        if javap_major is not None and javap_major < 21:
+            add("javap", "warn", f"{javap_bin} -> {javap_first} (project targets Java 21; set JAVA_HOME or install JDK 21)")
+        else:
+            add("javap", "ok", f"{javap_bin} -> {javap_first}")
+    else:
+        add("javap", "fail", f"{javap_bin}: {javap_err}")
+
+    java_bin = str(Path(javap_bin).with_name("java.exe" if os.name == "nt" else "java")) if os.path.isabs(javap_bin) else "java"
+    java_out, java_err = _tool_version_output(java_bin, [java_bin, "-version"])
+    if java_out:
+        major = _parse_java_major(java_out)
+        first_line = java_out.splitlines()[0]
+        if major is not None and major < 21:
+            add("java", "warn", f"{first_line} (project targets Java 21; set JAVA_HOME or PATH to JDK 21)")
+        else:
+            add("java", "ok", first_line)
+    else:
+        add("java", "warn", f"java not found/usable: {java_err}")
+
+    for label, path in (("sources_jar", index.sources_jar), ("merged_jar", index.merged_jar), ("assets_jar", index.assets_jar)):
+        if path and path.is_file():
+            add(label, "ok", f"{path} ({path.stat().st_size} bytes)")
+        else:
+            add(label, "fail" if label != "assets_jar" else "warn", str(path) if path else "not discovered")
+
+    compat = build_jar_compatibility_report(index)
+    compat_status = "ok" if compat["compatible"] else ("fail" if not compat["issues"] else "fail")
+    if not index.sources_jar or not index.merged_jar:
+        compat_status = "fail"
+    elif compat["issues"]:
+        compat_status = "fail"
+    add("jar_compatibility", compat_status, "; ".join(compat["issues"]) if compat["issues"] else f"overlap={compat['overlap_ratio']}")
+
+    cache_dir = get_cache_dir()
+    cache_writable = False
+    try:
+        cache_dir.mkdir(parents=True, exist_ok=True)
+        probe = cache_dir / ".mc_inspect_write_probe"
+        probe.write_text("ok", encoding="utf-8")
+        probe.unlink(missing_ok=True)
+        cache_writable = True
+    except OSError:
+        cache_writable = False
+    add("cache", "ok" if cache_writable else "fail", f"{index.cache_path} (hit={index.cache_hit}, writable={cache_writable})")
+
+    gradle_home = Path(os.environ.get("GRADLE_USER_HOME", os.path.expanduser("~/.gradle")))
+    mappings_found: List[str] = []
+    if index.active_mc_version and index.active_mc_version != "Unknown":
+        neoform_mapping = gradle_home / "caches" / "neoformruntime" / "artifacts" / f"minecraft_{index.active_mc_version}_client_mappings.txt"
+        if neoform_mapping.is_file():
+            mappings_found.append(str(neoform_mapping))
+    for pattern in ("**/mappings.tiny", "**/*mappings*.tiny"):
+        try:
+            for candidate in gradle_home.glob(f"caches/fabric-loom/{index.active_mc_version}/{pattern}"):
+                if candidate.is_file():
+                    mappings_found.append(str(candidate))
+                    break
+        except OSError:
+            break
+    add("mappings", "ok" if mappings_found else "warn", mappings_found[0] if mappings_found else "no mapping file found for active MC version")
+
+    fail_count = sum(1 for c in checks if c["status"] == "fail")
+    warn_count = sum(1 for c in checks if c["status"] == "warn")
+    return {
+        "ok": fail_count == 0,
+        "checks": checks,
+        "summary": {"ok": len(checks) - fail_count - warn_count, "warn": warn_count, "fail": fail_count},
+        "jar_compatibility": compat,
+    }
+
+
+# -----------------------------------------------------------------------------
 # Interactive REPL Shell & Command Dispatcher
 # -----------------------------------------------------------------------------
+
+class CLIUsageError(Exception):
+    def __init__(self, message: str, usage: Optional[str] = None):
+        super().__init__(message)
+        self.message = message
+        self.usage = usage
+
+
+class CLIExit(Exception):
+    def __init__(self, status: int = 0, message: Optional[str] = None):
+        super().__init__(message or "")
+        self.status = status
+        self.message = message
+
+
+class ToolArgumentParser(argparse.ArgumentParser):
+    def error(self, message: str) -> None:
+        raise CLIUsageError(message, usage=self.format_usage().strip())
+
+    def exit(self, status: int = 0, message: Optional[str] = None) -> None:
+        raise CLIExit(status, message)
+
+
+def normalize_global_args(argv: List[str]) -> List[str]:
+    """Lifts global options (--json/--refresh/--platform/--sources/--jar) to the front.
+
+    Allows both `mc --json effects` and `mc effects --json`, and makes `--platform fabric shell`
+    work without fragile sys.argv[1] checks.
+    """
+    lifted: List[str] = []
+    rest: List[str] = []
+    i = 0
+    while i < len(argv):
+        token = argv[i]
+        if token == "--":
+            rest.extend(argv[i:])
+            break
+        if token in GLOBAL_FLAG_OPTIONS:
+            lifted.append(token)
+            i += 1
+            continue
+        if token in GLOBAL_VALUE_OPTIONS:
+            lifted.append(token)
+            if i + 1 < len(argv):
+                lifted.append(argv[i + 1])
+                i += 2
+            else:
+                i += 1
+            continue
+        if any(token.startswith(opt + "=") for opt in GLOBAL_VALUE_OPTIONS):
+            lifted.append(token)
+            i += 1
+            continue
+        rest.append(token)
+        i += 1
+    return lifted + rest
+
+
+def first_command_token(normalized_argv: List[str]) -> Optional[str]:
+    i = 0
+    while i < len(normalized_argv):
+        token = normalized_argv[i]
+        if token == "--":
+            return normalized_argv[i + 1] if i + 1 < len(normalized_argv) else None
+        if token in GLOBAL_VALUE_OPTIONS:
+            i += 2
+            continue
+        if token in GLOBAL_FLAG_OPTIONS or any(token.startswith(opt + "=") for opt in GLOBAL_VALUE_OPTIONS):
+            i += 1
+            continue
+        if token in ("-s", "-d", "-f", "-i"):
+            return token
+        if token.startswith("-"):
+            if token in ("-h", "--help"):
+                return None
+            i += 1
+            continue
+        return token
+    return None
+
+
+def report_error(message: str, json_mode: bool, code: int = CLI_EXIT_ERROR, usage: Optional[str] = None) -> int:
+    if json_mode:
+        payload: Dict[str, Any] = {"error": message, "exit_code": code}
+        if usage:
+            payload["usage"] = usage
+        print(json.dumps(payload, indent=2, ensure_ascii=False))
+    else:
+        if usage:
+            print(usage, file=sys.stderr)
+        print(f"{RED}Error: {message}{RESET}", file=sys.stderr)
+    return code
+
+
+def _command_error(message: str, args: argparse.Namespace, code: int = CLI_EXIT_ERROR) -> int:
+    return report_error(message, bool(getattr(args, "json", False)), code)
+
 
 def run_repl(index: JarIndex) -> None:
     print(f"{BOLD}{CYAN}=== Minecraft & Multi-Platform Inspection REPL ==={RESET}")
@@ -1405,6 +2532,7 @@ def run_repl(index: JarIndex) -> None:
                 break
             if line in ("help", "?"):
                 print("Commands: search, source, disasm, info, tree, methods, fields, mixin-target,")
+                print("          mixin-points, callers, callees, overrides, context, diff, doctor,")
                 print("          shaders, assets, subclasses, grep, usages, events, capabilities,")
                 print("          extensions, effects, potions, sounds, particles, entities, components,")
                 print("          attributes, properties, packets, tags, registries, cache, status, classpath")
@@ -1417,27 +2545,46 @@ def run_repl(index: JarIndex) -> None:
             print(f"{RED}Error: {e}{RESET}")
 
 
-def dispatch_command(cmd_args: List[str], index: JarIndex) -> None:
+def dispatch_command(cmd_args: List[str], index: JarIndex) -> int:
+    normalized = normalize_global_args(cmd_args)
+    json_mode = "--json" in normalized
+    command_token = first_command_token(normalized)
+    if command_token and command_token not in VALID_COMMANDS:
+        sugg = suggest_command(command_token)
+        message = f"Unknown command '{command_token}'."
+        if sugg:
+            message += f" Did you mean: '{sugg}'?"
+        return report_error(message, json_mode, CLI_EXIT_USAGE)
     parser = build_parser()
     try:
-        args = parser.parse_args(cmd_args)
-    except SystemExit:
-        if cmd_args and not cmd_args[0].startswith("-"):
-            sugg = suggest_command(cmd_args[0])
-            if sugg:
-                print(f"{YELLOW}Unknown command '{cmd_args[0]}'. Did you mean: '{sugg}'?{RESET}")
-        return
-
-    cmd = args.command
-    if not cmd:
+        args = parser.parse_args(normalized)
+    except CLIExit as exc:
+        if exc.message:
+            stream = sys.stdout if exc.status == 0 else sys.stderr
+            stream.write(exc.message)
+        return exc.status
+    except CLIUsageError as exc:
+        return report_error(exc.message, json_mode, CLI_EXIT_USAGE, usage=exc.usage)
+    if not args.command:
         parser.print_help()
-        return
+        return CLI_EXIT_OK
+    try:
+        return execute_command(args, index)
+    except re.error as exc:
+        return report_error(f"Invalid regular expression: {exc}", bool(getattr(args, "json", False)), CLI_EXIT_USAGE)
+    except (zipfile.BadZipFile, OSError) as exc:
+        return report_error(f"I/O error: {exc}", bool(getattr(args, "json", False)), CLI_EXIT_ERROR)
+    except Exception as exc:  # noqa: BLE001 - top-level CLI error boundary
+        if os.environ.get("MC_DEBUG"):
+            raise
+        return report_error(f"{type(exc).__name__}: {exc}", bool(getattr(args, "json", False)), CLI_EXIT_ERROR)
 
+
+def execute_command(args: argparse.Namespace, index: JarIndex) -> int:
+    cmd = args.command
     if cmd in ("status", "platform"):
-        mismatch = bool(
-            index.sources_jar and index.merged_jar
-            and index.sources_jar.parent != index.merged_jar.parent
-        )
+        compatibility = build_jar_compatibility_report(index)
+        mismatch = not compatibility["compatible"]
         status_info = {
             "platform": index.active_platform_type,
             "platform_version": index.active_platform_version,
@@ -1452,6 +2599,7 @@ def dispatch_command(cmd_args: List[str], index: JarIndex) -> None:
             "cache_hit": index.cache_hit,
             "cache_path": str(index.cache_path),
             "sources_merged_mismatch": mismatch,
+            "jar_compatibility": compatibility,
         }
         if args.json:
             print(json.dumps(status_info, indent=2))
@@ -1467,7 +2615,7 @@ def dispatch_command(cmd_args: List[str], index: JarIndex) -> None:
             print(f"  Classpath JARs:     {len(index.all_jars)} total")
             print(f"  Index Cache:        {'HIT' if index.cache_hit else 'REBUILT'} ({index.cache_path})")
             if mismatch:
-                print(f"  {YELLOW}WARNING: sources_jar and merged_jar are from different directories.{RESET}")
+                print(f"  {YELLOW}WARNING: sources/merged JAR compatibility issue(s): {'; '.join(compatibility['issues'])}{RESET}")
 
     elif cmd == "cache":
         action = args.action
@@ -1478,7 +2626,10 @@ def dispatch_command(cmd_args: List[str], index: JarIndex) -> None:
                 for f in cdir.glob("index_*.json"):
                     f.unlink(missing_ok=True)
                     removed += 1
-            print(f"Cleared {removed} cache file(s) from {cdir}")
+            if args.json:
+                print(json.dumps({"cache_dir": str(cdir), "removed": removed}, indent=2))
+            else:
+                print(f"Cleared {removed} cache file(s) from {cdir}")
         else:
             exists = index.cache_path.exists()
             size = index.cache_path.stat().st_size if exists else 0
@@ -1502,14 +2653,16 @@ def dispatch_command(cmd_args: List[str], index: JarIndex) -> None:
         resolved = index.resolve_class(args.class_name)
         src = index.get_source(resolved)
         if not src:
-            print(f"{RED}Error: Source not found for '{args.class_name}' ({resolved}) in sources.jar.{RESET}")
-            return
+            return _command_error(
+                f"Source not found for '{args.class_name}' ({resolved}) in sources.jar. "
+                "Run 'mc status' to inspect discovered source JARs.",
+                args,
+            )
 
         if args.method:
             blocks = extract_method_sources(src, args.method)
             if not blocks:
-                print(f"{RED}Error: Method '{args.method}' not found in source for '{resolved}'.{RESET}")
-                return
+                return _command_error(f"Method '{args.method}' not found in source for '{resolved}'.", args)
             if args.all_overloads:
                 src = "\n\n// --- overload ---\n\n".join(blocks)
             else:
@@ -1517,9 +2670,12 @@ def dispatch_command(cmd_args: List[str], index: JarIndex) -> None:
                 src = blocks[idx]
         elif args.lines:
             parts = args.lines.split(":")
-            if len(parts) == 2 and parts[0].isdigit() and parts[1].isdigit():
-                start, end = int(parts[0]), int(parts[1])
-                src = "\n".join(src.splitlines()[max(0, start - 1):end])
+            if len(parts) != 2 or not parts[0].isdigit() or not parts[1].isdigit():
+                return _command_error(f"Invalid --lines value '{args.lines}'. Expected START:END, e.g. 1:40.", args, CLI_EXIT_USAGE)
+            start, end = int(parts[0]), int(parts[1])
+            if start < 1 or end < start:
+                return _command_error(f"Invalid --lines range '{args.lines}'. START must be >= 1 and <= END.", args, CLI_EXIT_USAGE)
+            src = "\n".join(src.splitlines()[max(0, start - 1):end])
 
         if args.json:
             print(json.dumps({"class": resolved, "source": src}, indent=2))
@@ -1529,7 +2685,9 @@ def dispatch_command(cmd_args: List[str], index: JarIndex) -> None:
     elif cmd in ("disasm", "javap", "-d"):
         resolved = index.resolve_class(args.class_name)
         raw = run_javap(resolved, index, verbose=args.verbose, bytecode=args.code)
-        if args.method and "error" not in raw.lower():
+        if is_tool_error_output(raw):
+            return _command_error(raw, args)
+        if args.method:
             filtered = []
             capturing = False
             for line in raw.splitlines():
@@ -1540,7 +2698,9 @@ def dispatch_command(cmd_args: List[str], index: JarIndex) -> None:
                         capturing = False
                 if capturing:
                     filtered.append(line)
-            out = "\n".join(filtered) if filtered else f"Method '{args.method}' not found in javap output."
+            if not filtered:
+                return _command_error(f"Method '{args.method}' not found in javap output for '{resolved}'.", args)
+            out = "\n".join(filtered)
         else:
             out = raw
         if args.json:
@@ -1550,30 +2710,28 @@ def dispatch_command(cmd_args: List[str], index: JarIndex) -> None:
 
     elif cmd in ("mixin-target", "mixin"):
         targets = inspect_mixin_targets(args.class_name, index, args.method)
+        resolved = index.resolve_class(args.class_name)
+        if targets and "error" in targets[0]:
+            return _command_error(targets[0]["error"], args)
         if args.json:
             print(json.dumps(targets, indent=2))
         else:
-            resolved = index.resolve_class(args.class_name)
             print(f"{BOLD}Mixin targets for {CYAN}{resolved}{RESET} ({len(targets)} found):")
             for t in targets:
-                if "error" in t:
-                    print(f"{RED}{t['error']}{RESET}")
-                else:
-                    print(f"  [{t['kind']}] {GREEN}{t['target']}{RESET}")
-                    print(f"         {DIM}{t['signature']}{RESET}")
+                print(f"  [{t['kind']}] {GREEN}{t['target']}{RESET}")
+                print(f"         {DIM}{t['signature']}{RESET}")
 
     elif cmd == "shaders":
         if args.show:
             entry, text = read_asset_text(index, args.show, default_prefix="assets/minecraft/shaders/")
             if text is None:
-                print(f"{RED}Error: Shader '{args.show}' not found in assets JAR.{RESET}")
-                return
+                return _command_error(f"Shader '{args.show}' not found in assets JAR.", args)
             if args.json:
                 print(json.dumps({"entry": entry, "content": text}, indent=2))
             else:
                 print(f"{BOLD}=== {entry} ==={RESET}")
                 print(text)
-            return
+            return CLI_EXIT_OK
         items = inspect_shaders(index, args.query, args.type)
         if args.json:
             print(json.dumps(items, indent=2))
@@ -1594,14 +2752,13 @@ def dispatch_command(cmd_args: List[str], index: JarIndex) -> None:
         if args.show:
             entry, text = read_asset_text(index, args.show)
             if text is None:
-                print(f"{RED}Error: Asset '{args.show}' not found in assets JAR.{RESET}")
-                return
+                return _command_error(f"Asset '{args.show}' not found in assets JAR.", args)
             if args.json:
                 print(json.dumps({"entry": entry, "content": text}, indent=2))
             else:
                 print(f"{BOLD}=== {entry} ==={RESET}")
                 print(text)
-            return
+            return CLI_EXIT_OK
         entries = inspect_assets(index, args.query, args.limit)
         if args.json:
             print(json.dumps(entries, indent=2))
@@ -1613,6 +2770,8 @@ def dispatch_command(cmd_args: List[str], index: JarIndex) -> None:
     elif cmd == "info":
         resolved = index.resolve_class(args.class_name)
         raw = run_javap(resolved, index)
+        if is_tool_error_output(raw):
+            return _command_error(raw, args)
         members = parse_class_members(raw)
         has_src = index.get_source(resolved) is not None
         info_data = {
@@ -1634,6 +2793,9 @@ def dispatch_command(cmd_args: List[str], index: JarIndex) -> None:
 
     elif cmd == "tree":
         resolved = index.resolve_class(args.class_name)
+        raw_tree = run_javap(resolved, index)
+        if is_tool_error_output(raw_tree):
+            return _command_error(raw_tree, args)
         tree_info = build_class_tree(resolved, index)
         if args.json:
             print(json.dumps(tree_info, indent=2))
@@ -1659,6 +2821,8 @@ def dispatch_command(cmd_args: List[str], index: JarIndex) -> None:
     elif cmd in ("methods", "list-methods"):
         resolved = index.resolve_class(args.class_name)
         raw = run_javap(resolved, index)
+        if is_tool_error_output(raw):
+            return _command_error(raw, args)
         members = parse_class_members(raw)
         methods = members["methods"]
         if args.filter:
@@ -1674,6 +2838,8 @@ def dispatch_command(cmd_args: List[str], index: JarIndex) -> None:
     elif cmd == "fields":
         resolved = index.resolve_class(args.class_name)
         raw = run_javap(resolved, index)
+        if is_tool_error_output(raw):
+            return _command_error(raw, args)
         members = parse_class_members(raw)
         fields = members["fields"]
         if args.filter:
@@ -1838,13 +3004,181 @@ def dispatch_command(cmd_args: List[str], index: JarIndex) -> None:
                 print(f"  {CYAN}{cls}{RESET}:{YELLOW}{line_num}{RESET} -> {snippet}")
 
     elif cmd in ("usages", "references", "refs"):
-        usages = search_usages(args.symbol, index, args.limit, path_filter=args.path)
+        usages, err = analyze_usages(
+            index,
+            args.symbol,
+            limit=args.limit,
+            path_filter=args.path,
+            explicit_class=args.class_name,
+            descriptor=args.desc,
+        )
+        if err:
+            return _command_error(err, args)
         if args.json:
-            print(json.dumps([{"class": c, "line": n, "code": s} for c, n, s in usages], indent=2))
+            print(json.dumps(usages, indent=2))
         else:
             print(f"{BOLD}Found {len(usages)} reference(s) to '{args.symbol}':{RESET}")
-            for cls, line_num, snippet in usages:
-                print(f"  {CYAN}{cls}{RESET}:{YELLOW}{line_num}{RESET} -> {snippet}")
+            for u in usages:
+                target_part = f" -> {u['target']}" if "target" in u else ""
+                print(f"  {CYAN}{u['class']}{RESET}:{YELLOW}{u.get('line')}{RESET} -> {u['code']}{target_part}")
+
+    elif cmd == "callers":
+        data, err = analyze_callers(
+            index,
+            args.class_name,
+            method_name=args.method_name,
+            descriptor=args.desc,
+            limit=args.limit,
+            include_libraries=args.all_jars,
+        )
+        if err:
+            return _command_error(err, args)
+        if args.json:
+            print(json.dumps(data, indent=2))
+        else:
+            print(f"{BOLD}Callers of {CYAN}{data['class']}{RESET} ({data['returned']} shown / {data['total']} total):")
+            for m in data["methods"]:
+                print(f"  Target: {m['flags']} {m['signature']}  {DIM}{m['descriptor']}{RESET}")
+            for hit in data["callers"]:
+                line_part = f":{hit['line']}" if hit.get("line") is not None else ""
+                print(f"  {CYAN}{hit['class']}{RESET}.{hit['method']}{line_part} -> {hit['instruction']} {hit['target']}")
+
+    elif cmd == "callees":
+        data, err = analyze_callees(
+            index,
+            args.class_name,
+            method_name=args.method_name,
+            descriptor=args.desc,
+            limit=args.limit,
+            type_filter=args.type,
+        )
+        if err:
+            return _command_error(err, args)
+        if args.json:
+            print(json.dumps(data, indent=2))
+        else:
+            print(f"{BOLD}Callees of {CYAN}{data['class']}{RESET} ({data['returned']} shown / {data['total']} total):")
+            for m in data["methods"]:
+                print(f"  Target: {m['flags']} {m['signature']}  {DIM}{m['descriptor']}{RESET}")
+            for callee in data["callees"]:
+                line_part = f" [line {callee['line']}]" if callee.get("line") is not None else ""
+                print(f"  [{callee['type']}] {callee['instruction']} {callee['target']}{line_part}")
+
+    elif cmd == "mixin-points":
+        data, err = analyze_mixin_points(
+            index,
+            args.class_name,
+            method_name=args.method_name,
+            descriptor=args.desc,
+            point_type=args.type,
+            limit=args.limit,
+        )
+        if err:
+            return _command_error(err, args)
+        if args.json:
+            print(json.dumps(data, indent=2))
+        else:
+            print(f"{BOLD}Mixin points for {CYAN}{data['class']}{RESET} ({data['returned']} shown / {data['total']} total):")
+            for m in data["methods"]:
+                print(f"  Target: {m['flags']} {m['signature']}  {DIM}{m['descriptor']}{RESET}")
+            for point in data["points"]:
+                line_part = f" line={point['line']}" if point.get("line") is not None else ""
+                print(f"  [{point['type']}] ordinal={point['ordinal']} (type_ordinal={point['type_ordinal']}) offset={point['offset']}{line_part} -> {point['target']}")
+
+    elif cmd == "overrides":
+        data, err = analyze_overrides(index, args.class_name, args.method_name, args.desc, limit=args.limit)
+        if err:
+            return _command_error(err, args)
+        if args.json:
+            print(json.dumps(data, indent=2))
+        else:
+            print(f"{BOLD}Overrides of {CYAN}{data['class']}{RESET} ({data['returned']} shown / {data['total']} total):")
+            for m in data["methods"]:
+                print(f"  Target: {m['flags']} {m['signature']}  {DIM}{m['descriptor']}{RESET}")
+            if data.get("note"):
+                print(f"  {YELLOW}{data['note']}{RESET}")
+            for item in data["overrides"]:
+                print(f"  {CYAN}{item['class']}{RESET} -> {item['signature']} [{item['access']}]")
+
+    elif cmd == "context":
+        data, err = analyze_context(
+            index,
+            args.class_name,
+            method_name=args.method_name,
+            descriptor=args.desc,
+            include_callers=args.callers,
+            include_callees=args.callees,
+            include_overrides=args.overrides,
+            include_mixin_points=args.mixin_points,
+            max_tokens=args.max_tokens,
+            reference_limit=args.limit,
+        )
+        if err:
+            return _command_error(err, args)
+        if args.json:
+            print(json.dumps(data, indent=2, ensure_ascii=False))
+        else:
+            print(format_context_text(data))
+
+    elif cmd == "diff":
+        old_filter = re.compile(args.class_filter, re.IGNORECASE) if args.class_filter else None
+        old_jar, err = _resolve_diff_target_jar(args.old)
+        if err:
+            return _command_error(err, args)
+        new_jar, err = _resolve_diff_target_jar(args.new)
+        if err:
+            return _command_error(err, args)
+        old_api = mb.extract_jar_api(old_jar, include_all=args.all, class_filter=old_filter)
+        new_api = mb.extract_jar_api(new_jar, include_all=args.all, class_filter=old_filter)
+        diff = mb.diff_apis(old_api, new_api, limit=args.limit)
+        result = {
+            "old": {"path": str(old_jar), "classes": len(old_api), "minecraft_version": _detected_version_in_jar(old_jar) or _jar_file_version(old_jar)},
+            "new": {"path": str(new_jar), "classes": len(new_api), "minecraft_version": _detected_version_in_jar(new_jar) or _jar_file_version(new_jar)},
+            "filters": {"class": args.class_filter, "include_all": args.all, "limit": args.limit},
+            **diff,
+        }
+        if args.json:
+            print(json.dumps(result, indent=2, ensure_ascii=False))
+        else:
+            print(f"{BOLD}=== API Diff ==={RESET}")
+            print(f"  Old: {CYAN}{result['old']['path']}{RESET} (MC {result['old']['minecraft_version']}, {result['old']['classes']} classes)")
+            print(f"  New: {CYAN}{result['new']['path']}{RESET} (MC {result['new']['minecraft_version']}, {result['new']['classes']} classes)")
+            summary = diff["summary"]
+            print(
+                f"  Summary: +{summary['classes_added']} / -{summary['classes_removed']} classes, "
+                f"~{summary['classes_changed']} changed | methods +{summary['methods_added']} / -{summary['methods_removed']} / ~{summary['methods_changed']} | "
+                f"fields +{summary['fields_added']} / -{summary['fields_removed']} / ~{summary['fields_changed']}"
+            )
+            for entry in diff["classes"]:
+                change = entry["change"]
+                color = GREEN if change == "added" else (RED if change == "removed" else YELLOW)
+                print(f"\n{color}[{change.upper()}]{RESET} {CYAN}{entry['class']}{RESET}")
+                for key, label in (("methods_added", "+method"), ("methods_removed", "-method"), ("fields_added", "+field"), ("fields_removed", "-field")):
+                    for item in entry.get(key, [])[:10]:
+                        print(f"  {label} {item}")
+                    if len(entry.get(key, [])) > 10:
+                        print(f"  {DIM}... ({len(entry[key]) - 10} more {key}){RESET}")
+                for changed in entry.get("methods_changed", [])[:10]:
+                    print(f"  ~method {changed['method']} ({', '.join(changed['changes'])})")
+                for changed in entry.get("fields_changed", [])[:10]:
+                    print(f"  ~field {changed['field']} ({', '.join(changed['changes'])})")
+                if len(entry.get("methods_added", [])) > 10 or len(entry.get("methods_removed", [])) > 10:
+                    print(f"  {DIM}(use --json for the complete class diff){RESET}")
+            if diff["truncated"]:
+                print(f"\n{YELLOW}Showing {len(diff['classes'])} of {diff['total_class_changes']} changed classes (--limit).{RESET}")
+
+    elif cmd == "doctor":
+        report = run_doctor(index)
+        if args.json:
+            print(json.dumps(report, indent=2, ensure_ascii=False))
+        else:
+            print(f"{BOLD}=== mc_inspect Doctor ==={RESET}")
+            badges = {"ok": f"{GREEN}[OK]{RESET}", "warn": f"{YELLOW}[WARN]{RESET}", "fail": f"{RED}[FAIL]{RESET}"}
+            for check in report["checks"]:
+                print(f"  {badges.get(check['status'], check['status'])} {check['name']:<18} {check['detail']}")
+            s = report["summary"]
+            print(f"\nSummary: {s['ok']} ok, {s['warn']} warn, {s['fail']} fail")
+        return CLI_EXIT_OK if report["ok"] else CLI_EXIT_ERROR
 
     elif cmd == "classpath":
         cp = index.get_classpath()
@@ -1855,10 +3189,13 @@ def dispatch_command(cmd_args: List[str], index: JarIndex) -> None:
             for j in index.all_jars:
                 print(f"  {j}")
             print(f"\n{BOLD}Full Classpath String:{RESET}\n{cp}")
+    else:
+        return _command_error(f"Unhandled command '{cmd}'.", args, CLI_EXIT_USAGE)
+    return CLI_EXIT_OK
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(
+    parser = ToolArgumentParser(
         description="mc_inspect - Multi-Platform Minecraft & Modding Toolkit & Class Inspector",
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
@@ -1868,7 +3205,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--refresh", action="store_true", help="Force rebuild of the persistent index cache")
     parser.add_argument("--json", action="store_true", help="Output results in JSON format")
 
-    subparsers = parser.add_subparsers(dest="command", help="Command to run")
+    subparsers = parser.add_subparsers(dest="command", parser_class=ToolArgumentParser, help="Command to run")
 
     subparsers.add_parser("status", aliases=["platform"], help="Display environment, platform, cache, and MC version")
     subparsers.add_parser("shell", aliases=["repl", "-i"], help="Launch interactive REPL session")
@@ -1974,44 +3311,118 @@ def build_parser() -> argparse.ArgumentParser:
     p_grep.add_argument("--workspace", action="store_true", help="Also scan workspace Java files")
     p_grep.add_argument("--limit", type=int, default=40)
 
-    p_usages = subparsers.add_parser("usages", aliases=["references", "refs"], help="Search symbol references in sources")
-    p_usages.add_argument("symbol", help="Method, field, or class name")
-    p_usages.add_argument("--path", help="Filter entries containing this substring")
+    p_usages = subparsers.add_parser(
+        "usages", aliases=["references", "refs"],
+        help="Find references (Class#member uses exact bytecode callers; bare symbol uses source search)",
+    )
+    p_usages.add_argument("symbol", help="Class#member, Class.member, or bare symbol (e.g. LivingEntity#hurt)")
+    p_usages.add_argument("--class", dest="class_name", help="Explicit owner class for a member symbol")
+    p_usages.add_argument("--desc", help="Exact JVM descriptor for member disambiguation")
+    p_usages.add_argument("--path", help="Filter entries containing this substring (source-regex mode)")
     p_usages.add_argument("--limit", type=int, default=30)
 
+    p_callers = subparsers.add_parser("callers", help="Find exact bytecode call sites of a method")
+    p_callers.add_argument("class_name", help="Class name")
+    p_callers.add_argument("method_name", nargs="?", help="Method name (omit for all methods in class)")
+    p_callers.add_argument("--desc", help="Exact JVM method descriptor to select an overload")
+    p_callers.add_argument("--all-jars", action="store_true", help="Scan library jars too (slower)")
+    p_callers.add_argument("--limit", type=int, default=200)
+
+    p_callees = subparsers.add_parser("callees", help="List bytecode member references from a method")
+    p_callees.add_argument("class_name", help="Class name")
+    p_callees.add_argument("method_name", nargs="?", help="Method name (omit for all methods in class)")
+    p_callees.add_argument("--desc", help="Exact JVM method descriptor to select an overload")
+    p_callees.add_argument("--type", default="ALL", type=str.upper, choices=["ALL", "INVOKE", "FIELD"],
+                           help="Filter callee type: all, INVOKE, FIELD")
+    p_callees.add_argument("--limit", type=int, default=200)
+
+    p_mixin_points = subparsers.add_parser("mixin-points", help="List Mixin injection points (INVOKE, FIELD, NEW, RETURN) with ordinals")
+    p_mixin_points.add_argument("class_name", help="Class name")
+    p_mixin_points.add_argument("method_name", nargs="?", help="Method name (omit for all methods in class)")
+    p_mixin_points.add_argument("--desc", help="Exact JVM method descriptor to select an overload")
+    p_mixin_points.add_argument("--type", default="all", help="Filter: all, INVOKE, FIELD, NEW, RETURN")
+    p_mixin_points.add_argument("--limit", type=int, default=200)
+
+    p_overrides = subparsers.add_parser("overrides", help="Find descendant classes overriding a method")
+    p_overrides.add_argument("class_name", help="Base class or interface name")
+    p_overrides.add_argument("method_name", help="Method name")
+    p_overrides.add_argument("--desc", help="Exact JVM method descriptor to select an overload")
+    p_overrides.add_argument("--limit", type=int, default=200)
+
+    p_context = subparsers.add_parser("context", help="Build a token-budgeted AI context bundle for a class/method")
+    p_context.add_argument("class_name", help="Class name")
+    p_context.add_argument("method_name", nargs="?", help="Optional method name")
+    p_context.add_argument("--desc", help="Exact JVM method descriptor to select an overload")
+    p_context.add_argument("--callers", action="store_true", help="Include exact callers")
+    p_context.add_argument("--callees", action="store_true", help="Include callees")
+    p_context.add_argument("--overrides", action="store_true", help="Include overriding subclasses")
+    p_context.add_argument("--mixin-points", action="store_true", help="Include Mixin injection points and ordinals")
+    p_context.add_argument("--max-tokens", type=int, default=8000, help="Approximate token budget for the bundle (default 8000)")
+    p_context.add_argument("--limit", type=int, default=80, help="Max items per reference section before budget trimming")
+
+    p_diff = subparsers.add_parser("diff", help="Compare API between two Minecraft versions (compiled/sibling JARs)")
+    p_diff.add_argument("old", help="Old version JAR, sources JAR (with sibling merged JAR), or directory")
+    p_diff.add_argument("new", help="New version JAR, sources JAR (with sibling merged JAR), or directory")
+    p_diff.add_argument("--class", dest="class_filter", help="Regex filter on fully qualified class names")
+    p_diff.add_argument("--all", action="store_true", help="Include private/package-private and synthetic members")
+    p_diff.add_argument("--limit", type=int, default=100, help="Max changed classes to list (summary is always complete)")
+
+    subparsers.add_parser("doctor", help="Diagnose JDK, Gradle, JARs, mappings, cache, and compatibility")
     subparsers.add_parser("classpath", help="Print resolved classpath")
     return parser
 
 
-def main() -> None:
+def main(argv: Optional[List[str]] = None) -> int:
+    raw_argv = list(sys.argv[1:] if argv is None else argv)
+    normalized = normalize_global_args(raw_argv)
+    json_mode = "--json" in normalized
+    command_token = first_command_token(normalized)
+    if command_token and command_token not in VALID_COMMANDS:
+        sugg = suggest_command(command_token)
+        message = f"Unknown command '{command_token}'."
+        if sugg:
+            message += f" Did you mean: '{sugg}'?"
+        return report_error(message, json_mode, CLI_EXIT_USAGE)
+
+    parser = build_parser()
+    try:
+        args = parser.parse_args(normalized)
+    except CLIExit as exc:
+        if exc.message:
+            stream = sys.stdout if exc.status == 0 else sys.stderr
+            stream.write(exc.message)
+        return exc.status
+    except CLIUsageError as exc:
+        return report_error(exc.message, json_mode, CLI_EXIT_USAGE, usage=exc.usage)
+
+    if not args.command:
+        parser.print_help()
+        return CLI_EXIT_OK
+
     repo_root = get_repo_root()
-    platform_pref = None
-    custom_sources = None
-    custom_merged = None
-    refresh = "--refresh" in sys.argv
-
-    for i, arg in enumerate(sys.argv):
-        if arg == "--platform" and i + 1 < len(sys.argv):
-            platform_pref = sys.argv[i + 1]
-        elif arg == "--sources" and i + 1 < len(sys.argv):
-            custom_sources = sys.argv[i + 1]
-        elif arg == "--jar" and i + 1 < len(sys.argv):
-            custom_merged = sys.argv[i + 1]
-
     index = JarIndex(
         repo_root,
-        platform_pref=platform_pref,
-        custom_sources=custom_sources,
-        custom_merged=custom_merged,
-        refresh_cache=refresh,
+        platform_pref=args.platform,
+        custom_sources=args.sources,
+        custom_merged=args.jar,
+        refresh_cache=args.refresh,
     )
 
-    if len(sys.argv) > 1 and sys.argv[1] in ("shell", "repl", "-i"):
+    if args.command in ("shell", "repl", "-i"):
         run_repl(index)
-        return
+        return CLI_EXIT_OK
 
-    dispatch_command(sys.argv[1:], index)
+    try:
+        return execute_command(args, index)
+    except re.error as exc:
+        return report_error(f"Invalid regular expression: {exc}", bool(getattr(args, "json", False)), CLI_EXIT_USAGE)
+    except (zipfile.BadZipFile, OSError) as exc:
+        return report_error(f"I/O error: {exc}", bool(getattr(args, "json", False)), CLI_EXIT_ERROR)
+    except Exception as exc:  # noqa: BLE001 - top-level CLI error boundary
+        if os.environ.get("MC_DEBUG"):
+            raise
+        return report_error(f"{type(exc).__name__}: {exc}", bool(getattr(args, "json", False)), CLI_EXIT_ERROR)
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

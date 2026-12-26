@@ -10,7 +10,6 @@ import mezz.jei.api.recipe.IFocusGroup;
 import mezz.jei.api.recipe.RecipeType;
 import mezz.jei.api.recipe.category.IRecipeCategory;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
@@ -60,17 +59,8 @@ public class LuaCustomRecipeCategory implements IRecipeCategory<CustomJeiRegistr
 
     @NotNull
     private static ItemStack resolveIconStack(CustomJeiRegistry.CustomCategorySpec specToDraw) {
-        ItemStack iconStack = new ItemStack(Items.FURNACE);
-        String itemId = specToDraw.iconItemId();
-        if (itemId == null || itemId.isBlank()) {
-            return iconStack;
-        }
-        ResourceLocation itemLoc = ResourceLocation.tryParse(itemId);
-        if (itemLoc == null || !BuiltInRegistries.ITEM.containsKey(itemLoc)) {
-            return iconStack;
-        }
-        Item item = BuiltInRegistries.ITEM.get(itemLoc);
-        return new ItemStack(item);
+        Item item = JeiItemStackResolver.resolveItem(specToDraw.iconItemId());
+        return item != null ? new ItemStack(item) : new ItemStack(Items.FURNACE);
     }
 
     @Nullable

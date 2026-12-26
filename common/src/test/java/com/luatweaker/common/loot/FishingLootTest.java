@@ -6,42 +6,50 @@ import org.junit.jupiter.api.Test;
 
 import java.util.Map;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** Fishing categories must route to their own vanilla subtables. */
+/** Fishing loot is now injected additively without overwriting vanilla subtables. */
 class FishingLootTest {
 
-    private static Map<String, String> fishingFiles() {
+    private static final String MC = "minecraft";
+
+    @Test
+    void fishingLootLeavesDatapackSubtablesUntouched() {
         LootServiceImpl loot = new LootServiceImpl();
         loot.addFishingLoot("minecraft:cod", 0.5, "FISH");
         loot.addFishingLoot("minecraft:name_tag", 0.05, "TREASURE");
 
         DatapackServiceImpl datapack = new DatapackServiceImpl();
         new MinecraftLootProvider(loot, datapack).applyAll();
-        return datapack.getVirtualFiles();
+        Map<String, String> files = datapack.getVirtualFiles();
+
+        assertTrue(files.isEmpty(),
+                "additive fishing loot must not emit replacement datapack tables: " + files.keySet());
     }
 
     @Test
-    void fishEntriesRouteToTheFishSubtable() {
-        String fish = fishingFiles().get("data/minecraft/loot_table/gameplay/fishing/fish.json");
-
-        assertTrue(fish != null && fish.contains("\"name\":\"minecraft:cod\""),
-                "FISH entries belong in the fish subtable: " + fishingFiles().keySet());
+    void fishSubtableMapsToFishCategory() {
+        assertEquals("FISH", RuntimeLootPoolInjector.resolveFishingCategory(MC, "gameplay/fishing/fish"),
+                "vanilla fish subtable must map to FISH category");
     }
 
     @Test
-    void treasureEntriesRouteToTheTreasureSubtable() {
-        String treasure = fishingFiles().get("data/minecraft/loot_table/gameplay/fishing/treasure.json");
-
-        assertTrue(treasure != null && treasure.contains("\"name\":\"minecraft:name_tag\""),
-                "TREASURE entries belong in the treasure subtable: " + fishingFiles().keySet());
+    void junkSubtableMapsToJunkCategory() {
+        assertEquals("JUNK", RuntimeLootPoolInjector.resolveFishingCategory(MC, "gameplay/fishing/junk"),
+                "vanilla junk subtable must map to JUNK category");
     }
 
     @Test
-    void treasureSubtableCarriesItsRandomSequence() {
-        String treasure = fishingFiles().get("data/minecraft/loot_table/gameplay/fishing/treasure.json");
+    void treasureSubtableMapsToTreasureCategory() {
+        assertEquals("TREASURE", RuntimeLootPoolInjector.resolveFishingCategory(MC, "gameplay/fishing/treasure"),
+                "vanilla treasure subtable must map to TREASURE category");
+    }
 
-        assertTrue(treasure.contains("\"random_sequence\":\"minecraft:gameplay/fishing/treasure\""),
-                "subtable must carry its vanilla random_sequence: " + treasure);
+    @Test
+    void fishingRootRouterIsNotInjectedDirectly() {
+        assertNull(RuntimeLootPoolInjector.resolveFishingCategory(MC, "gameplay/fishing"),
+                "fishing root router must not match category pool injection");
     }
 }

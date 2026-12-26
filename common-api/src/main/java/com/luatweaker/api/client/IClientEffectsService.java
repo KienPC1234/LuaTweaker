@@ -7,13 +7,43 @@ import com.luatweaker.api.annotation.LuaDefault;
 @LuaDoc(description = "Service for client-side visual and audio effects.")
 public interface IClientEffectsService {
     @LuaDoc(
-        description = "Spawns a particle in the world on the client side. Only particles that are plain "
-                    + "ParticleOptions (flame, heart, end_rod, ...) can be spawned by id; dust/block/item "
-                    + "particles require options and are rejected with a warning.",
+        description = "Spawns a particle in the world on the client side. Supports plain particle ids "
+                    + "(flame, heart, end_rod, ...) and inline parameterized syntax such as "
+                    + "'dust #FF3300 1.5', 'block minecraft:stone', 'item minecraft:diamond', "
+                    + "'sculk_charge 0.5', 'shriek 10'.",
         params = {"particleId: ParticleId", "x: number", "y: number", "z: number",
                   "vx: number", "vy: number", "vz: number"}
     )
     void spawnParticle(String particleId, double x, double y, double z, @LuaDefault("0.0") double vx, @LuaDefault("0.0") double vy, @LuaDefault("0.0") double vz);
+
+    @LuaDoc(
+        description = "Spawns a batch of particles around (x, y, z) within spread box (dx, dy, dz) "
+                    + "with velocity scaled by speed. Count is clamped to 1..256.",
+        params = {"particleId: ParticleId", "x: number", "y: number", "z: number",
+                  "[count: integer]", "[dx: number]", "[dy: number]", "[dz: number]",
+                  "[speed: number]", "[force: boolean]"}
+    )
+    void spawnParticles(String particleId, double x, double y, double z,
+                        @LuaDefault("1") int count,
+                        @LuaDefault("0.0") double dx,
+                        @LuaDefault("0.0") double dy,
+                        @LuaDefault("0.0") double dz,
+                        @LuaDefault("0.0") double speed,
+                        @LuaDefault("false") boolean force);
+
+    @LuaDoc(
+        description = "Spawns a particle configured by an options table. Supported option keys: "
+                    + "color/hex (or r, g, b), fromColor, toColor, scale, block, item, roll, delay.",
+        params = {"particleId: ParticleId", "x: number", "y: number", "z: number",
+                  "[vx: number]", "[vy: number]", "[vz: number]",
+                  "[options: table]", "[force: boolean]"}
+    )
+    void spawnParticleOptions(String particleId, double x, double y, double z,
+                              @LuaDefault("0.0") double vx,
+                              @LuaDefault("0.0") double vy,
+                              @LuaDefault("0.0") double vz,
+                              @org.jetbrains.annotations.Nullable com.luatweaker.api.vm.ILuaTable options,
+                              @LuaDefault("false") boolean force);
 
     @LuaDoc(
         description = "Plays a non-positional (UI) sound. Returns a handle when loop=true (0 otherwise) "

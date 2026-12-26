@@ -12,10 +12,29 @@ final class WorldUtilityBinding {
 
     static void bindWorkspaceUtility(ILuaEngine engine, ILuaTable workspaceTable) {
         bindSetEnergy(engine, workspaceTable);
+        bindSetFluid(engine, workspaceTable);
         bindProduceEnergy(engine, workspaceTable);
         bindSetProgress(engine, workspaceTable);
         bindGetProgress(engine, workspaceTable);
         bindGetRedstoneSignal(engine, workspaceTable);
+        WorldPrimitivesBinding.bind(engine, workspaceTable);
+        WorldRedstoneBinding.bind(engine, workspaceTable);
+    }
+
+    // SetFluid([dim, ] x, y, z, fluidId, amount) or (pos, fluidId, amount) -> boolean
+    private static void bindSetFluid(ILuaEngine engine, ILuaTable workspaceTable) {
+        workspaceTable.rawset("SetFluid", args -> {
+            InteractionBindingSupport.CoordinateArgs pos =
+                    InteractionParse.readCoordinates(args, "World:SetFluid");
+            if (pos == null || pos.cursor() + 1 >= args.length) {
+                return engine.wrapBoolean(false);
+            }
+            String fluidId = args[pos.cursor()].isNil() ? "" : args[pos.cursor()].asString();
+            int amount = args[pos.cursor() + 1].asInt();
+            return engine.wrapBoolean(com.luatweaker.api.pal.Platform.getInteraction()
+                    .setFluid(pos.dimension(), pos.x(), pos.y(), pos.z(), fluidId, amount));
+        });
+        workspaceTable.rawset("setFluid", workspaceTable.rawget("SetFluid"));
     }
 
     private static Integer readTrailingInt(ILuaValue[] args, InteractionBindingSupport.CoordinateArgs pos) {

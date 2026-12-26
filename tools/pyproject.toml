@@ -1,0 +1,9 @@
+[project]
+name = "mc-inspect"
+version = "1.0.0"
+description = "Multi-Platform Minecraft & Modding Inspection Toolkit (standard library only)"
+requires-python = ">=3.9"
+dependencies = []
+
+[tool.uv]
+package = false

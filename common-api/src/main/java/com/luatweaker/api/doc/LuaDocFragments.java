@@ -52,6 +52,10 @@ public interface LuaDocFragments {
         public static final String X_NUMBER = "x: number";
         public static final String Y_NUMBER = "y: number";
         public static final String Z_NUMBER = "z: number";
+        public static final String X1_NUMBER = "x1: number";
+        public static final String Y1_NUMBER = "y1: number";
+        public static final String X2_NUMBER = "x2: number";
+        public static final String Y2_NUMBER = "y2: number";
         public static final String X_INTEGER = "x: integer";
         public static final String Y_INTEGER = "y: integer";
         public static final String WIDTH_NUMBER = "width: number";
@@ -59,6 +63,7 @@ public interface LuaDocFragments {
         public static final String WIDTH_INTEGER = "width: integer";
         public static final String HEIGHT_INTEGER = "height: integer";
         public static final String COLOR_INTEGER = "color: integer";
+        public static final String ARGB_COLOR_NUMBER = "argbColor: number";
         public static final String MIN_NUMBER = "min: number";
         public static final String MAX_NUMBER = "max: number";
         public static final String COLOR_NUMBER = "color: number";

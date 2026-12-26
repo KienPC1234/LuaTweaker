@@ -183,6 +183,18 @@ public interface IEntity {
     @LuaDoc(description = "Stores a typed persistent value (string, number or boolean; nil removes it). Other Lua types are rejected.", params = {LuaDocFragments.Common.KEY_STRING, "value: any"})
     default void setCustomData(@NotNull String key, @Nullable Object value) {}
 
+    @LuaDoc(description = "Returns true when key is present in the entity's persistent data.", params = {LuaDocFragments.Common.KEY_STRING}, returnType = LuaDocFragments.Types.BOOLEAN)
+    default boolean hasCustomData(@NotNull String key) { return getCustomData(key) != null; }
+
+    @LuaDoc(description = "Removes a key from the entity's persistent data and returns whether it existed.", params = {LuaDocFragments.Common.KEY_STRING}, returnType = LuaDocFragments.Types.BOOLEAN)
+    default boolean removeCustomData(@NotNull String key) { return false; }
+
+    @LuaDoc(description = "Returns a sorted list of all keys in the entity's persistent data.", returnType = "table")
+    default @NotNull java.util.List<String> getCustomDataKeys() { return java.util.List.of(); }
+
+    @LuaDoc(description = "Removes all keys from the entity's persistent data and returns how many were removed.", returnType = LuaDocFragments.Types.INTEGER)
+    default int clearCustomData() { return 0; }
+
     @LuaDoc(description = "Sets the maximum health attribute of the entity.", params = {"maxHealth: number"})
     default void setMaxHealth(float maxHealth) {}
 
@@ -223,6 +235,29 @@ public interface IEntity {
         returnType = LuaDocFragments.Types.BOOLEAN
     )
     default boolean removeAttributeModifier(String attributeId, String modifierId) { return false; }
+
+    @LuaDoc(
+        description = "Returns true when the named modifier is present on a Minecraft attribute.",
+        params = {LuaDocFragments.Content.ATTRIBUTE_ID, "modifierId: string"},
+        returnType = LuaDocFragments.Types.BOOLEAN
+    )
+    default boolean hasAttributeModifier(String attributeId, String modifierId) { return false; }
+
+    @LuaDoc(
+        description = "Returns every modifier attached to a Minecraft attribute as { {id, amount, operation}, ... }.",
+        params = {LuaDocFragments.Content.ATTRIBUTE_ID},
+        returnType = "table"
+    )
+    default @NotNull java.util.List<java.util.Map<String, Object>> getAttributeModifiers(String attributeId) {
+        return java.util.List.of();
+    }
+
+    @LuaDoc(
+        description = "Removes all modifiers from a Minecraft attribute and returns how many were removed.",
+        params = {LuaDocFragments.Content.ATTRIBUTE_ID},
+        returnType = LuaDocFragments.Types.INTEGER
+    )
+    default int clearAttributeModifiers(String attributeId) { return 0; }
 
     @LuaDoc(description = "Returns the current velocity (motion) of the entity.", returnType = LuaDocFragments.Types.NUMBER)
     default double getMotionX() { return 0; }
@@ -480,7 +515,10 @@ public interface IEntity {
     default boolean isNavigating() { return false; }
 
     @LuaDoc(description = "Sets the combat target entity for mob AI.", params = {"targetEntity: IEntity"})
-    default void setTarget(IEntity target) {}
+    default void setTarget(@Nullable IEntity target) {}
+
+    @LuaDoc(description = "Clears the current combat target entity for mob AI.")
+    default void clearTarget() { setTarget(null); }
 
     @LuaDoc(description = "Returns current combat target entity for mob AI.", returnType = "IEntity")
     default IEntity getTarget() { return null; }

@@ -626,20 +626,28 @@ public class CustomContainerBlockEntity extends BlockEntity implements Container
      * APIs. The engine never implements machine/pipe semantics itself - that is
      * Lua/addon territory.
      */
+    java.util.Map<String, Object> machineSnapshot(net.minecraft.core.BlockPos pos) {
+        return java.util.Map.of(
+                "X", pos.getX(), "Y", pos.getY(), "Z", pos.getZ(),
+                "Energy", energyStored, "EnergyCapacity", getEnergyCapacity(),
+                "FluidId", fluidId, "FluidAmount", fluidAmount, "FluidCapacity", getFluidCapacity(),
+                "Progress", progress);
+    }
+
     public static void machineTick(net.minecraft.world.level.Level level, net.minecraft.core.BlockPos pos,
                                    BlockState state, CustomContainerBlockEntity be) {
         if (level.isClientSide() || be.isRemoved()) {
+            return;
+        }
+        int interval = CustomContainerRegistry.TICK_INTERVALS.getOrDefault(state.getBlock(), 1);
+        if (interval > 1 && Math.floorMod(level.getGameTime(), interval) != 0) {
             return;
         }
         java.util.function.BiConsumer<Object, Object> handler = be.resolveSpec().tickHandler();
         if (handler == null) {
             return;
         }
-        java.util.Map<String, Object> data = java.util.Map.of(
-                "X", pos.getX(), "Y", pos.getY(), "Z", pos.getZ(),
-                "Energy", be.energyStored, "EnergyCapacity", be.getEnergyCapacity(),
-                "FluidId", be.fluidId, "FluidAmount", be.fluidAmount, "FluidCapacity", be.getFluidCapacity(),
-                "Progress", be.progress);
+        java.util.Map<String, Object> data = be.machineSnapshot(pos);
         com.luatweaker.common.util.CallbackFirewall.run(() -> handler.accept(data, null),
                 LogStage.SYSTEM, () -> "Failed Lua onTick handler at " + pos);
     }

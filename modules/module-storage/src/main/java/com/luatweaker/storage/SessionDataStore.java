@@ -58,4 +58,37 @@ final class SessionDataStore implements IRobloxStorageService.IDataStore {
     public void Flush() {
         // In-memory only; no disk I/O required.
     }
+
+    @Override
+    public boolean HasKey(String key) {
+        return sessionStore.containsKey(key);
+    }
+
+    @Override
+    public Object GetOrDefault(String key, Object defaultValue) {
+        Object value = sessionStore.get(key);
+        return value != null ? StorageBsonCodec.convertToJavaObject(engine, value) : defaultValue;
+    }
+
+    @Override
+    public boolean CompareAndSet(String key, Object expectedValue, Object newValue) {
+        Object expected = expectedValue == null ? null : StorageValueCodec.toStorableValue(key, expectedValue);
+        Object next = newValue == null ? null : StorageValueCodec.toStorableValue(key, newValue);
+        boolean[] updated = new boolean[1];
+        sessionStore.compute(key, (k, existing) -> {
+            if (java.util.Objects.equals(existing, expected)) {
+                updated[0] = true;
+                return next;
+            }
+            return existing;
+        });
+        return updated[0];
+    }
+
+    @Override
+    public int Clear() {
+        int removed = sessionStore.size();
+        sessionStore.clear();
+        return removed;
+    }
 }

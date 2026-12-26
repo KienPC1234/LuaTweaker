@@ -7,9 +7,13 @@ import org.junit.jupiter.api.Test;
 import java.util.Map;
 import java.util.function.Consumer;
 
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** Regression for loot files being written under a namespace the game never reads. */
+/**
+ * Verifies that explicit block overrides emit datapack JSON while additive mob, chest,
+ * and fishing entries leave vanilla loot tables untouched for runtime pool injection.
+ */
 class MinecraftLootProviderTest {
 
     private static Map<String, String> appliedFiles(Consumer<LootServiceImpl> setup) {
@@ -30,43 +34,39 @@ class MinecraftLootProviderTest {
     }
 
     @Test
-    void mobLootUsesTheGameNamespace() {
-        assertTrue(everyTableFiles().containsKey("data/minecraft/loot_table/entities/zombie.json"),
-                "mob loot must be emitted under data/minecraft: " + everyTableFiles().keySet());
+    void blockOverrideUsesTheGameNamespace() {
+        Map<String, String> files = everyTableFiles();
+        assertTrue(files.containsKey("data/minecraft/loot_table/blocks/stone.json"),
+                "block drop override must be emitted under data/minecraft: " + files.keySet());
     }
 
     @Test
-    void chestLootUsesTheGameNamespace() {
-        assertTrue(everyTableFiles().containsKey("data/minecraft/loot_table/chests/simple_dungeon.json"),
-                "chest loot must be emitted under data/minecraft: " + everyTableFiles().keySet());
+    void mobLootDoesNotOverwriteVanillaTable() {
+        Map<String, String> files = everyTableFiles();
+        assertFalse(files.containsKey("data/minecraft/loot_table/entities/zombie.json"),
+                "additive mob loot must not overwrite the vanilla entity table: " + files.keySet());
     }
 
     @Test
-    void blockLootUsesTheGameNamespace() {
-        assertTrue(everyTableFiles().containsKey("data/minecraft/loot_table/blocks/stone.json"),
-                "block loot must be emitted under data/minecraft: " + everyTableFiles().keySet());
+    void chestLootDoesNotOverwriteVanillaTable() {
+        Map<String, String> files = everyTableFiles();
+        assertFalse(files.containsKey("data/minecraft/loot_table/chests/simple_dungeon.json"),
+                "additive chest loot must not overwrite the vanilla chest table: " + files.keySet());
     }
 
     @Test
-    void fishingLootUsesTheFishSubtable() {
-        assertTrue(everyTableFiles().containsKey("data/minecraft/loot_table/gameplay/fishing/fish.json"),
-                "fishing loot must be emitted as the vanilla fish subtable, never by overwriting "
-                        + "the gameplay/fishing root router: " + everyTableFiles().keySet());
+    void fishingLootDoesNotOverwriteVanillaSubtable() {
+        Map<String, String> files = everyTableFiles();
+        assertFalse(files.containsKey("data/minecraft/loot_table/gameplay/fishing/fish.json"),
+                "additive fishing loot must not overwrite vanilla fishing subtables: " + files.keySet());
     }
 
     @Test
-    void fishingRootRouterStaysUntouched() {
-        assertTrue(everyTableFiles().keySet().stream().noneMatch(key -> key.endsWith("gameplay/fishing.json")),
-                "the vanilla fishing root router (weights/quality/open-water condition) must stay "
-                        + "untouched: " + everyTableFiles().keySet());
-    }
-
-    @Test
-    void keepsANonDefaultNamespace() {
+    void blockOverrideKeepsANonDefaultNamespace() {
         Map<String, String> files = appliedFiles(loot ->
-                loot.addMobDrop("examplemod:crystal_golem", "examplemod:shard", 1.0, 1, 1, 0));
+                loot.setBlockDrop("examplemod:crystal_ore", "examplemod:shard", 0, null));
 
-        assertTrue(files.containsKey("data/examplemod/loot_table/entities/crystal_golem.json"),
-                "a namespaced id must keep its namespace: " + files.keySet());
+        assertTrue(files.containsKey("data/examplemod/loot_table/blocks/crystal_ore.json"),
+                "a namespaced block override must keep its namespace: " + files.keySet());
     }
 }

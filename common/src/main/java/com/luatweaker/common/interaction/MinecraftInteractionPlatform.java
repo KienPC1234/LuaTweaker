@@ -344,6 +344,11 @@ public class MinecraftInteractionPlatform implements IPlatformInteraction {
     }
 
     @Override
+    public boolean setFluid(@NotNull String dimension, int x, int y, int z, @NotNull String fluidId, int amount) {
+        return MachineBlockOps.writeFluid(dimension, x, y, z, fluidId, amount);
+    }
+
+    @Override
     public int produceEnergy(@NotNull String dimension, int x, int y, int z, int amount) {
         return MachineBlockOps.produceEnergy(dimension, x, y, z, amount);
     }
@@ -474,6 +479,58 @@ public class MinecraftInteractionPlatform implements IPlatformInteraction {
     @Override
     public boolean setGameRule(@NotNull String ruleName, @NotNull Object value) {
         return GameRuleAccess.set(ruleName, value);
+    }
+
+    @Override
+    public boolean updateNeighbors(@NotNull String dimension, int x, int y, int z) {
+        return WorldPrimitivesOps.updateNeighbors(dimension, x, y, z);
+    }
+
+    @Override
+    public boolean setChunkForced(@NotNull String dimension, int chunkX, int chunkZ, boolean forced) {
+        return WorldPrimitivesOps.updateChunkForced(dimension, chunkX, chunkZ, forced);
+    }
+
+    @Override
+    public boolean scheduleBlockTick(@NotNull String dimension, int x, int y, int z, int delayTicks) {
+        return WorldPrimitivesOps.scheduleBlockTick(dimension, x, y, z, delayTicks);
+    }
+
+    @Override
+    public boolean createExplosion(@NotNull String dimension, double x, double y, double z,
+                                   float power, boolean causesFire, boolean breakBlocks) {
+        return WorldPrimitivesOps.createExplosion(dimension, x, y, z, power, causesFire, breakBlocks);
+    }
+
+    @Override
+    public boolean strikeLightning(@NotNull String dimension, double x, double y, double z, boolean visualOnly) {
+        return WorldPrimitivesOps.strikeLightning(dimension, x, y, z, visualOnly);
+    }
+
+    @Override
+    public boolean spawnItem(@NotNull String dimension, double x, double y, double z,
+                             @NotNull String itemId, int count, double vx, double vy, double vz) {
+        return WorldPrimitivesOps.spawnItem(dimension, x, y, z, itemId, count, vx, vy, vz);
+    }
+
+    @Override
+    public boolean updateComparatorOutput(@NotNull String dimension, int x, int y, int z) {
+        return WorldRedstoneOps.updateComparatorOutput(dimension, x, y, z);
+    }
+
+    @Override
+    public int getDirectSignal(@NotNull String dimension, int x, int y, int z, @Nullable String direction) {
+        return WorldRedstoneOps.getDirectSignal(dimension, x, y, z, direction);
+    }
+
+    @Override
+    public boolean hasNeighborSignal(@NotNull String dimension, int x, int y, int z) {
+        return WorldRedstoneOps.hasNeighborSignal(dimension, x, y, z);
+    }
+
+    @Override
+    public int getAnalogOutputSignal(@NotNull String dimension, int x, int y, int z) {
+        return WorldRedstoneOps.getAnalogOutputSignal(dimension, x, y, z);
     }
 }
 

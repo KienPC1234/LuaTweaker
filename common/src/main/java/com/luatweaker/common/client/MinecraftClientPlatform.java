@@ -6,173 +6,187 @@ import com.luatweaker.api.pal.IPlatformClient;
 import com.luatweaker.api.vm.ILuaEngine;
 import com.luatweaker.common.LuaTweakerCommon;
 import com.luatweaker.common.client.gui.imgui.ImGuiOverlayScreen;
-import com.luatweaker.common.sound.SoundHelper;
 import net.minecraft.client.Minecraft;
-import net.minecraft.core.particles.ParticleType;
+import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.sounds.SoundSource;
 
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.ThreadLocalRandom;
 
 public class MinecraftClientPlatform implements IPlatformClient {
     private static final String SYNC_TYPE_NULL = "null";
     private static final String SYNC_TYPE_BOOL = "bool";
     private static final String SYNC_TYPE_NUMBER = "num";
-    private static final long NO_SOUND_HANDLE = 0L;
     private static final float MIN_PROGRESS_BAR_EXPLICIT_WIDTH = 0.0f;
     private static final float AUTO_PROGRESS_BAR_WIDTH = -1.0f;
+    private static final int MAX_PARTICLE_BATCH = 256;
 
-
-    /**
-     * Safety cap for looping sounds. A script that starts a loop every tick would
-     * otherwise grow this map forever; the oldest handle is stopped and evicted.
-     */
-    private static final int MAX_TRACKED_LOOPING_SOUNDS = 256;
-
-    private final AtomicLong nextSoundHandle = new AtomicLong(1L);
-    private final Map<Long, LuaSoundInstance> loopingSounds = new ConcurrentHashMap<>();
-    private boolean capWarningLogged;
+    private final ClientSoundController soundController = new ClientSoundController();
 
     @Override
     public void spawnParticle(String particleId, double x, double y, double z, double vx, double vy, double vz) {
-        if (Minecraft.getInstance().level == null) {
-            return;
-        }
-        ResourceLocation location = parseParticleId(particleId);
-        if (location == null) {
-            return;
-        }
-        ParticleType<?> type = BuiltInRegistries.PARTICLE_TYPE.get(location);
-        if (!(type instanceof net.minecraft.core.particles.ParticleOptions options)) {
-            LuaTweakerLog.get().warn(LogStage.SYSTEM,
-                    "[Particle] '" + particleId + "' cannot be spawned by id because it needs"
-                            + " particle options (dust/block/item/vibration style particles)");
-            return;
-        }
-        Minecraft.getInstance().level.addParticle(options, x, y, z, vx, vy, vz);
+        spawnParticleOptions(particleId, x, y, z, vx, vy, vz, null, false);
     }
 
-    private static @org.jetbrains.annotations.Nullable ResourceLocation parseParticleId(String particleId) {
-        if (particleId == null || particleId.isBlank()) {
-            LuaTweakerLog.get().warn(LogStage.SYSTEM, "[Particle] empty particle id");
-            return null;
+    @Override
+    public void spawnParticleOptions(String particleId, double x, double y, double z,
+                                     double vx, double vy, double vz,
+                                     @org.jetbrains.annotations.Nullable com.luatweaker.api.vm.ILuaTable options,
+                                     boolean force) {
+        if (!isFiniteCoord(x, y, z) || !isFiniteCoord(vx, vy, vz)) {
+            LuaTweakerLog.get().warn(LogStage.SYSTEM, "[Particle] ignored non-finite coordinates for '" + particleId + "'");
+            return;
         }
-        String trimmed = particleId.trim();
-        ResourceLocation location = trimmed.contains(":")
-                ? ResourceLocation.tryParse(trimmed)
-                : ResourceLocation.tryParse("minecraft:" + trimmed);
-        if (location == null) {
-            LuaTweakerLog.get().warn(LogStage.SYSTEM, "[Particle] malformed particle id '" + particleId + "'");
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null) {
+            return;
         }
-        return location;
+        ParticleOptions resolved = ParticleOptionsResolver.resolve(particleId, options);
+        if (resolved == null) {
+            return;
+        }
+        mc.execute(() -> {
+            if (mc.level != null) {
+                mc.level.addParticle(resolved, force, x, y, z, vx, vy, vz);
+            }
+        });
+    }
+
+    @Override
+    public void spawnParticles(String particleId, double x, double y, double z,
+                               int count, double dx, double dy, double dz,
+                               double speed, boolean force) {
+        if (!isFiniteCoord(x, y, z) || !isFiniteCoord(dx, dy, dz) || !Double.isFinite(speed)) {
+            LuaTweakerLog.get().warn(LogStage.SYSTEM, "[Particle] ignored non-finite batch parameters for '" + particleId + "'");
+            return;
+        }
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null) {
+            return;
+        }
+        ParticleOptions resolved = ParticleOptionsResolver.resolve(particleId, null);
+        if (resolved == null) {
+            return;
+        }
+        int safeCount = Math.max(1, Math.min(MAX_PARTICLE_BATCH, count));
+        if (count > MAX_PARTICLE_BATCH) {
+            LuaTweakerLog.get().warn(LogStage.SYSTEM,
+                    "[Particle] clamped particle batch count from " + count + " to " + MAX_PARTICLE_BATCH);
+        }
+        mc.execute(() -> {
+            if (mc.level == null) {
+                return;
+            }
+            ThreadLocalRandom rng = ThreadLocalRandom.current();
+            for (int i = 0; i < safeCount; i++) {
+                double ox = x + (rng.nextGaussian() * dx);
+                double oy = y + (rng.nextGaussian() * dy);
+                double oz = z + (rng.nextGaussian() * dz);
+                double vx = rng.nextGaussian() * speed;
+                double vy = rng.nextGaussian() * speed;
+                double vz = rng.nextGaussian() * speed;
+                mc.level.addParticle(resolved, force, ox, oy, oz, vx, vy, vz);
+            }
+        });
+    }
+
+    private static boolean isFiniteCoord(double a, double b, double c) {
+        return Double.isFinite(a) && Double.isFinite(b) && Double.isFinite(c);
     }
 
     @Override
     public long playSound(String soundId, double volume, double pitch, String source, boolean loop) {
-        return startSound(soundId, null, volume, pitch, source, loop, SoundSource.MASTER);
+        return soundController.playSound(soundId, volume, pitch, source, loop);
     }
 
     @Override
     public long playSoundAt(String soundId, double x, double y, double z,
                             double volume, double pitch, String source, boolean loop) {
-        return startSound(soundId, new double[] {x, y, z}, volume, pitch, source, loop, SoundSource.NEUTRAL);
+        return soundController.playSoundAt(soundId, x, y, z, volume, pitch, source, loop);
     }
 
-    private long startSound(String soundId, double[] position, double volume, double pitch,
-                            String source, boolean loop, SoundSource fallbackSource) {
-        ResourceLocation location = SoundHelper.parseId(soundId);
-        if (location == null) {
-            return 0L;
-        }
-        SoundSource category = SoundHelper.parseSource(source, fallbackSource);
-        float safeVolume = SoundHelper.volume(volume);
-        float safePitch = SoundHelper.pitch(pitch);
-        LuaSoundInstance instance = position == null
-                ? LuaSoundInstance.uiSound(location, category, safeVolume, safePitch, loop)
-                : LuaSoundInstance.world(location, category, safeVolume, safePitch, loop,
-                        position[0], position[1], position[2]);
-
-        Minecraft mc = Minecraft.getInstance();
-        // When already on the client thread, validate the sound event before
-        // minting a looping handle so Lua never receives a dead handle.
-        if (mc.isSameThread() && mc.getSoundManager().getSoundEvent(location) == null) {
-            LuaTweakerLog.get().warn(LogStage.SYSTEM,
-                    "[Sound] no sounds.json entry for '" + soundId + "'");
-            return NO_SOUND_HANDLE;
-        }
-
-        long handle = loop ? registerLooping(instance) : NO_SOUND_HANDLE;
-
-        // SoundManager is client-thread only; execute() runs inline on that thread and
-        // is queued when Lua runs on the integrated server thread.
-        mc.execute(() -> {
-            if (mc.getSoundManager().getSoundEvent(location) == null) {
-                LuaTweakerLog.get().warn(LogStage.SYSTEM,
-                        "[Sound] no sounds.json entry for '" + soundId + "'");
-                if (handle != NO_SOUND_HANDLE) {
-                    loopingSounds.remove(handle);
-                }
-                return;
-            }
-            mc.getSoundManager().play(instance);
-        });
-        return handle;
-    }
-
-    private long registerLooping(LuaSoundInstance instance) {
-        if (loopingSounds.size() >= MAX_TRACKED_LOOPING_SOUNDS) {
-            Long oldest = loopingSounds.keySet().stream().min(Long::compare).orElse(null);
-            if (oldest != null) {
-                stopSound(oldest);
-            }
-            if (!capWarningLogged) {
-                capWarningLogged = true;
-                LuaTweakerLog.get().warn(LogStage.SYSTEM,
-                        "[Sound] more than " + MAX_TRACKED_LOOPING_SOUNDS
-                                + " looping sounds: stopping the oldest handle (call StopSound when done)");
-            }
-        }
-        long handle = nextSoundHandle.getAndIncrement();
-        loopingSounds.put(handle, instance);
-        return handle;
+    @Override
+    public long playSoundDelayed(String soundId, int delayTicks,
+                                 double volume, double pitch, String source, boolean loop) {
+        return soundController.playSoundDelayed(soundId, delayTicks, volume, pitch, source, loop);
     }
 
     @Override
     public boolean stopSound(long handle) {
-        LuaSoundInstance instance = loopingSounds.remove(handle);
-        if (instance == null) {
-            return false;
-        }
-        Minecraft.getInstance().execute(() -> Minecraft.getInstance().getSoundManager().stop(instance));
-        return true;
+        return soundController.stopSound(handle);
     }
 
     @Override
     public void stopSounds(String soundId, String source) {
-        ResourceLocation location = SoundHelper.parseId(soundId);
-        if (location == null) {
-            return;
-        }
-        SoundSource category = SoundHelper.parseSource(source, SoundSource.MASTER);
-        loopingSounds.values().removeIf(sound ->
-                sound.getLocation().equals(location) && sound.getSource() == category);
-        Minecraft.getInstance().execute(() -> Minecraft.getInstance().getSoundManager().stop(location, category));
+        soundController.stopSounds(soundId, source);
     }
 
     @Override
     public int stopAllSounds() {
-        int dropped = loopingSounds.size();
-        loopingSounds.clear();
-        Minecraft.getInstance().execute(() -> Minecraft.getInstance().getSoundManager().stop());
-        return dropped;
+        return soundController.stopAllSounds();
     }
 
     @Override
     public int getActiveSoundCount() {
-        return loopingSounds.size();
+        return soundController.getActiveSoundCount();
+    }
+
+    @Override
+    public boolean isSoundPlaying(long handle) {
+        return soundController.isSoundPlaying(handle);
+    }
+
+    @Override
+    @org.jetbrains.annotations.NotNull
+    public Map<String, Object> getSoundInfo(long handle) {
+        return soundController.getSoundInfo(handle);
+    }
+
+    @Override
+    public boolean updateSoundVolume(long handle, double volume) {
+        return soundController.updateSoundVolume(handle, volume);
+    }
+
+    @Override
+    public boolean updateSoundPitch(long handle, double pitch) {
+        return soundController.updateSoundPitch(handle, pitch);
+    }
+
+    @Override
+    public boolean updateSoundPosition(long handle, double x, double y, double z) {
+        return soundController.updateSoundPosition(handle, x, y, z);
+    }
+
+    @Override
+    public void pauseAllSounds() {
+        soundController.pauseAllSounds();
+    }
+
+    @Override
+    public void resumeAllSounds() {
+        soundController.resumeAllSounds();
+    }
+
+    @Override
+    public double getSoundCategoryVolume(String source) {
+        return soundController.getSoundCategoryVolume(source);
+    }
+
+    @Override
+    public boolean updateSoundCategoryVolume(String source, double volume) {
+        return soundController.updateSoundCategoryVolume(source, volume);
+    }
+
+    @Override
+    public boolean hasSound(String soundId) {
+        return soundController.hasSound(soundId);
+    }
+
+    @Override
+    @org.jetbrains.annotations.NotNull
+    public java.util.List<String> getAvailableSounds() {
+        return soundController.getAvailableSounds();
     }
 
     @Override
@@ -346,6 +360,10 @@ public class MinecraftClientPlatform implements IPlatformClient {
     private int imguiItemWidthDepth;
     private int imguiDragSourceDepth;
     private int imguiDragTargetDepth;
+    private int imguiIdDepth;
+    private int imguiGroupDepth;
+    private int imguiStyleVarDepth;
+    private int imguiClipRectDepth;
     private boolean imguiFrameHadWindow;
     private boolean imguiLastWantCaptureMouse;
     private boolean imguiLastWantCaptureKeyboard;
@@ -377,6 +395,8 @@ public class MinecraftClientPlatform implements IPlatformClient {
     private final Map<String, Integer> imguiTableColumnFlagCache = boundedImGuiCache();
     private final Map<String, Integer> imguiInputFlagCache = boundedImGuiCache();
     private final Map<String, Integer> imguiColorCache = boundedImGuiCache();
+    private final Map<String, Integer> imguiStyleVarFloatCache = boundedImGuiCache();
+    private final Map<String, Integer> imguiStyleVarVec2Cache = boundedImGuiCache();
 
     private static Map<String, Integer> boundedImGuiCache() {
         return new java.util.LinkedHashMap<>(64, 0.75f, true) {
@@ -502,11 +522,20 @@ public class MinecraftClientPlatform implements IPlatformClient {
                 "a drag source", false);
         drainImGuiStack(() -> imguiDragTargetDepth > 0, () -> imguiDragTargetDepth--, imgui.ImGui::endDragDropTarget,
                 "a drag target", false);
+        drainImGuiStack(() -> imguiClipRectDepth > 0, () -> imguiClipRectDepth--,
+                () -> imgui.ImGui.getWindowDrawList().popClipRect(), "a clip rect", false);
+        drainImGuiStack(() -> imguiStyleVarDepth > 0, () -> imguiStyleVarDepth--,
+                () -> imgui.ImGui.popStyleVar(1), "a style var", false);
+        drainImGuiStack(() -> imguiGroupDepth > 0, () -> imguiGroupDepth--, imgui.ImGui::endGroup,
+                "a group", false);
+        drainImGuiStack(() -> imguiIdDepth > 0, () -> imguiIdDepth--, imgui.ImGui::popID,
+                "an id scope", false);
         // Counters never go negative, so "any leaked" is just a non-zero sum of
         // the pre-drain snapshots and the stacks that only drain (never open).
         int leakedTotal = leakedWindows + leakedChildren + leakedTables + leakedTabBars
                 + leakedMenus + leakedPopups + imguiDisabledDepth + imguiTooltipDepth
-                + imguiItemWidthDepth + imguiDragSourceDepth + imguiDragTargetDepth;
+                + imguiItemWidthDepth + imguiDragSourceDepth + imguiDragTargetDepth
+                + imguiClipRectDepth + imguiStyleVarDepth + imguiGroupDepth + imguiIdDepth;
         if (leakedTotal > 0) {
             LuaTweakerLog.get().warn(LogStage.SYSTEM,
                     "[ImGui] unbalanced Begin/End detected (" + leakedWindows + " window(s), "
@@ -908,8 +937,16 @@ public class MinecraftClientPlatform implements IPlatformClient {
     @Override
     public boolean imguiItemIcon(String itemId, int sizePx, int count) {
         requireImGuiFrame("ItemIcon");
-        boolean clicked = imgui.ImGui.invisibleButton("##lt_item_" + itemId + "_" + sizePx, sizePx, sizePx);
-        imgui.ImVec2 min = imgui.ImGui.getItemRectMin();
+        int slotIndex = pendingImGuiItems.size();
+        imgui.ImGui.pushID(slotIndex);
+        boolean clicked;
+        imgui.ImVec2 min;
+        try {
+            clicked = imgui.ImGui.invisibleButton("##lt_item_" + itemId + "_" + sizePx, sizePx, sizePx);
+            min = imgui.ImGui.getItemRectMin();
+        } finally {
+            imgui.ImGui.popID();
+        }
         pendingImGuiItems.add(new PendingImGuiItem(itemId, (int) min.x, (int) min.y, sizePx, count));
         return clicked;
     }
@@ -1734,6 +1771,233 @@ public class MinecraftClientPlatform implements IPlatformClient {
     public double imguiGetWindowHeight() {
         requireImGuiFrame("GetWindowHeight");
         return imgui.ImGui.getWindowHeight();
+    }
+
+    @Override
+    public void imguiPushId(String id) {
+        requireImGuiFrame("PushId");
+        imgui.ImGui.pushID(id == null ? "" : id);
+        imguiIdDepth++;
+    }
+
+    @Override
+    public void imguiPopId() {
+        requireImGuiFrame("PopId");
+        if (imguiIdDepth <= 0) {
+            LuaTweakerLog.get().warn(LogStage.SYSTEM,
+                    "[ImGui] PopId() with no open id scope; call ignored.");
+            return;
+        }
+        imguiIdDepth--;
+        imgui.ImGui.popID();
+    }
+
+    @Override
+    public void imguiBeginGroup() {
+        requireImGuiFrame("BeginGroup");
+        imgui.ImGui.beginGroup();
+        imguiGroupDepth++;
+    }
+
+    @Override
+    public void imguiEndGroup() {
+        requireImGuiFrame("EndGroup");
+        if (imguiGroupDepth <= 0) {
+            LuaTweakerLog.get().warn(LogStage.SYSTEM,
+                    "[ImGui] EndGroup() with no open group; call ignored.");
+            return;
+        }
+        imguiGroupDepth--;
+        imgui.ImGui.endGroup();
+    }
+
+    @Override
+    public void imguiPushStyleVar(String varName, float value) {
+        requireImGuiFrame("PushStyleVar");
+        int styleVar = cachedFlags(imguiStyleVarFloatCache, varName, ImGuiDrawHelper::parseStyleVarFloat);
+        imgui.ImGui.pushStyleVar(styleVar, value);
+        imguiStyleVarDepth++;
+    }
+
+    @Override
+    public void imguiPushStyleVarVec2(String varName, float x, float y) {
+        requireImGuiFrame("PushStyleVarVec2");
+        int styleVar = cachedFlags(imguiStyleVarVec2Cache, varName, ImGuiDrawHelper::parseStyleVarVec2);
+        imgui.ImGui.pushStyleVar(styleVar, x, y);
+        imguiStyleVarDepth++;
+    }
+
+    @Override
+    public void imguiPopStyleVar(int count) {
+        requireImGuiFrame("PopStyleVar");
+        int safeCount = Math.min(Math.max(1, count), imguiStyleVarDepth);
+        if (safeCount <= 0) {
+            LuaTweakerLog.get().warn(LogStage.SYSTEM,
+                    "[ImGui] PopStyleVar() with no pushed style var; call ignored.");
+            return;
+        }
+        imguiStyleVarDepth -= safeCount;
+        imgui.ImGui.popStyleVar(safeCount);
+    }
+
+    @Override
+    public void imguiSetNextWindowBgAlpha(float alpha) {
+        requireImGuiFrame("SetNextWindowBgAlpha");
+        imgui.ImGui.setNextWindowBgAlpha(Math.max(0.0f, Math.min(1.0f, alpha)));
+    }
+
+    @Override
+    public void imguiSetWindowFontScale(float scale) {
+        requireImGuiFrame("SetWindowFontScale");
+        imgui.ImGui.setWindowFontScale(Math.max(0.1f, scale));
+    }
+
+    @Override
+    public java.util.List<Double> imguiGetContentRegionAvail() {
+        requireImGuiFrame("GetContentRegionAvail");
+        return java.util.List.of(
+                (double) imgui.ImGui.getContentRegionAvailX(),
+                (double) imgui.ImGui.getContentRegionAvailY());
+    }
+
+    @Override
+    public java.util.List<Double> imguiGetDisplaySize() {
+        requireImGuiFrame("GetDisplaySize");
+        return java.util.List.of(
+                (double) imgui.ImGui.getIO().getDisplaySizeX(),
+                (double) imgui.ImGui.getIO().getDisplaySizeY());
+    }
+
+    @Override
+    public double imguiGetGuiScale() {
+        com.mojang.blaze3d.platform.Window window = Minecraft.getInstance().getWindow();
+        return window != null ? window.getGuiScale() : 1.0;
+    }
+
+    @Override
+    public java.util.List<Double> imguiGetItemRectMin() {
+        requireImGuiFrame("GetItemRectMin");
+        return java.util.List.of(
+                (double) imgui.ImGui.getItemRectMinX(),
+                (double) imgui.ImGui.getItemRectMinY());
+    }
+
+    @Override
+    public java.util.List<Double> imguiGetItemRectMax() {
+        requireImGuiFrame("GetItemRectMax");
+        return java.util.List.of(
+                (double) imgui.ImGui.getItemRectMaxX(),
+                (double) imgui.ImGui.getItemRectMaxY());
+    }
+
+    @Override
+    public boolean imguiIsMouseClicked(int button) {
+        requireImGuiFrame("IsMouseClicked");
+        return imgui.ImGui.isMouseClicked(button);
+    }
+
+    @Override
+    public boolean imguiIsMouseDown(int button) {
+        requireImGuiFrame("IsMouseDown");
+        return imgui.ImGui.isMouseDown(button);
+    }
+
+    @Override
+    public boolean imguiIsMouseDragging(int button) {
+        requireImGuiFrame("IsMouseDragging");
+        return imgui.ImGui.isMouseDragging(button);
+    }
+
+    @Override
+    public double imguiGetMouseWheel() {
+        requireImGuiFrame("GetMouseWheel");
+        return imgui.ImGui.getIO().getMouseWheel();
+    }
+
+    @Override
+    public boolean imguiIsKeyPressed(int keyCode) {
+        requireImGuiFrame("IsKeyPressed");
+        return imgui.ImGui.isKeyPressed(keyCode);
+    }
+
+    @Override
+    public boolean imguiIsKeyDown(int keyCode) {
+        requireImGuiFrame("IsKeyDown");
+        return imgui.ImGui.isKeyDown(keyCode);
+    }
+
+    @Override
+    public String imguiGetClipboardText() {
+        requireImGuiFrame("GetClipboardText");
+        String text = imgui.ImGui.getClipboardText();
+        return text == null ? "" : text;
+    }
+
+    @Override
+    public void imguiSetClipboardText(String text) {
+        requireImGuiFrame("SetClipboardText");
+        imgui.ImGui.setClipboardText(text == null ? "" : text);
+    }
+
+    @Override
+    public void imguiDrawLine(float x1, float y1, float x2, float y2, int argb, float thickness) {
+        requireImGuiFrame("DrawLine");
+        imgui.ImGui.getWindowDrawList().addLine(
+                x1, y1, x2, y2, ImGuiDrawHelper.argbToImGuiAbgr(argb), thickness);
+    }
+
+    @Override
+    public void imguiDrawRect(float x1, float y1, float x2, float y2, int argb, float rounding, float thickness) {
+        requireImGuiFrame("DrawRect");
+        imgui.ImGui.getWindowDrawList().addRect(
+                x1, y1, x2, y2, ImGuiDrawHelper.argbToImGuiAbgr(argb), rounding, 0, thickness);
+    }
+
+    @Override
+    public void imguiDrawRectFilled(float x1, float y1, float x2, float y2, int argb, float rounding) {
+        requireImGuiFrame("DrawRectFilled");
+        imgui.ImGui.getWindowDrawList().addRectFilled(
+                x1, y1, x2, y2, ImGuiDrawHelper.argbToImGuiAbgr(argb), rounding);
+    }
+
+    @Override
+    public void imguiDrawCircle(float cx, float cy, float radius, int argb, int segments, float thickness) {
+        requireImGuiFrame("DrawCircle");
+        imgui.ImGui.getWindowDrawList().addCircle(
+                cx, cy, radius, ImGuiDrawHelper.argbToImGuiAbgr(argb), segments, thickness);
+    }
+
+    @Override
+    public void imguiDrawCircleFilled(float cx, float cy, float radius, int argb, int segments) {
+        requireImGuiFrame("DrawCircleFilled");
+        imgui.ImGui.getWindowDrawList().addCircleFilled(
+                cx, cy, radius, ImGuiDrawHelper.argbToImGuiAbgr(argb), segments);
+    }
+
+    @Override
+    public void imguiDrawText(float x, float y, int argb, String text) {
+        requireImGuiFrame("DrawText");
+        imgui.ImGui.getWindowDrawList().addText(
+                x, y, ImGuiDrawHelper.argbToImGuiAbgr(argb), text == null ? "" : text);
+    }
+
+    @Override
+    public void imguiPushClipRect(float x1, float y1, float x2, float y2) {
+        requireImGuiFrame("PushClipRect");
+        imgui.ImGui.getWindowDrawList().pushClipRect(x1, y1, x2, y2, true);
+        imguiClipRectDepth++;
+    }
+
+    @Override
+    public void imguiPopClipRect() {
+        requireImGuiFrame("PopClipRect");
+        if (imguiClipRectDepth <= 0) {
+            LuaTweakerLog.get().warn(LogStage.SYSTEM,
+                    "[ImGui] PopClipRect() with no open clip rect; call ignored.");
+            return;
+        }
+        imguiClipRectDepth--;
+        imgui.ImGui.getWindowDrawList().popClipRect();
     }
 
     @Override

@@ -44,7 +44,7 @@ public class TweenServiceImpl implements ITweenService {
             return engine.nilValue();
         });
         
-        // Add a stub for Completed signal so user can listen to it
+        // Attach Signal.new() as Completed when the Signal global is available.
         ILuaValue signalClass = engine.getGlobalEnvironment().rawget("Signal");
         if (signalClass != null && signalClass.isTable()) {
             ILuaValue newSignalFn = signalClass.asTable().rawget("new");

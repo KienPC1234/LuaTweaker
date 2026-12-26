@@ -46,7 +46,7 @@ class LuaRuntimeReloaderTest {
         File luaDir = new File(tempRoot, "luamods");
         writeTestMod(luaDir, """
                 local Loot = require("LuaTweaker.Loot")
-                Loot:AddChestLoot("minecraft:chests/simple_dungeon", "minecraft:emerald", 0.5, 1, 2)
+                Loot:SetBlockDrop("minecraft:sand", "minecraft:emerald", 0, nil)
                 """, "v1");
 
         ContentServiceImpl content = new ContentServiceImpl();
@@ -56,9 +56,9 @@ class LuaRuntimeReloaderTest {
 
         File stubFile = new File(luaDir, ".luatweaker/stubs/luatweaker-api.lua");
         boolean hasLootJson = datapack.getVirtualFiles()
-                .containsKey("data/minecraft/loot_table/chests/simple_dungeon.json");
+                .containsKey("data/minecraft/loot_table/blocks/sand.json");
         assertTrue(hasLootJson && stubFile.isFile() && stubFile.length() > 0,
-                "startup finalization must materialize loot tables and export EmmyLua stubs");
+                "startup finalization must materialize block loot overrides and export EmmyLua stubs");
     }
 
     @Test
@@ -103,13 +103,13 @@ class LuaRuntimeReloaderTest {
 
         writeTestMod(luaDir, """
                 local Loot = require("LuaTweaker.Loot")
-                Loot:AddMobDrop("minecraft:skeleton", "minecraft:diamond", 1.0, 1, 1, 0)
+                Loot:SetBlockDrop("minecraft:gravel", "minecraft:diamond", 0, nil)
                 """, "v2");
         LuaRuntimeReloader.loadOrReload(tempRoot, luaDir, false, content, datapack, false);
 
         assertEquals(Boolean.TRUE,
-                datapack.getVirtualFiles().containsKey("data/minecraft/loot_table/entities/skeleton.json"),
-                "hot-reload must materialize newly added virtual datapack loot tables");
+                datapack.getVirtualFiles().containsKey("data/minecraft/loot_table/blocks/gravel.json"),
+                "hot-reload must materialize newly added virtual datapack block loot overrides");
     }
 
     private static void writeTestMod(File luaDir, String serverScript, String version) throws IOException {

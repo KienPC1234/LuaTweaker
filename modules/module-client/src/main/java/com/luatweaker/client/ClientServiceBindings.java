@@ -2,6 +2,8 @@ package com.luatweaker.client;
 
 import com.luatweaker.api.client.ICameraService;
 import com.luatweaker.api.client.IClientEffectsService;
+import com.luatweaker.api.client.ISoundRegistryService;
+import com.luatweaker.api.client.ISoundService;
 import com.luatweaker.api.client.ITweenService;
 import com.luatweaker.api.vm.ILuaEngine;
 import com.luatweaker.core.bind.LuaBinder;
@@ -22,6 +24,10 @@ final class ClientServiceBindings {
         StubCatalog.register("Camera", ICameraService.class);
         LuaBinder.bind(engine, "ClientEffects", new ClientEffectsServiceImpl(), IClientEffectsService.class);
         StubCatalog.register("ClientEffects", IClientEffectsService.class);
+        LuaBinder.bind(engine, "Sound", new SoundServiceImpl(), ISoundService.class);
+        StubCatalog.register("Sound", ISoundService.class);
+        LuaBinder.bind(engine, "SoundRegistry", new SoundRegistryServiceImpl(), ISoundRegistryService.class);
+        StubCatalog.register("SoundRegistry", ISoundRegistryService.class);
         LuaBinder.bind(engine, "TweenService", new TweenServiceImpl(engine), ITweenService.class);
         StubCatalog.register("TweenService", ITweenService.class);
     }

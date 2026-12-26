@@ -75,4 +75,45 @@ final class WorldDataStore implements IRobloxStorageService.IDataStore {
     public void Flush() {
         flushNow.run();
     }
+
+    @Override
+    public boolean HasKey(String key) {
+        return worldStore.containsKey(key);
+    }
+
+    @Override
+    public Object GetOrDefault(String key, Object defaultValue) {
+        Object value = worldStore.get(key);
+        return value != null ? StorageBsonCodec.convertToJavaObject(engine, value) : defaultValue;
+    }
+
+    @Override
+    public boolean CompareAndSet(String key, Object expectedValue, Object newValue) {
+        Object expected = expectedValue == null ? null : StorageValueCodec.toStorableValue(key, expectedValue);
+        Object next = newValue == null ? null : StorageValueCodec.toStorableValue(key, newValue);
+        boolean[] updated = new boolean[1];
+        worldStore.compute(key, (k, existing) -> {
+            if (java.util.Objects.equals(existing, expected)) {
+                updated[0] = true;
+                return next;
+            }
+            return existing;
+        });
+        if (updated[0]) {
+            worldDirty.set(true);
+            scheduleFlush.run();
+        }
+        return updated[0];
+    }
+
+    @Override
+    public int Clear() {
+        int removed = worldStore.size();
+        if (removed > 0) {
+            worldStore.clear();
+            worldDirty.set(true);
+            scheduleFlush.run();
+        }
+        return removed;
+    }
 }

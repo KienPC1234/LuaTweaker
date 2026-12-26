@@ -923,4 +923,220 @@ protected static final String LABEL_INPUT = "input";
         IPlatformClient client = clientOrNull();
         return client != null ? client.imguiGetWindowHeight() : 0.0;
     }
+
+    @Override
+    public void pushId(String id) {
+        IPlatformClient client = clientOrNull();
+        if (client != null) {
+            client.imguiPushId(id == null ? "" : id);
+        }
+    }
+
+    @Override
+    public void popId() {
+        IPlatformClient client = clientOrNull();
+        if (client != null) {
+            client.imguiPopId();
+        }
+    }
+
+    @Override
+    public void beginGroup() {
+        IPlatformClient client = clientOrNull();
+        if (client != null) {
+            client.imguiBeginGroup();
+        }
+    }
+
+    @Override
+    public void endGroup() {
+        IPlatformClient client = clientOrNull();
+        if (client != null) {
+            client.imguiEndGroup();
+        }
+    }
+
+    @Override
+    public void pushStyleVar(String varName, double value) {
+        IPlatformClient client = clientOrNull();
+        if (client != null) {
+            client.imguiPushStyleVar(varName, (float) value);
+        }
+    }
+
+    @Override
+    public void pushStyleVarVec2(String varName, double x, double y) {
+        IPlatformClient client = clientOrNull();
+        if (client != null) {
+            client.imguiPushStyleVarVec2(varName, (float) x, (float) y);
+        }
+    }
+
+    @Override
+    public void popStyleVar(int count) {
+        IPlatformClient client = clientOrNull();
+        if (client != null) {
+            client.imguiPopStyleVar(Math.max(1, count));
+        }
+    }
+
+    @Override
+    public void setNextWindowBgAlpha(double alpha) {
+        IPlatformClient client = clientOrNull();
+        if (client != null) {
+            client.imguiSetNextWindowBgAlpha((float) alpha);
+        }
+    }
+
+    @Override
+    public void setWindowFontScale(double scale) {
+        IPlatformClient client = clientOrNull();
+        if (client != null) {
+            client.imguiSetWindowFontScale((float) scale);
+        }
+    }
+
+    @Override
+    public List<Double> getContentRegionAvail() {
+        IPlatformClient client = clientOrNull();
+        return client != null ? client.imguiGetContentRegionAvail() : List.of(0.0, 0.0);
+    }
+
+    @Override
+    public List<Double> getDisplaySize() {
+        IPlatformClient client = clientOrNull();
+        return client != null ? client.imguiGetDisplaySize() : List.of(0.0, 0.0);
+    }
+
+    @Override
+    public double getGuiScale() {
+        IPlatformClient client = clientOrNull();
+        return client != null ? client.imguiGetGuiScale() : 1.0;
+    }
+
+    @Override
+    public List<Double> getItemRectMin() {
+        IPlatformClient client = clientOrNull();
+        return client != null ? client.imguiGetItemRectMin() : List.of(0.0, 0.0);
+    }
+
+    @Override
+    public List<Double> getItemRectMax() {
+        IPlatformClient client = clientOrNull();
+        return client != null ? client.imguiGetItemRectMax() : List.of(0.0, 0.0);
+    }
+
+    @Override
+    public boolean isMouseClicked(int button) {
+        IPlatformClient client = clientOrNull();
+        return client != null && client.imguiIsMouseClicked(button);
+    }
+
+    @Override
+    public boolean isMouseDown(int button) {
+        IPlatformClient client = clientOrNull();
+        return client != null && client.imguiIsMouseDown(button);
+    }
+
+    @Override
+    public boolean isMouseDragging(int button) {
+        IPlatformClient client = clientOrNull();
+        return client != null && client.imguiIsMouseDragging(button);
+    }
+
+    @Override
+    public double getMouseWheel() {
+        IPlatformClient client = clientOrNull();
+        return client != null ? client.imguiGetMouseWheel() : 0.0;
+    }
+
+    @Override
+    public boolean isKeyPressed(int keyCode) {
+        IPlatformClient client = clientOrNull();
+        return client != null && client.imguiIsKeyPressed(keyCode);
+    }
+
+    @Override
+    public boolean isKeyDown(int keyCode) {
+        IPlatformClient client = clientOrNull();
+        return client != null && client.imguiIsKeyDown(keyCode);
+    }
+
+    @Override
+    public String getClipboardText() {
+        IPlatformClient client = clientOrNull();
+        return client != null ? client.imguiGetClipboardText() : "";
+    }
+
+    @Override
+    public void setClipboardText(String text) {
+        IPlatformClient client = clientOrNull();
+        if (client != null) {
+            client.imguiSetClipboardText(text == null ? "" : text);
+        }
+    }
+
+    @Override
+    public void drawLine(double x1, double y1, double x2, double y2, int argbColor, double thickness) {
+        IPlatformClient client = clientOrNull();
+        if (client != null) {
+            client.imguiDrawLine((float) x1, (float) y1, (float) x2, (float) y2, argbColor, (float) thickness);
+        }
+    }
+
+    @Override
+    public void drawRect(double x1, double y1, double x2, double y2, int argbColor, double rounding, double thickness) {
+        IPlatformClient client = clientOrNull();
+        if (client != null) {
+            client.imguiDrawRect((float) x1, (float) y1, (float) x2, (float) y2, argbColor, (float) rounding, (float) thickness);
+        }
+    }
+
+    @Override
+    public void drawRectFilled(double x1, double y1, double x2, double y2, int argbColor, double rounding) {
+        IPlatformClient client = clientOrNull();
+        if (client != null) {
+            client.imguiDrawRectFilled((float) x1, (float) y1, (float) x2, (float) y2, argbColor, (float) rounding);
+        }
+    }
+
+    @Override
+    public void drawCircle(double cx, double cy, double radius, int argbColor, int segments, double thickness) {
+        IPlatformClient client = clientOrNull();
+        if (client != null) {
+            client.imguiDrawCircle((float) cx, (float) cy, (float) radius, argbColor, Math.max(0, segments), (float) thickness);
+        }
+    }
+
+    @Override
+    public void drawCircleFilled(double cx, double cy, double radius, int argbColor, int segments) {
+        IPlatformClient client = clientOrNull();
+        if (client != null) {
+            client.imguiDrawCircleFilled((float) cx, (float) cy, (float) radius, argbColor, Math.max(0, segments));
+        }
+    }
+
+    @Override
+    public void drawText(double x, double y, int argbColor, String text) {
+        IPlatformClient client = clientOrNull();
+        if (client != null) {
+            client.imguiDrawText((float) x, (float) y, argbColor, text == null ? "" : text);
+        }
+    }
+
+    @Override
+    public void pushClipRect(double x1, double y1, double x2, double y2) {
+        IPlatformClient client = clientOrNull();
+        if (client != null) {
+            client.imguiPushClipRect((float) x1, (float) y1, (float) x2, (float) y2);
+        }
+    }
+
+    @Override
+    public void popClipRect() {
+        IPlatformClient client = clientOrNull();
+        if (client != null) {
+            client.imguiPopClipRect();
+        }
+    }
 }

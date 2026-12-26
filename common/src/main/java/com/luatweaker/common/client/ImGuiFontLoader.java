@@ -65,10 +65,14 @@ public final class ImGuiFontLoader {
         paths.add(Paths.get("config", "luatweaker_font.ttf"));
         String os = System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT);
         String windir = System.getenv("WINDIR");
+        if (windir == null || windir.isBlank()) {
+            windir = System.getenv("SystemRoot");
+        }
         if (os.contains("win")) {
-            String base = windir != null ? windir : "C:\\Windows";
-            paths.add(Paths.get(base, "Fonts", "segoeui.ttf"));
-            paths.add(Paths.get(base, "Fonts", "arial.ttf"));
+            if (windir != null && !windir.isBlank()) {
+                paths.add(Paths.get(windir, "Fonts", "segoeui.ttf"));
+                paths.add(Paths.get(windir, "Fonts", "arial.ttf"));
+            }
         } else if (os.contains("mac")) {
             paths.add(Paths.get("/System/Library/Fonts/Supplemental/Arial.ttf"));
             paths.add(Paths.get("/Library/Fonts/Arial.ttf"));
