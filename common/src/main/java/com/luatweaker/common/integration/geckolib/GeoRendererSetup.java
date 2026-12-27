@@ -8,6 +8,7 @@ import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import software.bernie.geckolib.animatable.GeoAnimatable;
@@ -54,7 +55,7 @@ public final class GeoRendererSetup {
                 () -> renderer.withScale(spec.scaleWidth(), spec.scaleHeight()));
     }
 
-    public static <T extends net.minecraft.world.level.block.entity.BlockEntity & GeoAnimatable> void apply(
+    public static <T extends BlockEntity & GeoAnimatable> void apply(
             @NotNull GeoBlockRenderer<T> renderer, @NotNull GeoModelSpec spec) {
         configure(spec, renderer, renderer::addRenderLayer,
                 () -> renderer.withScale(spec.scaleWidth(), spec.scaleHeight()));

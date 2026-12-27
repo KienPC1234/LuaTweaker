@@ -295,9 +295,18 @@
   },
   "imgui_demo": {
     "enabled": true,
-    "open_by_default": true,
+    "open_by_default": false,
     "locked": false,
     "default_flow": 50.0
+  },
+  "imgui_storage": {
+    "enabled": true,
+    "panel_width": 250,
+    "panel_margin": 12,
+    "list_height": 190,
+    "row_height": 28,
+    "input_size": 46,
+    "show_tooltips": true
   },
   "shaders_demo": {
     "enabled": true,

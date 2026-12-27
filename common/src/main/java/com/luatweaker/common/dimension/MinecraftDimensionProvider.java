@@ -4,6 +4,8 @@ import com.google.gson.JsonObject;
 import com.luatweaker.api.content.IDatapackService;
 import com.luatweaker.api.log.LogStage;
 import com.luatweaker.api.log.LuaTweakerLog;
+import com.luatweaker.core.service.AppliedEventHelper;
+import com.luatweaker.core.service.LuaServiceRegistry;
 import com.luatweaker.dimension.DimensionConfig;
 import com.luatweaker.dimension.DimensionServiceImpl;
 import com.mojang.serialization.MapCodec;
@@ -14,6 +16,8 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.biome.BiomeSource;
 import net.minecraft.world.level.chunk.ChunkGenerator;
 import org.jetbrains.annotations.NotNull;
+
+import java.util.Map;
 
 /**
  * NeoForge side of the dimension system:
@@ -44,7 +48,7 @@ public final class MinecraftDimensionProvider {
 
     /** Writes dimension type + dimension JSONs for every registered dimension. */
     public static void applyAll(@NotNull IDatapackService datapackService) {
-        Object serviceObj = com.luatweaker.core.service.LuaServiceRegistry.get("DimensionServiceImpl");
+        Object serviceObj = LuaServiceRegistry.get("DimensionServiceImpl");
         if (!(serviceObj instanceof DimensionServiceImpl service)) {
             LuaTweakerLog.get().warn(LogStage.SYSTEM,
                     "DimensionService not found; skipping dimension datapack materialization");
@@ -61,8 +65,8 @@ public final class MinecraftDimensionProvider {
             LuaTweakerLog.get().info(LogStage.SYSTEM,
                     "Materialized dimension '" + dimensionId + "' into the virtual datapack");
         }
-        com.luatweaker.core.service.AppliedEventHelper.fire("DimensionsMaterialized",
-            java.util.Map.of("dimensions", service.getDimensionIds()));
+        AppliedEventHelper.fire("DimensionsMaterialized",
+            Map.of("dimensions", service.getDimensionIds()));
     }
 
     /** Splits "namespace:path" -> [namespace, path]; defaults the namespace to "luatweaker". */

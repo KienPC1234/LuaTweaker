@@ -1,7 +1,17 @@
 package com.luatweaker.common.interaction;
 
+import net.minecraft.nbt.ByteArrayTag;
+import net.minecraft.nbt.ByteTag;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.DoubleTag;
+import net.minecraft.nbt.FloatTag;
+import net.minecraft.nbt.IntArrayTag;
+import net.minecraft.nbt.IntTag;
 import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.LongArrayTag;
+import net.minecraft.nbt.LongTag;
+import net.minecraft.nbt.ShortTag;
+import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.Tag;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -24,16 +34,16 @@ final class NbtValues {
             return numericValue(tag, id);
         }
         if (id == Tag.TAG_STRING) {
-            return ((net.minecraft.nbt.StringTag) tag).getAsString();
+            return ((StringTag) tag).getAsString();
         }
         if (id == Tag.TAG_BYTE_ARRAY) {
-            return ((net.minecraft.nbt.ByteArrayTag) tag).getAsByteArray();
+            return ((ByteArrayTag) tag).getAsByteArray();
         }
         if (id == Tag.TAG_INT_ARRAY) {
-            return ((net.minecraft.nbt.IntArrayTag) tag).getAsIntArray();
+            return ((IntArrayTag) tag).getAsIntArray();
         }
         if (id == Tag.TAG_LONG_ARRAY) {
-            return ((net.minecraft.nbt.LongArrayTag) tag).getAsLongArray();
+            return ((LongArrayTag) tag).getAsLongArray();
         }
         return null;
     }
@@ -41,12 +51,12 @@ final class NbtValues {
     @Nullable
     private static Object numericValue(@NotNull Tag tag, int id) {
         return switch (id) {
-            case Tag.TAG_BYTE -> ((net.minecraft.nbt.ByteTag) tag).getAsByte();
-            case Tag.TAG_SHORT -> ((net.minecraft.nbt.ShortTag) tag).getAsShort();
-            case Tag.TAG_INT -> ((net.minecraft.nbt.IntTag) tag).getAsInt();
-            case Tag.TAG_LONG -> ((net.minecraft.nbt.LongTag) tag).getAsLong();
-            case Tag.TAG_FLOAT -> ((net.minecraft.nbt.FloatTag) tag).getAsFloat();
-            case Tag.TAG_DOUBLE -> ((net.minecraft.nbt.DoubleTag) tag).getAsDouble();
+            case Tag.TAG_BYTE -> ((ByteTag) tag).getAsByte();
+            case Tag.TAG_SHORT -> ((ShortTag) tag).getAsShort();
+            case Tag.TAG_INT -> ((IntTag) tag).getAsInt();
+            case Tag.TAG_LONG -> ((LongTag) tag).getAsLong();
+            case Tag.TAG_FLOAT -> ((FloatTag) tag).getAsFloat();
+            case Tag.TAG_DOUBLE -> ((DoubleTag) tag).getAsDouble();
             default -> null;
         };
     }
@@ -63,28 +73,28 @@ final class NbtValues {
     @Nullable
     static Tag fromScalar(@Nullable Object value) {
         if (value instanceof String s) {
-            return net.minecraft.nbt.StringTag.valueOf(s);
+            return StringTag.valueOf(s);
         }
         if (value instanceof Boolean b) {
-            return net.minecraft.nbt.ByteTag.valueOf(b);
+            return ByteTag.valueOf(b);
         }
         if (value instanceof Byte b) {
-            return net.minecraft.nbt.ByteTag.valueOf(b);
+            return ByteTag.valueOf(b);
         }
         if (value instanceof Short s) {
-            return net.minecraft.nbt.ShortTag.valueOf(s);
+            return ShortTag.valueOf(s);
         }
         if (value instanceof Integer i) {
-            return net.minecraft.nbt.IntTag.valueOf(i);
+            return IntTag.valueOf(i);
         }
         if (value instanceof Long l) {
-            return net.minecraft.nbt.LongTag.valueOf(l);
+            return LongTag.valueOf(l);
         }
         if (value instanceof Float f) {
-            return net.minecraft.nbt.FloatTag.valueOf(f);
+            return FloatTag.valueOf(f);
         }
         if (value instanceof Double d) {
-            return net.minecraft.nbt.DoubleTag.valueOf(d);
+            return DoubleTag.valueOf(d);
         }
         return null;
     }
@@ -92,13 +102,13 @@ final class NbtValues {
     @Nullable
     static Tag fromArray(@NotNull Object value) {
         if (value instanceof byte[] arr) {
-            return new net.minecraft.nbt.ByteArrayTag(arr);
+            return new ByteArrayTag(arr);
         }
         if (value instanceof int[] arr) {
-            return new net.minecraft.nbt.IntArrayTag(arr);
+            return new IntArrayTag(arr);
         }
         if (value instanceof long[] arr) {
-            return new net.minecraft.nbt.LongArrayTag(arr);
+            return new LongArrayTag(arr);
         }
         return null;
     }

@@ -1,5 +1,7 @@
 package com.luatweaker.client;
 
+import com.luatweaker.api.client.IImGuiService;
+import com.luatweaker.api.pal.Platform;
 import com.luatweaker.api.vm.ILuaEngine;
 import com.luatweaker.api.vm.ILuaTable;
 import com.luatweaker.api.vm.ILuaValue;
@@ -21,14 +23,14 @@ public final class ImGuiLuaBinding {
     private ImGuiLuaBinding() {}
 
     public static void registerBindings(@NotNull ILuaEngine engine, @NotNull ImGuiServiceImpl imguiService) {
-        ILuaTable imguiTable = LuaBinder.bind(engine, "ImGui", imguiService, com.luatweaker.api.client.IImGuiService.class);
-        StubCatalog.register("ImGui", com.luatweaker.api.client.IImGuiService.class);
+        ILuaTable imguiTable = LuaBinder.bind(engine, "ImGui", imguiService, IImGuiService.class);
+        StubCatalog.register("ImGui", IImGuiService.class);
 
         // The OnFrame signal only makes sense where a frame can exist. Mirror
         // the GuiService.OnRenderHUD pattern: engine-neutral tests keep a
         // signal-less table instead of a per-frame hook that can never fire.
-        boolean hasHudRenderer = !com.luatweaker.api.pal.Platform.isInitialized()
-                || !com.luatweaker.api.pal.Platform.getContent().isDedicatedServer();
+        boolean hasHudRenderer = !Platform.isInitialized()
+                || !Platform.getContent().isDedicatedServer();
         if (hasHudRenderer) {
             attachOnFrameSignal(engine, imguiTable);
         }

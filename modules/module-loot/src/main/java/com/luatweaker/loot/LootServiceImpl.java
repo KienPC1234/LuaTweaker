@@ -31,6 +31,21 @@ public class LootServiceImpl implements ILootService {
     private final List<FishingLootEntry> pendingFishingLoot = new CopyOnWriteArrayList<>();
     private final List<RemovalEntry> pendingRemovals = new CopyOnWriteArrayList<>();
 
+    /**
+     * Normalizes a registry/table id to {@code namespace:path} form, defaulting bare ids to
+     * {@code minecraft}. The wildcard item {@code "*"} is preserved verbatim.
+     */
+    public static @NotNull String normalizeId(@NotNull String id) {
+        if (WILDCARD_ITEM.equals(id)) {
+            return id;
+        }
+        String trimmed = id.trim();
+        if (trimmed.isEmpty()) {
+            return trimmed;
+        }
+        return trimmed.indexOf(':') >= 0 ? trimmed : "minecraft:" + trimmed;
+    }
+
     @Override
     public void addMobDrop(@NotNull String entityId, @NotNull String itemId,
                            double chance, int minCount, int maxCount, int lootingBonus) {

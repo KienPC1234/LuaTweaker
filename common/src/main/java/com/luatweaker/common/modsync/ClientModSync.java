@@ -1,20 +1,27 @@
 package com.luatweaker.common.modsync;
 
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParseException;
+import com.google.gson.JsonParser;
 import com.luatweaker.api.log.LogStage;
 import com.luatweaker.api.log.LuaTweakerLog;
+import com.luatweaker.api.pal.Platform;
+import com.luatweaker.common.LuaTweakerCommon;
+import com.luatweaker.common.client.download.ServerPackDownload;
+import com.luatweaker.common.client.download.ServerPackPromptScreen;
 import com.luatweaker.core.mod.LuaModManager;
 import com.luatweaker.core.mod.ModSync;
 import com.luatweaker.core.serverpacks.ServerBundleInfo;
 import com.luatweaker.core.serverpacks.ServerBundleJson;
 import com.luatweaker.core.serverpacks.ServerConsentStore;
-import com.luatweaker.common.client.download.ServerPackDownload;
-import com.luatweaker.common.client.download.ServerPackPromptScreen;
 import com.luatweaker.update.ServerPackFetcher;
 import java.nio.file.Path;
 import java.util.Map;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import org.jetbrains.annotations.NotNull;
+
+import static dev.architectury.platform.Platform.getGameFolder;
 
 /**
  * Client side of the LuaMod handshake: reports local required mods, surfaces
@@ -49,8 +56,8 @@ public final class ClientModSync {
     /** Sends the hello to the server. Drops loudly instead of crashing the login flow. */
     public static void sendHello() {
         try {
-            com.luatweaker.api.pal.Platform.getNetwork().sendPayloadPacketToServer(
-                    com.luatweaker.common.LuaTweakerCommon.modHelloChannel(), buildHelloJson());
+            Platform.getNetwork().sendPayloadPacketToServer(
+                    LuaTweakerCommon.modHelloChannel(), buildHelloJson());
         } catch (IllegalStateException e) {
             LuaTweakerLog.get().warn(LogStage.SYSTEM,
                     LOG_PREFIX + "Failed to send LuaMod hello: " + e.getMessage());
@@ -60,8 +67,8 @@ public final class ClientModSync {
     /** Shows the server verdict on the client (chat + log). Called from the clientbound handler. */
     public static void handleVerdict(@NotNull String dataJson) {
         try {
-            com.google.gson.JsonObject obj =
-                    com.google.gson.JsonParser.parseString(dataJson).getAsJsonObject();
+            JsonObject obj =
+                    JsonParser.parseString(dataJson).getAsJsonObject();
             if (obj.has("mods") && obj.get("mods").isJsonObject()) {
                 sendHello();
                 return;
@@ -82,7 +89,7 @@ public final class ClientModSync {
                 ModSyncBundles.storeOffer(offer);
                 onBundleOffer(offer);
             }
-        } catch (com.google.gson.JsonParseException | IllegalStateException
+        } catch (JsonParseException | IllegalStateException
                 | UnsupportedOperationException e) {
             LuaTweakerLog.get().warn(LogStage.SYSTEM,
                     LOG_PREFIX + "Malformed sync verdict ignored: " + e.getMessage());
@@ -144,7 +151,7 @@ public final class ClientModSync {
 
     /** Per-bundle folder: {@code <gameDir>/luatweaker/servers/<contentId>/}. */
     static @NotNull Path serverDirFor(@NotNull ServerBundleInfo offer) {
-        return dev.architectury.platform.Platform.getGameFolder()
+        return getGameFolder()
                 .resolve("luatweaker").resolve("servers").resolve(offer.bundleId());
     }
 

@@ -8,6 +8,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 
 /**
@@ -93,7 +94,7 @@ final class EnchantmentJson {
     private static JsonArray slots(List<String> slots) {
         JsonArray array = new JsonArray();
         for (String slot : slots) {
-            array.add(slot.toLowerCase(java.util.Locale.ROOT));
+            array.add(slot.toLowerCase(Locale.ROOT));
         }
         return array;
     }
@@ -140,7 +141,7 @@ final class EnchantmentJson {
             throw new IllegalArgumentException("Enchantment needs at least one slot group");
         }
         for (String slot : slots) {
-            if (!ALLOWED_SLOTS.contains(slot.toLowerCase(java.util.Locale.ROOT))) {
+            if (!ALLOWED_SLOTS.contains(slot.toLowerCase(Locale.ROOT))) {
                 throw new IllegalArgumentException(
                         "Unknown enchantment slot '" + slot + "'; expected one of " + ALLOWED_SLOTS);
             }

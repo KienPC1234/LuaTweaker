@@ -4,6 +4,7 @@ import com.luatweaker.api.annotation.LuaDoc;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
+import java.util.Objects;
 
 /**
  * Declarative definition of a custom {@code Potion}. The potion registry entry is created
@@ -15,14 +16,14 @@ import java.util.List;
 public record PotionDefinition(@NotNull String id, @NotNull List<PotionEffectSpec> effects) {
 
     public PotionDefinition {
-        java.util.Objects.requireNonNull(id, "id");
+        Objects.requireNonNull(id, "id");
         effects = effects == null ? List.of() : List.copyOf(effects);
     }
 
     /** One effect instance inside a potion. */
     public record PotionEffectSpec(@NotNull String effectId, int durationTicks, int amplifier) {
         public PotionEffectSpec {
-            java.util.Objects.requireNonNull(effectId, "effectId");
+            Objects.requireNonNull(effectId, "effectId");
         }
     }
 }

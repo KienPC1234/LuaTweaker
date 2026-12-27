@@ -11,6 +11,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -71,7 +72,7 @@ public record LuaModManifest(
         if (sync == null || sync.isBlank()) {
             sync = ENV_UNIVERSAL.equals(environment) ? SYNC_REQUIRED : SYNC_OPTIONAL;
         }
-        sync = sync.trim().toLowerCase(java.util.Locale.ROOT);
+        sync = sync.trim().toLowerCase(Locale.ROOT);
         if (!SYNC_REQUIRED.equals(sync) && !SYNC_OPTIONAL.equals(sync)) {
             throw new IllegalArgumentException(
                     "LuaMod manifest 'sync' must be 'required' or 'optional', found: " + sync);

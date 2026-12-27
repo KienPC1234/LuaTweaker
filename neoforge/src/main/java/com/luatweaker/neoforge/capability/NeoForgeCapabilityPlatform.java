@@ -6,6 +6,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.material.Fluid;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.energy.IEnergyStorage;
 import net.neoforged.neoforge.fluids.FluidStack;
@@ -184,7 +185,7 @@ public class NeoForgeCapabilityPlatform implements IPlatformCapability {
     @Override
     public int fillFluid(@NotNull String dimension, int x, int y, int z,
                          @NotNull String fluidId, int amount, @Nullable String side) {
-        net.minecraft.world.level.material.Fluid fluid = CapabilitySupport.parseFluid(fluidId);
+        Fluid fluid = CapabilitySupport.parseFluid(fluidId);
         if (amount <= 0 || fluid == null) {
             return 0;
         }
@@ -208,7 +209,7 @@ public class NeoForgeCapabilityPlatform implements IPlatformCapability {
             return 0;
         }
         boolean anyFluid = fluidId == null || fluidId.isBlank() || "*".equals(fluidId.trim());
-        net.minecraft.world.level.material.Fluid wanted = anyFluid ? null : CapabilitySupport.parseFluid(fluidId);
+        Fluid wanted = anyFluid ? null : CapabilitySupport.parseFluid(fluidId);
         if (!anyFluid && wanted == null) {
             return 0;
         }

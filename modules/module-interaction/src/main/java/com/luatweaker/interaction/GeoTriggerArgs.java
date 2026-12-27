@@ -1,13 +1,14 @@
 package com.luatweaker.interaction;
 
 import com.luatweaker.api.vm.ILuaValue;
+import com.luatweaker.core.bind.LuaBinder;
 import org.jetbrains.annotations.Nullable;
 
 /** Shared optional playback argument parsing for geo animation bindings. */
 record GeoTriggerArgs(String animName, String controller, double speed, boolean loop, double transition) {
 
     static @Nullable GeoTriggerArgs parse(ILuaValue[] args, int animIndex) {
-        int off = com.luatweaker.core.bind.LuaBinder.getOffset(args);
+        int off = LuaBinder.getOffset(args);
         if (!InteractionBindingSupport.hasMinArgs(args, off, animIndex + 1)) {
             return null;
         }

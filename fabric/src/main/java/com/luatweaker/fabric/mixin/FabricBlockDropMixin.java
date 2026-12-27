@@ -29,9 +29,7 @@ public final class FabricBlockDropMixin {
             method = "getDrops(Lnet/minecraft/world/level/block/state/BlockState;"
                     + "Lnet/minecraft/server/level/ServerLevel;"
                     + "Lnet/minecraft/core/BlockPos;"
-                    + "Lnet/minecraft/world/level/block/entity/BlockEntity;"
-                    + "Lnet/minecraft/world/entity/Entity;"
-                    + "Lnet/minecraft/world/item/ItemStack;)Ljava/util/List;",
+                    + "Lnet/minecraft/world/level/block/entity/BlockEntity;)Ljava/util/List;",
             at = @At("RETURN"),
             cancellable = true
     )
@@ -39,16 +37,37 @@ public final class FabricBlockDropMixin {
                                         ServerLevel level,
                                         BlockPos pos,
                                         BlockEntity blockEntity,
-                                        Entity entity,
-                                        ItemStack tool,
                                         CallbackInfoReturnable<List<ItemStack>> cir) {
+        filterDrops(state, level, pos, cir);
+    }
+
+    @Inject(
+            method = "getDrops(Lnet/minecraft/world/level/block/state/BlockState;"
+                    + "Lnet/minecraft/server/level/ServerLevel;"
+                    + "Lnet/minecraft/core/BlockPos;"
+                    + "Lnet/minecraft/world/level/block/entity/BlockEntity;"
+                    + "Lnet/minecraft/world/entity/Entity;"
+                    + "Lnet/minecraft/world/item/ItemStack;)Ljava/util/List;",
+            at = @At("RETURN"),
+            cancellable = true
+    )
+    static void filterRemovedBlockDropsWithContext(BlockState state,
+                                                   ServerLevel level,
+                                                   BlockPos pos,
+                                                   BlockEntity blockEntity,
+                                                   Entity entity,
+                                                   ItemStack tool,
+                                                   CallbackInfoReturnable<List<ItemStack>> cir) {
+        filterDrops(state, level, pos, cir);
+    }
+
+    private static void filterDrops(BlockState state,
+                                    ServerLevel level,
+                                    BlockPos pos,
+                                    CallbackInfoReturnable<List<ItemStack>> cir) {
         Objects.requireNonNull(level, "level");
         Objects.requireNonNull(pos, "pos");
         if (level.isClientSide()) {
-            return;
-        }
-        // Explicitly touch optional context params required by Block.getDrops descriptor.
-        if (blockEntity == null && entity == null && tool == null && state.isAir()) {
             return;
         }
         List<ItemStack> original = cir.getReturnValue();

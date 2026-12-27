@@ -1,16 +1,50 @@
 package com.luatweaker.common.entity.ai;
 
 import com.luatweaker.api.entity.IEntity;
+import com.luatweaker.api.log.LogStage;
+import com.luatweaker.api.log.LuaTweakerLog;
 import com.luatweaker.api.vm.ILuaEngine;
 import com.luatweaker.api.vm.ILuaTable;
+import com.luatweaker.common.interaction.EntitySpawner;
 import com.luatweaker.common.mixin.MobAccessor;
-import net.minecraft.world.entity.Mob;
-import net.minecraft.world.entity.ai.goal.Goal;
-import net.minecraft.world.entity.ai.goal.GoalSelector;
-import net.minecraft.world.entity.ai.goal.WrappedGoal;
-import org.jetbrains.annotations.NotNull;
 import java.util.ArrayList;
 import java.util.List;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.PathfinderMob;
+import net.minecraft.world.entity.ai.goal.AvoidEntityGoal;
+import net.minecraft.world.entity.ai.goal.BreakDoorGoal;
+import net.minecraft.world.entity.ai.goal.FloatGoal;
+import net.minecraft.world.entity.ai.goal.Goal;
+import net.minecraft.world.entity.ai.goal.GoalSelector;
+import net.minecraft.world.entity.ai.goal.LeapAtTargetGoal;
+import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
+import net.minecraft.world.entity.ai.goal.MeleeAttackGoal;
+import net.minecraft.world.entity.ai.goal.MoveTowardsTargetGoal;
+import net.minecraft.world.entity.ai.goal.PanicGoal;
+import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
+import net.minecraft.world.entity.ai.goal.TemptGoal;
+import net.minecraft.world.entity.ai.goal.WaterAvoidingRandomStrollGoal;
+import net.minecraft.world.entity.ai.goal.WrappedGoal;
+import net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal;
+import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
+import net.minecraft.world.entity.animal.Animal;
+import net.minecraft.world.entity.animal.IronGolem;
+import net.minecraft.world.entity.monster.Monster;
+import net.minecraft.world.entity.npc.AbstractVillager;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
+import org.jetbrains.annotations.NotNull;
+
+import java.util.LinkedHashMap;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
 
 public final class MobGoalHelper {
     private static final String NOT_A_MOB_SUFFIX = " is not a Mob!";
@@ -36,7 +70,7 @@ public final class MobGoalHelper {
                 goalSelector(mob).addGoal(priority, goal);
             }
         } else {
-            com.luatweaker.api.log.LuaTweakerLog.get().warn(com.luatweaker.api.log.LogStage.SYSTEM, "Cannot add custom AI goal: Entity " + entity + NOT_A_MOB_SUFFIX);
+            LuaTweakerLog.get().warn(LogStage.SYSTEM, "Cannot add custom AI goal: Entity " + entity + NOT_A_MOB_SUFFIX);
         }
     }
 
@@ -77,117 +111,117 @@ public final class MobGoalHelper {
     }
 
     public static void addMeleeAttackGoal(@NotNull IEntity entity, int priority, double speed, boolean pauseWhenMobIdle) {
-        if (entity.getRawEntity() instanceof net.minecraft.world.entity.PathfinderMob mob) {
-            goalSelector(mob).addGoal(priority, new net.minecraft.world.entity.ai.goal.MeleeAttackGoal(mob, speed, pauseWhenMobIdle));
+        if (entity.getRawEntity() instanceof PathfinderMob mob) {
+            goalSelector(mob).addGoal(priority, new MeleeAttackGoal(mob, speed, pauseWhenMobIdle));
         } else {
-            com.luatweaker.api.log.LuaTweakerLog.get().warn(com.luatweaker.api.log.LogStage.SYSTEM, "Cannot add MeleeAttackGoal: Entity " + entity + NOT_A_PATHFINDERMOB_SUFFIX);
+            LuaTweakerLog.get().warn(LogStage.SYSTEM, "Cannot add MeleeAttackGoal: Entity " + entity + NOT_A_PATHFINDERMOB_SUFFIX);
         }
     }
 
     public static void addFloatGoal(@NotNull IEntity entity, int priority) {
         if (entity.getRawEntity() instanceof Mob mob) {
-            goalSelector(mob).addGoal(priority, new net.minecraft.world.entity.ai.goal.FloatGoal(mob));
+            goalSelector(mob).addGoal(priority, new FloatGoal(mob));
         } else {
-            com.luatweaker.api.log.LuaTweakerLog.get().warn(com.luatweaker.api.log.LogStage.SYSTEM, "Cannot add FloatGoal: Entity " + entity + NOT_A_MOB_SUFFIX);
+            LuaTweakerLog.get().warn(LogStage.SYSTEM, "Cannot add FloatGoal: Entity " + entity + NOT_A_MOB_SUFFIX);
         }
     }
 
     public static void addWanderGoal(@NotNull IEntity entity, int priority, double speed) {
-        if (entity.getRawEntity() instanceof net.minecraft.world.entity.PathfinderMob mob) {
+        if (entity.getRawEntity() instanceof PathfinderMob mob) {
             goalSelector(mob).addGoal(priority,
-                    new net.minecraft.world.entity.ai.goal.WaterAvoidingRandomStrollGoal(mob, speed));
+                    new WaterAvoidingRandomStrollGoal(mob, speed));
         } else {
-            com.luatweaker.api.log.LuaTweakerLog.get().warn(com.luatweaker.api.log.LogStage.SYSTEM, "Cannot add WanderGoal: Entity " + entity + NOT_A_PATHFINDERMOB_SUFFIX);
+            LuaTweakerLog.get().warn(LogStage.SYSTEM, "Cannot add WanderGoal: Entity " + entity + NOT_A_PATHFINDERMOB_SUFFIX);
         }
     }
 
     public static void addLookAtGoal(@NotNull IEntity entity, int priority, double distance, @NotNull String targetType) {
         if (entity.getRawEntity() instanceof Mob mob) {
-            Class<? extends net.minecraft.world.entity.LivingEntity> clazz = resolveTargetClass(targetType, entity);
+            Class<? extends LivingEntity> clazz = resolveTargetClass(targetType, entity);
             if (clazz == null) {
                 return;
             }
             goalSelector(mob).addGoal(priority,
-                    new net.minecraft.world.entity.ai.goal.LookAtPlayerGoal(mob, clazz, (float) distance));
+                    new LookAtPlayerGoal(mob, clazz, (float) distance));
         } else {
-            com.luatweaker.api.log.LuaTweakerLog.get().warn(com.luatweaker.api.log.LogStage.SYSTEM, "Cannot add LookAtGoal: Entity " + entity + NOT_A_MOB_SUFFIX);
+            LuaTweakerLog.get().warn(LogStage.SYSTEM, "Cannot add LookAtGoal: Entity " + entity + NOT_A_MOB_SUFFIX);
         }
     }
 
     public static void addLookAroundGoal(@NotNull IEntity entity, int priority) {
         if (entity.getRawEntity() instanceof Mob mob) {
-            goalSelector(mob).addGoal(priority, new net.minecraft.world.entity.ai.goal.RandomLookAroundGoal(mob));
+            goalSelector(mob).addGoal(priority, new RandomLookAroundGoal(mob));
         } else {
-            com.luatweaker.api.log.LuaTweakerLog.get().warn(com.luatweaker.api.log.LogStage.SYSTEM, "Cannot add LookAroundGoal: Entity " + entity + NOT_A_MOB_SUFFIX);
+            LuaTweakerLog.get().warn(LogStage.SYSTEM, "Cannot add LookAroundGoal: Entity " + entity + NOT_A_MOB_SUFFIX);
         }
     }
 
     public static void addPanicGoal(@NotNull IEntity entity, int priority, double speed) {
-        if (entity.getRawEntity() instanceof net.minecraft.world.entity.PathfinderMob mob) {
-            goalSelector(mob).addGoal(priority, new net.minecraft.world.entity.ai.goal.PanicGoal(mob, speed));
+        if (entity.getRawEntity() instanceof PathfinderMob mob) {
+            goalSelector(mob).addGoal(priority, new PanicGoal(mob, speed));
         } else {
-            com.luatweaker.api.log.LuaTweakerLog.get().warn(com.luatweaker.api.log.LogStage.SYSTEM, "Cannot add PanicGoal: Entity " + entity + NOT_A_PATHFINDERMOB_SUFFIX);
+            LuaTweakerLog.get().warn(LogStage.SYSTEM, "Cannot add PanicGoal: Entity " + entity + NOT_A_PATHFINDERMOB_SUFFIX);
         }
     }
 
     public static void addAvoidGoal(@NotNull IEntity entity, int priority, @NotNull String targetType,
                                     double distance, double walkSpeed, double sprintSpeed) {
-        if (entity.getRawEntity() instanceof net.minecraft.world.entity.PathfinderMob mob) {
-            Class<? extends net.minecraft.world.entity.LivingEntity> clazz = resolveTargetClass(targetType, entity);
+        if (entity.getRawEntity() instanceof PathfinderMob mob) {
+            Class<? extends LivingEntity> clazz = resolveTargetClass(targetType, entity);
             if (clazz == null) {
                 return;
             }
-            goalSelector(mob).addGoal(priority, new net.minecraft.world.entity.ai.goal.AvoidEntityGoal<>(
+            goalSelector(mob).addGoal(priority, new AvoidEntityGoal<>(
                     mob, clazz, (float) distance, walkSpeed, sprintSpeed));
         } else {
-            com.luatweaker.api.log.LuaTweakerLog.get().warn(com.luatweaker.api.log.LogStage.SYSTEM, "Cannot add AvoidGoal: Entity " + entity + NOT_A_PATHFINDERMOB_SUFFIX);
+            LuaTweakerLog.get().warn(LogStage.SYSTEM, "Cannot add AvoidGoal: Entity " + entity + NOT_A_PATHFINDERMOB_SUFFIX);
         }
     }
 
     public static void addLeapGoal(@NotNull IEntity entity, int priority, double strength) {
         if (entity.getRawEntity() instanceof Mob mob) {
             goalSelector(mob).addGoal(priority,
-                    new net.minecraft.world.entity.ai.goal.LeapAtTargetGoal(mob, (float) strength));
+                    new LeapAtTargetGoal(mob, (float) strength));
         } else {
-            com.luatweaker.api.log.LuaTweakerLog.get().warn(com.luatweaker.api.log.LogStage.SYSTEM, "Cannot add LeapGoal: Entity " + entity + NOT_A_MOB_SUFFIX);
+            LuaTweakerLog.get().warn(LogStage.SYSTEM, "Cannot add LeapGoal: Entity " + entity + NOT_A_MOB_SUFFIX);
         }
     }
 
     public static void addBreakDoorGoal(@NotNull IEntity entity, int priority, boolean hardOnly) {
         if (entity.getRawEntity() instanceof Mob mob) {
-            goalSelector(mob).addGoal(priority, new net.minecraft.world.entity.ai.goal.BreakDoorGoal(mob,
-                    difficulty -> !hardOnly || difficulty == net.minecraft.world.Difficulty.HARD));
+            goalSelector(mob).addGoal(priority, new BreakDoorGoal(mob,
+                    difficulty -> !hardOnly || difficulty == Difficulty.HARD));
         } else {
-            com.luatweaker.api.log.LuaTweakerLog.get().warn(com.luatweaker.api.log.LogStage.SYSTEM, "Cannot add BreakDoorGoal: Entity " + entity + NOT_A_MOB_SUFFIX);
+            LuaTweakerLog.get().warn(LogStage.SYSTEM, "Cannot add BreakDoorGoal: Entity " + entity + NOT_A_MOB_SUFFIX);
         }
     }
 
     public static void addTemptGoal(@NotNull IEntity entity, int priority, double speed, @NotNull String itemId) {
-        if (entity.getRawEntity() instanceof net.minecraft.world.entity.PathfinderMob mob) {
-            net.minecraft.resources.ResourceLocation rl = itemId.contains(":")
-                    ? net.minecraft.resources.ResourceLocation.tryParse(itemId)
-                    : net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("minecraft", itemId);
-            net.minecraft.world.item.Item item = rl == null
+        if (entity.getRawEntity() instanceof PathfinderMob mob) {
+            ResourceLocation rl = itemId.contains(":")
+                    ? ResourceLocation.tryParse(itemId)
+                    : ResourceLocation.fromNamespaceAndPath("minecraft", itemId);
+            Item item = rl == null
                     ? null
-                    : net.minecraft.core.registries.BuiltInRegistries.ITEM.getOptional(rl).orElse(null);
+                    : BuiltInRegistries.ITEM.getOptional(rl).orElse(null);
             if (item == null) {
-                com.luatweaker.api.log.LuaTweakerLog.get().warn(com.luatweaker.api.log.LogStage.SYSTEM,
+                LuaTweakerLog.get().warn(LogStage.SYSTEM,
                         "Cannot add TemptGoal: unknown item '" + itemId + "' for entity " + entity);
                 return;
             }
-            goalSelector(mob).addGoal(priority, new net.minecraft.world.entity.ai.goal.TemptGoal(
-                    mob, speed, stack -> java.util.Objects.equals(stack.getItem(), item), false));
+            goalSelector(mob).addGoal(priority, new TemptGoal(
+                    mob, speed, stack -> Objects.equals(stack.getItem(), item), false));
         } else {
-            com.luatweaker.api.log.LuaTweakerLog.get().warn(com.luatweaker.api.log.LogStage.SYSTEM, "Cannot add TemptGoal: Entity " + entity + NOT_A_PATHFINDERMOB_SUFFIX);
+            LuaTweakerLog.get().warn(LogStage.SYSTEM, "Cannot add TemptGoal: Entity " + entity + NOT_A_PATHFINDERMOB_SUFFIX);
         }
     }
 
     public static void addMoveToTargetGoal(@NotNull IEntity entity, int priority, double speed, double maxDistance) {
-        if (entity.getRawEntity() instanceof net.minecraft.world.entity.PathfinderMob mob) {
+        if (entity.getRawEntity() instanceof PathfinderMob mob) {
             goalSelector(mob).addGoal(priority,
-                    new net.minecraft.world.entity.ai.goal.MoveTowardsTargetGoal(mob, speed, (float) maxDistance));
+                    new MoveTowardsTargetGoal(mob, speed, (float) maxDistance));
         } else {
-            com.luatweaker.api.log.LuaTweakerLog.get().warn(com.luatweaker.api.log.LogStage.SYSTEM, "Cannot add MoveToTargetGoal: Entity " + entity + NOT_A_PATHFINDERMOB_SUFFIX);
+            LuaTweakerLog.get().warn(LogStage.SYSTEM, "Cannot add MoveToTargetGoal: Entity " + entity + NOT_A_PATHFINDERMOB_SUFFIX);
         }
     }
 
@@ -197,63 +231,63 @@ public final class MobGoalHelper {
      * {@code LivingEntity} — broader than the named target, documented on the
      * API. Unknown names return {@code null} so callers warn and skip.
      */
-    static Class<? extends net.minecraft.world.entity.LivingEntity> resolveTargetClass(
+    static Class<? extends LivingEntity> resolveTargetClass(
             @NotNull String targetTypeStr, @NotNull IEntity entity) {
-        String lower = targetTypeStr == null ? "" : targetTypeStr.trim().toLowerCase(java.util.Locale.ROOT);
+        String lower = targetTypeStr == null ? "" : targetTypeStr.trim().toLowerCase(Locale.ROOT);
         switch (lower) {
             case "player", "players" -> {
-                return net.minecraft.world.entity.player.Player.class;
+                return Player.class;
             }
             case "monster", "mob", "monsters", "mobs" -> {
-                return net.minecraft.world.entity.monster.Monster.class;
+                return Monster.class;
             }
             case "animal", "animals" -> {
-                return net.minecraft.world.entity.animal.Animal.class;
+                return Animal.class;
             }
             case "villager", "villagers" -> {
-                return net.minecraft.world.entity.npc.AbstractVillager.class;
+                return AbstractVillager.class;
             }
             case "iron_golem", "golem" -> {
-                return net.minecraft.world.entity.animal.IronGolem.class;
+                return IronGolem.class;
             }
             case "living" -> {
-                return net.minecraft.world.entity.LivingEntity.class;
+                return LivingEntity.class;
             }
             default -> {
-                java.util.Optional<net.minecraft.world.entity.EntityType<?>> optType =
-                        com.luatweaker.common.interaction.EntitySpawner.resolveEntityType(targetTypeStr);
+                Optional<EntityType<?>> optType =
+                        EntitySpawner.resolveEntityType(targetTypeStr);
                 if (optType.isPresent()) {
-                    com.luatweaker.api.log.LuaTweakerLog.get().info(com.luatweaker.api.log.LogStage.SYSTEM,
+                    LuaTweakerLog.get().info(LogStage.SYSTEM,
                             "Target type '" + targetTypeStr + "' matches a custom entity: "
                                     + "using LivingEntity (look/avoid applies to all living).");
-                    return net.minecraft.world.entity.LivingEntity.class;
+                    return LivingEntity.class;
                 }
-                com.luatweaker.api.log.LuaTweakerLog.get().warn(com.luatweaker.api.log.LogStage.SYSTEM,
+                LuaTweakerLog.get().warn(LogStage.SYSTEM,
                         "Unknown target type '" + targetTypeStr + "' for entity " + entity);
                 return null;
             }
         }
     }
 
-    public static List<java.util.Map<String, Object>> listGoals(@NotNull IEntity entity) {
+    public static List<Map<String, Object>> listGoals(@NotNull IEntity entity) {
         if (!(entity.getRawEntity() instanceof Mob mob)) {
             return List.of();
         }
-        List<java.util.Map<String, Object>> out = new ArrayList<>();
+        List<Map<String, Object>> out = new ArrayList<>();
         collectGoals(out, "goal", goalSelector(mob));
         collectGoals(out, "target", targetSelector(mob));
         return out;
     }
 
-    private static void collectGoals(List<java.util.Map<String, Object>> out, String side,
+    private static void collectGoals(List<Map<String, Object>> out, String side,
                                      GoalSelector selector) {
         for (WrappedGoal wrapped : selector.getAvailableGoals()) {
             out.add(buildGoalRow(side, wrapped));
         }
     }
 
-    private static java.util.Map<String, Object> buildGoalRow(String side, WrappedGoal wrapped) {
-        java.util.Map<String, Object> row = new java.util.LinkedHashMap<>();
+    private static Map<String, Object> buildGoalRow(String side, WrappedGoal wrapped) {
+        Map<String, Object> row = new LinkedHashMap<>();
         row.put("side", side);
         row.put("priority", wrapped.getPriority());
         // Custom Lua goals report their script-given name (or "LuaGoal") so
@@ -269,57 +303,57 @@ public final class MobGoalHelper {
     }
 
     public static void addHurtByTargetGoal(@NotNull IEntity entity, int priority) {
-        if (entity.getRawEntity() instanceof net.minecraft.world.entity.PathfinderMob mob) {
-            targetSelector(mob).addGoal(priority, new net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal(mob));
+        if (entity.getRawEntity() instanceof PathfinderMob mob) {
+            targetSelector(mob).addGoal(priority, new HurtByTargetGoal(mob));
         } else {
-            com.luatweaker.api.log.LuaTweakerLog.get().warn(com.luatweaker.api.log.LogStage.SYSTEM, "Cannot add HurtByTargetGoal: Entity " + entity + NOT_A_PATHFINDERMOB_SUFFIX);
+            LuaTweakerLog.get().warn(LogStage.SYSTEM, "Cannot add HurtByTargetGoal: Entity " + entity + NOT_A_PATHFINDERMOB_SUFFIX);
         }
     }
 
     public static void addNearestAttackableTargetGoal(@NotNull IEntity entity, int priority, @NotNull String targetTypeStr) {
         if (!(entity.getRawEntity() instanceof Mob mob)) {
-            com.luatweaker.api.log.LuaTweakerLog.get().warn(com.luatweaker.api.log.LogStage.SYSTEM, "Cannot add NearestAttackableTargetGoal: Entity " + entity + NOT_A_MOB_SUFFIX);
+            LuaTweakerLog.get().warn(LogStage.SYSTEM, "Cannot add NearestAttackableTargetGoal: Entity " + entity + NOT_A_MOB_SUFFIX);
             return;
         }
-        String lower = targetTypeStr.trim().toLowerCase(java.util.Locale.ROOT);
-        Class<? extends net.minecraft.world.entity.LivingEntity> preset = presetTargetClass(lower);
+        String lower = targetTypeStr.trim().toLowerCase(Locale.ROOT);
+        Class<? extends LivingEntity> preset = presetTargetClass(lower);
         if (preset != null) {
             targetSelector(mob).addGoal(priority,
-                    new net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal<>(mob, preset, true));
+                    new NearestAttackableTargetGoal<>(mob, preset, true));
             return;
         }
-        java.util.Optional<net.minecraft.world.entity.EntityType<?>> optType =
-                com.luatweaker.common.interaction.EntitySpawner.resolveEntityType(targetTypeStr);
+        Optional<EntityType<?>> optType =
+                EntitySpawner.resolveEntityType(targetTypeStr);
         if (optType.isEmpty()) {
-            com.luatweaker.api.log.LuaTweakerLog.get().warn(com.luatweaker.api.log.LogStage.SYSTEM,
+            LuaTweakerLog.get().warn(LogStage.SYSTEM,
                     "Cannot add NearestAttackableTargetGoal: Unknown target type '" + targetTypeStr + "' for entity " + entity);
             return;
         }
-        net.minecraft.world.entity.EntityType<?> expectedType = optType.get();
-        targetSelector(mob).addGoal(priority, new net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal<>(
-                mob, net.minecraft.world.entity.LivingEntity.class, 10, true, false,
-                living -> java.util.Objects.equals(living.getType(), expectedType)));
+        EntityType<?> expectedType = optType.get();
+        targetSelector(mob).addGoal(priority, new NearestAttackableTargetGoal<>(
+                mob, LivingEntity.class, 10, true, false,
+                living -> Objects.equals(living.getType(), expectedType)));
     }
 
     /** Maps a preset keyword to its target class; null means it is a custom entity id. */
-    private static Class<? extends net.minecraft.world.entity.LivingEntity> presetTargetClass(String lower) {
+    private static Class<? extends LivingEntity> presetTargetClass(String lower) {
         if ("player".equals(lower) || "players".equals(lower)) {
-            return net.minecraft.world.entity.player.Player.class;
+            return Player.class;
         }
         if ("monster".equals(lower) || "mob".equals(lower) || "monsters".equals(lower) || "mobs".equals(lower)) {
-            return net.minecraft.world.entity.monster.Monster.class;
+            return Monster.class;
         }
         if ("animal".equals(lower) || "animals".equals(lower)) {
-            return net.minecraft.world.entity.animal.Animal.class;
+            return Animal.class;
         }
         if ("villager".equals(lower) || "villagers".equals(lower)) {
-            return net.minecraft.world.entity.npc.AbstractVillager.class;
+            return AbstractVillager.class;
         }
         if ("iron_golem".equals(lower) || "golem".equals(lower)) {
-            return net.minecraft.world.entity.animal.IronGolem.class;
+            return IronGolem.class;
         }
         if (PRESET_LIVING.equals(lower)) {
-            return net.minecraft.world.entity.LivingEntity.class;
+            return LivingEntity.class;
         }
         return null;
     }

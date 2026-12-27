@@ -9,39 +9,54 @@ import com.luatweaker.api.vm.ILuaTable;
 import com.luatweaker.api.vm.ILuaValue;
 import com.luatweaker.common.bootstrap.LuaRuntimeReloader;
 import com.luatweaker.common.bootstrap.LuaStubSynchronizer;
+import com.luatweaker.common.client.ClientItemAnimationHandler;
+import com.luatweaker.common.client.DynamicKeyMappingHandler;
+import com.luatweaker.common.client.ExperimentalWarningHandler;
+import com.luatweaker.common.client.ImGuiInputHook;
+import com.luatweaker.common.client.MinecraftClientEventListener;
+import com.luatweaker.common.client.MinecraftClientPlatform;
+import com.luatweaker.common.client.ShaderRenderHook;
+import com.luatweaker.common.client.luamods.LuamodMenuButton;
 import com.luatweaker.common.command.LuaTweakerCommandRegistry;
 import com.luatweaker.common.content.BowItemProperties;
 import com.luatweaker.common.content.ContentRendererRegistrar;
 import com.luatweaker.common.content.MinecraftContentPlatform;
+import com.luatweaker.common.content.VirtualPackSource;
 import com.luatweaker.common.content.registrar.BlockRegistrar;
 import com.luatweaker.common.content.registrar.EntityRegistrar;
 import com.luatweaker.common.content.registrar.FluidRegistrar;
 import com.luatweaker.common.content.registrar.ItemRegistrar;
 import com.luatweaker.common.content.registrar.MobEffectRegistrar;
 import com.luatweaker.common.content.registrar.TabRegistrar;
-import com.luatweaker.common.content.VirtualPackSource;
 import com.luatweaker.common.datapack.MinecraftDatapackPlatform;
 import com.luatweaker.common.dimension.MinecraftDimensionPlatform;
+import com.luatweaker.common.dimension.MinecraftDimensionProvider;
 import com.luatweaker.common.entity.MinecraftEntityPlatform;
 import com.luatweaker.common.event.UniversalEventForwarder;
-import com.luatweaker.common.integration.geckolib.GeckoLibIntegration;
 import com.luatweaker.common.integration.GenericPlatformIntegration;
 import com.luatweaker.common.integration.IntegrationManager;
+import com.luatweaker.common.integration.geckolib.GeckoLibIntegration;
 import com.luatweaker.common.interaction.MinecraftInteractionPlatform;
 import com.luatweaker.common.network.CommonNetworkHandler;
 import com.luatweaker.common.network.MinecraftNetworkPlatform;
 import com.luatweaker.common.registry.MinecraftRegistryPlatform;
 import com.luatweaker.common.storage.MinecraftStoragePlatform;
 import com.luatweaker.common.structures.MinecraftStructuresPlatform;
+import com.luatweaker.common.worldgen.ArchitecturyWorldgenApplier;
 import com.luatweaker.common.worldgen.MinecraftWorldgenPlatform;
+import com.luatweaker.common.worldgen.MixedVeinRegistrar;
 import com.luatweaker.content.ContentServiceImpl;
 import com.luatweaker.content.DatapackServiceImpl;
 import com.luatweaker.core.logger.AsyncFileLogger;
+import com.luatweaker.core.service.LuaServiceRegistry;
 import com.luatweaker.tasks.TaskServiceImpl;
+import dev.architectury.event.events.client.ClientLifecycleEvent;
 import dev.architectury.event.events.common.CommandRegistrationEvent;
 import dev.architectury.event.events.common.LifecycleEvent;
 import dev.architectury.event.events.common.TickEvent;
+import dev.architectury.utils.Env;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
@@ -49,10 +64,19 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.File;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Function;
+import java.util.function.Supplier;
+
+import static dev.architectury.platform.Platform.getEnvironment;
+import static dev.architectury.platform.Platform.getGameFolder;
 
 public final class LuaTweakerCommon {
     public static final String MOD_ID = "luatweaker";
@@ -68,8 +92,8 @@ public final class LuaTweakerCommon {
     private static final Map<ResourceLocation, Item> CREATED_ITEMS = new ConcurrentHashMap<>();
     private static final Map<ResourceLocation, Block> CREATED_BLOCKS = new ConcurrentHashMap<>();
     private static final Map<ResourceLocation, EntityType<?>> CREATED_ENTITIES = new ConcurrentHashMap<>();
-    private static final Map<ResourceLocation, java.util.function.Supplier<EntityType<?>>> CREATED_ENTITY_SUPPLIERS = new ConcurrentHashMap<>();
-    private static final java.util.Set<ResourceLocation> CREATED_TABS = ConcurrentHashMap.newKeySet();
+    private static final Map<ResourceLocation, Supplier<EntityType<?>>> CREATED_ENTITY_SUPPLIERS = new ConcurrentHashMap<>();
+    private static final Set<ResourceLocation> CREATED_TABS = ConcurrentHashMap.newKeySet();
 
     private record TaskPumpCache(
             ILuaEngine engine,
@@ -99,15 +123,15 @@ public final class LuaTweakerCommon {
      * in the signature). Reasons are truncated so one pathological entry cannot
      * flood chat.
      */
-    public static java.util.List<String> buildLoadWarningLines(
+    public static List<String> buildLoadWarningLines(
             @Nullable Map<String, String> loadErrors, int maxShown) {
-        java.util.List<String> lines = new java.util.ArrayList<>();
+        List<String> lines = new ArrayList<>();
         if (loadErrors == null || loadErrors.isEmpty()) {
             return lines;
         }
         lines.add("§c[LuaTweaker] WARNING: " + loadErrors.size() + " LuaMod(s) did not load:");
-        java.util.List<String> ids = new java.util.ArrayList<>(loadErrors.keySet());
-        java.util.Collections.sort(ids);
+        List<String> ids = new ArrayList<>(loadErrors.keySet());
+        Collections.sort(ids);
         int shown = 0;
         for (String id : ids) {
             if (shown >= maxShown) {
@@ -199,7 +223,7 @@ public final class LuaTweakerCommon {
         ILuaValue javaTick = taskTbl.rawget("_java_tick");
         boolean hasJavaTick = javaTick != null && javaTick.isFunction();
         Object serviceObj = hasJavaTick
-                ? com.luatweaker.core.service.LuaServiceRegistry.get("TaskServiceImpl")
+                ? LuaServiceRegistry.get("TaskServiceImpl")
                 : null;
         ITaskService taskService = serviceObj instanceof ITaskService ts ? ts : null;
         TaskPumpCache fresh = new TaskPumpCache(
@@ -248,10 +272,10 @@ public final class LuaTweakerCommon {
         AsyncFileLogger fileLogger = AsyncFileLogger.get();
         LuaTweakerLog.set(fileLogger);
 
-        boolean isClient = dev.architectury.platform.Platform.getEnvironment() == dev.architectury.utils.Env.CLIENT;
+        boolean isClient = getEnvironment() == Env.CLIENT;
         initPlatform(isClient);
 
-        File gameDir = dev.architectury.platform.Platform.getGameFolder().toFile();
+        File gameDir = getGameFolder().toFile();
         File luaDir = new File(gameDir, "luamods");
         if (!luaDir.exists()) {
             luaDir.mkdirs();
@@ -262,8 +286,8 @@ public final class LuaTweakerCommon {
         DatapackServiceImpl datapackService = new DatapackServiceImpl();
         CONTENT_SERVICE.set(contentService);
         DATAPACK_SERVICE.set(datapackService);
-        com.luatweaker.core.service.LuaServiceRegistry.register("ContentServiceImpl", contentService);
-        com.luatweaker.core.service.LuaServiceRegistry.register("DatapackServiceImpl", datapackService);
+        LuaServiceRegistry.register("ContentServiceImpl", contentService);
+        LuaServiceRegistry.register("DatapackServiceImpl", datapackService);
 
         LuaRuntimeReloader.loadOrReload(gameDir, luaDir, isClient, contentService, datapackService, true);
 
@@ -289,9 +313,9 @@ public final class LuaTweakerCommon {
         if (contentService == null || datapackService == null) {
             return;
         }
-        File gameDir = dev.architectury.platform.Platform.getGameFolder().toFile();
+        File gameDir = getGameFolder().toFile();
         File luaDir = new File(gameDir, "luamods");
-        boolean isClient = dev.architectury.platform.Platform.getEnvironment() == dev.architectury.utils.Env.CLIENT;
+        boolean isClient = getEnvironment() == Env.CLIENT;
         LuaRuntimeReloader.loadOrReload(gameDir, luaDir, isClient, contentService, datapackService, false);
     }
 
@@ -300,7 +324,7 @@ public final class LuaTweakerCommon {
      * loaders where the registration event does not fire on reload) and broadcasts
      * the freshly built command tree to every online player.
      */
-    public static void syncLuaCommandsAfterReload(@NotNull net.minecraft.server.MinecraftServer server) {
+    public static void syncLuaCommandsAfterReload(@NotNull MinecraftServer server) {
         LuaTweakerCommandRegistry registry = COMMAND_REGISTRY.get();
         if (registry != null) {
             registry.build(server.getCommands().getDispatcher());
@@ -319,11 +343,11 @@ public final class LuaTweakerCommon {
         Platform.setWorldgen(new MinecraftWorldgenPlatform());
         Platform.setDatapack(new MinecraftDatapackPlatform());
         Platform.setRegistries(new MinecraftRegistryPlatform());
-        com.luatweaker.common.dimension.MinecraftDimensionProvider.registerCodecs();
-        com.luatweaker.common.worldgen.MixedVeinRegistrar.registerFeatures();
-        com.luatweaker.common.worldgen.ArchitecturyWorldgenApplier.register();
+        MinecraftDimensionProvider.registerCodecs();
+        MixedVeinRegistrar.registerFeatures();
+        ArchitecturyWorldgenApplier.register();
         if (isClient) {
-            Platform.setClient(new com.luatweaker.common.client.MinecraftClientPlatform());
+            Platform.setClient(new MinecraftClientPlatform());
         }
 
         IntegrationManager.register(new GeckoLibIntegration());
@@ -333,7 +357,7 @@ public final class LuaTweakerCommon {
 
     private static void registerContent(ContentServiceImpl contentService,
                                           DatapackServiceImpl datapackService, File gameDir, File luaDir, boolean isClient) {
-        java.util.function.Function<String, ResourceLocation> locationParser = LuaTweakerCommon::parseLocation;
+        Function<String, ResourceLocation> locationParser = LuaTweakerCommon::parseLocation;
 
         ItemRegistrar itemRegistrar = new ItemRegistrar(contentService, CREATED_ITEMS, locationParser);
         itemRegistrar.registerItems();
@@ -369,15 +393,15 @@ public final class LuaTweakerCommon {
         BowItemProperties.register(contentService, CREATED_ITEMS);
         FluidRegistrar.registerClientVisuals();
         ContentRendererRegistrar.register(contentService, CREATED_ENTITY_SUPPLIERS);
-        dev.architectury.event.events.client.ClientLifecycleEvent.CLIENT_SETUP.register(client ->
+        ClientLifecycleEvent.CLIENT_SETUP.register(client ->
                 ContentRendererRegistrar.registerPendingBlockRenderers(contentService));
-        com.luatweaker.common.client.MinecraftClientEventListener.init();
-        com.luatweaker.common.client.ImGuiInputHook.init();
-        com.luatweaker.common.client.DynamicKeyMappingHandler.init();
-        com.luatweaker.common.client.ShaderRenderHook.init();
-        com.luatweaker.common.client.ClientItemAnimationHandler.init();
-        com.luatweaker.common.client.luamods.LuamodMenuButton.register();
-        com.luatweaker.common.client.ExperimentalWarningHandler.register();
+        MinecraftClientEventListener.init();
+        ImGuiInputHook.init();
+        DynamicKeyMappingHandler.init();
+        ShaderRenderHook.init();
+        ClientItemAnimationHandler.init();
+        LuamodMenuButton.register();
+        ExperimentalWarningHandler.register();
     }
 
     private static void registerCommands(File luaDir) {
@@ -396,7 +420,7 @@ public final class LuaTweakerCommon {
         LifecycleEvent.SERVER_STOPPING.register(server -> IntegrationManager.onServerStopping());
         TickEvent.SERVER_PRE.register(server -> tickActiveEngineTasks());
         if (isClient) {
-            dev.architectury.event.events.client.ClientLifecycleEvent.CLIENT_SETUP.register(
+            ClientLifecycleEvent.CLIENT_SETUP.register(
                     client -> LuaStubSynchronizer.exportIfEnabled(gameDir));
         }
     }

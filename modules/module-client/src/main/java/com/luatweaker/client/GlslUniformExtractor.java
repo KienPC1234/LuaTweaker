@@ -5,6 +5,7 @@ import org.jetbrains.annotations.NotNull;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -52,7 +53,7 @@ final class GlslUniformExtractor {
         return entries;
     }
 
-    private static final java.util.Map<String, String> TYPE_TEMPLATES = java.util.Map.of(
+    private static final Map<String, String> TYPE_TEMPLATES = Map.of(
             "float", "float|1|0.0",
             "vec2", "float|2|0.0, 0.0",
             "vec3", "float|3|0.0, 0.0, 0.0",

@@ -1,7 +1,10 @@
 package com.luatweaker.common.client;
 
 import com.luatweaker.api.client.IKeyBindService;
+import com.luatweaker.api.log.LogStage;
+import com.luatweaker.api.log.LuaTweakerLog;
 import com.luatweaker.api.pal.Platform;
+import com.luatweaker.common.client.luamods.LuamodListScreen;
 import com.luatweaker.core.service.LuaServiceRegistry;
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.architectury.event.events.client.ClientTickEvent;
@@ -11,14 +14,26 @@ import net.minecraft.client.Minecraft;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 public final class DynamicKeyMappingHandler {
+    public static final String DEFAULT_CATEGORY_KEY = "key.categories.luatweaker";
+    public static final String MANAGER_KEY_ID = "key.luatweaker.manager";
+
     private static final String KEYBIND_SERVICE_NAME = "KeyBindService";
+    private static final String LEGACY_CATEGORY_NAME = "luatweaker";
+    private static final String INPUT_TYPE_MOUSE = "mouse";
+    private static final int UNKNOWN_KEY_CODE = -1;
 
     private static final Map<String, KeyMappingState> REGISTERED_MAPPINGS = new ConcurrentHashMap<>();
+    private static final AtomicBoolean INITIALIZED = new AtomicBoolean(false);
 
     enum KeyModifier {
         NONE, SHIFT, CTRL, ALT
@@ -29,6 +44,7 @@ public final class DynamicKeyMappingHandler {
         String payload;
         KeyModifier modifier;
         boolean wasDown;
+        boolean pressFired;
 
         KeyMappingState(KeyMapping mapping, String payload, KeyModifier modifier) {
             this.mapping = mapping;
@@ -53,8 +69,11 @@ public final class DynamicKeyMappingHandler {
     }
 
     public static void init() {
-        managerKey = new KeyMapping("key.luatweaker.manager", InputConstants.Type.KEYSYM,
-                InputConstants.UNKNOWN.getValue(), "key.categories.luatweaker");
+        if (!INITIALIZED.compareAndSet(false, true)) {
+            return;
+        }
+        managerKey = new KeyMapping(MANAGER_KEY_ID, InputConstants.Type.KEYSYM,
+                InputConstants.UNKNOWN.getValue(), DEFAULT_CATEGORY_KEY);
         KeyMappingRegistry.register(managerKey);
 
         Object service = LuaServiceRegistry.get(KEYBIND_SERVICE_NAME);
@@ -62,8 +81,8 @@ public final class DynamicKeyMappingHandler {
             for (IKeyBindService.KeyBindEntry entry : keyBindService.getRegisteredKeyBinds()) {
                 KeyMappingState state = createState(entry);
                 KeyMappingRegistry.register(state.mapping);
-                com.luatweaker.api.log.LuaTweakerLog.get().info(
-                        com.luatweaker.api.log.LogStage.SYSTEM,
+                LuaTweakerLog.get().info(
+                        LogStage.SYSTEM,
                         "[KeyMapping] Registered Dynamic KeyBinding with Minecraft Controls: '"
                                 + state.mapping.getName() + "' (ID: " + entry.id() + ")"
                 );
@@ -75,25 +94,38 @@ public final class DynamicKeyMappingHandler {
         ClientTickEvent.CLIENT_POST.register(mc -> onClientTick());
     }
 
+    static String normalizeCategory(@Nullable String category) {
+        if (category == null || category.isBlank()) {
+            return DEFAULT_CATEGORY_KEY;
+        }
+        String trimmed = category.strip();
+        if (LEGACY_CATEGORY_NAME.equalsIgnoreCase(trimmed) || DEFAULT_CATEGORY_KEY.equals(trimmed)) {
+            return DEFAULT_CATEGORY_KEY;
+        }
+        return trimmed;
+    }
+
+    static int normalizeDefaultKey(int keyCode, @Nullable String inputType) {
+        if (INPUT_TYPE_MOUSE.equals(inputType)) {
+            return keyCode >= 0 ? keyCode : UNKNOWN_KEY_CODE;
+        }
+        return keyCode > 0 ? keyCode : UNKNOWN_KEY_CODE;
+    }
+
     private static KeyMappingState createState(IKeyBindService.KeyBindEntry entry) {
         String descKey = (entry.displayName() != null && !entry.displayName().isBlank())
                 ? entry.displayName() : entry.id();
-        String categoryKey = (entry.category() != null && !entry.category().isBlank())
-                ? entry.category() : "LuaTweaker";
-        InputConstants.Type type = "mouse".equals(entry.inputType())
+        String categoryKey = normalizeCategory(entry.category());
+        InputConstants.Type type = INPUT_TYPE_MOUSE.equals(entry.inputType())
                 ? InputConstants.Type.MOUSE : InputConstants.Type.KEYSYM;
-        KeyMapping keyMapping = new KeyMapping(
-                descKey,
-                type,
-                entry.defaultKey(),
-                categoryKey
-        );
+        int defaultKey = normalizeDefaultKey(entry.defaultKey(), entry.inputType());
+        KeyMapping keyMapping = new KeyMapping(descKey, type, defaultKey, categoryKey);
         KeyMappingState state = new KeyMappingState(
                 keyMapping, entry.onPressPayload(), parseModifier(entry.modifier()));
         KeyMappingState previous = REGISTERED_MAPPINGS.put(entry.id(), state);
         if (previous != null) {
-            com.luatweaker.api.log.LuaTweakerLog.get().warn(
-                    com.luatweaker.api.log.LogStage.SYSTEM,
+            LuaTweakerLog.get().warn(
+                    LogStage.SYSTEM,
                     "[KeyMapping] Duplicate keybind id '" + entry.id()
                             + "' overwritten - mods must use unique ids to avoid collisions"
             );
@@ -118,12 +150,12 @@ public final class DynamicKeyMappingHandler {
         if (keyBindService.equals(syncedService) && version >= 0 && version == syncedVersion) {
             return;
         }
-        java.util.List<IKeyBindService.KeyBindEntry> registered = keyBindService.getRegisteredKeyBinds();
+        List<IKeyBindService.KeyBindEntry> registered = keyBindService.getRegisteredKeyBinds();
         refreshExistingMappings(registered);
         for (IKeyBindService.KeyBindEntry entry : collectUnsynced(registered, REGISTERED_MAPPINGS.keySet())) {
             createState(entry);
-            com.luatweaker.api.log.LuaTweakerLog.get().info(
-                    com.luatweaker.api.log.LogStage.SYSTEM,
+            LuaTweakerLog.get().info(
+                    LogStage.SYSTEM,
                     "[KeyMapping] Late keybind '" + entry.id() + "' active with default key "
                             + entry.defaultKey() + " (Controls GUI listing + rebinding needs a restart)"
             );
@@ -132,7 +164,7 @@ public final class DynamicKeyMappingHandler {
         syncedVersion = version;
     }
 
-    private static void refreshExistingMappings(java.util.List<IKeyBindService.KeyBindEntry> entries) {
+    private static void refreshExistingMappings(List<IKeyBindService.KeyBindEntry> entries) {
         for (IKeyBindService.KeyBindEntry entry : entries) {
             if (entry == null || entry.id() == null) {
                 continue;
@@ -151,12 +183,16 @@ public final class DynamicKeyMappingHandler {
 
     static boolean shouldRefreshExisting(@Nullable String oldPayload, @NotNull KeyModifier oldModifier,
                                          @Nullable String newPayload, @NotNull KeyModifier newModifier) {
-        return !java.util.Objects.equals(oldPayload, newPayload) || oldModifier != newModifier;
+        return !Objects.equals(oldPayload, newPayload) || oldModifier != newModifier;
     }
 
-    static java.util.List<IKeyBindService.KeyBindEntry> collectUnsynced(
-            java.util.List<IKeyBindService.KeyBindEntry> all, java.util.Set<String> liveIds) {
-        java.util.List<IKeyBindService.KeyBindEntry> out = new java.util.ArrayList<>();
+    static boolean shouldFireRelease(boolean physDown, boolean pressFired) {
+        return !physDown && pressFired;
+    }
+
+    static List<IKeyBindService.KeyBindEntry> collectUnsynced(
+            List<IKeyBindService.KeyBindEntry> all, Set<String> liveIds) {
+        List<IKeyBindService.KeyBindEntry> out = new ArrayList<>();
         for (IKeyBindService.KeyBindEntry entry : all) {
             if (entry != null && entry.id() != null && !liveIds.contains(entry.id())) {
                 out.add(entry);
@@ -198,15 +234,26 @@ public final class DynamicKeyMappingHandler {
         boolean wasDown = state.wasDown;
         state.wasDown = physDown;
         if (!physDown) {
-            if (wasDown && keyBindService != null) {
-                keyBindService.triggerKeyBindRelease(keyBindId, state.payload);
-            }
+            handleRelease(keyBindService, keyBindId, state);
             return;
         }
         if (wasDown || hasScreen || !modifierHeld(window, state.modifier) || !Platform.isInitialized()) {
             return;
         }
+        state.pressFired = true;
         triggerPress(keyBindService, keyBindId, state);
+    }
+
+    private static void handleRelease(@Nullable IKeyBindService keyBindService,
+                                      @NotNull String keyBindId,
+                                      @NotNull KeyMappingState state) {
+        if (!shouldFireRelease(false, state.pressFired)) {
+            return;
+        }
+        state.pressFired = false;
+        if (keyBindService != null) {
+            keyBindService.triggerKeyBindRelease(keyBindId, state.payload);
+        }
     }
 
     private static void triggerPress(@Nullable IKeyBindService keyBindService,
@@ -221,14 +268,15 @@ public final class DynamicKeyMappingHandler {
     }
 
     private static void pollManagerKey() {
-        if (managerKey == null) { return; }
+        if (managerKey == null) {
+            return;
+        }
         boolean clicked = false;
         while (managerKey.consumeClick()) {
             clicked = true;
         }
         if (clicked && Minecraft.getInstance().screen == null) {
-            Minecraft.getInstance()
-                    .setScreen(new com.luatweaker.common.client.luamods.LuamodListScreen(null));
+            Minecraft.getInstance().setScreen(new LuamodListScreen(null));
         }
     }
 

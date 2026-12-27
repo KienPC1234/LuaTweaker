@@ -25,6 +25,8 @@ import java.util.regex.Pattern;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.concurrent.CopyOnWriteArrayList;
+
 /**
  * Screen-space visual effects service facade: named camera/overlay effects
  * plus custom GLSL/SPIR-V post passes.
@@ -83,7 +85,7 @@ public class ShaderServiceImpl implements IShaderService {
     /** Registered pass id -> chain location (e.g. "luatweaker:shaders/post/lt_warp.json"). */
     static final Map<String, String> PASS_REGISTRY = new ConcurrentHashMap<>();
     static final AtomicReference<String> ACTIVE_PASS_ID = new AtomicReference<>("");
-    static final List<String> ACTIVE_PASS_STACK = new java.util.concurrent.CopyOnWriteArrayList<>();
+    static final List<String> ACTIVE_PASS_STACK = new CopyOnWriteArrayList<>();
 
     final IDatapackService datapackService;
     final File cacheDir;

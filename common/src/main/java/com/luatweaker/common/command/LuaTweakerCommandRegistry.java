@@ -8,6 +8,7 @@ import com.luatweaker.command.CommandRejectionRegistry;
 import com.luatweaker.command.CommandServiceImpl;
 import com.luatweaker.command.LuaCommandWrapper;
 import com.luatweaker.common.command.core.*;
+import com.luatweaker.core.service.LuaServiceRegistry;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import net.minecraft.commands.CommandSourceStack;
@@ -152,7 +153,7 @@ public final class LuaTweakerCommandRegistry {
      * vanilla collisions stay loud.</p>
      */
     private void registerLuaCommands(CommandDispatcher<CommandSourceStack> dispatcher) {
-        Object service = com.luatweaker.core.service.LuaServiceRegistry.get("CommandServiceImpl");
+        Object service = LuaServiceRegistry.get("CommandServiceImpl");
         if (!(service instanceof CommandServiceImpl commandService)) {
             LuaTweakerLog.get().error(LogStage.COMMAND,
                     "Lua command registration skipped: CommandServiceImpl is not registered.");

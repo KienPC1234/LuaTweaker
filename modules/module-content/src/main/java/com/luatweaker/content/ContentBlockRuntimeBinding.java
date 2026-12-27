@@ -1,12 +1,15 @@
 package com.luatweaker.content;
 
 import com.luatweaker.api.content.IBlockBuilder;
+import com.luatweaker.api.content.IBlockRenderer;
 import com.luatweaker.api.log.LogStage;
 import com.luatweaker.api.log.LuaTweakerLog;
 import com.luatweaker.api.vm.ILuaEngine;
 import com.luatweaker.api.vm.ILuaTable;
 import com.luatweaker.api.vm.ILuaValue;
 import com.luatweaker.core.bind.LuaBinder;
+
+import java.util.Map;
 
 /** Binds block state, tick, GUI and signal builder methods. */
 final class ContentBlockRuntimeBinding {
@@ -52,7 +55,7 @@ final class ContentBlockRuntimeBinding {
     }
 
     private static ILuaTable buildTickDataTable(ILuaEngine engine, Object data) {
-        if (!(data instanceof java.util.Map<?, ?> dataMap) || !hasTickNumbers(dataMap)) {
+        if (!(data instanceof Map<?, ?> dataMap) || !hasTickNumbers(dataMap)) {
             return null;
         }
         ILuaTable dataTable = engine.createTable();
@@ -71,7 +74,7 @@ final class ContentBlockRuntimeBinding {
     private static final String[] TICK_NUMERIC_KEYS = {"X", "Y", "Z", "Energy", "EnergyCapacity",
             "FluidAmount", "FluidCapacity", "Progress"};
 
-    private static boolean hasTickNumbers(java.util.Map<?, ?> dataMap) {
+    private static boolean hasTickNumbers(Map<?, ?> dataMap) {
         for (String key : TICK_NUMERIC_KEYS) {
             if (!(dataMap.get(key) instanceof Number)) {
                 return false;
@@ -80,11 +83,11 @@ final class ContentBlockRuntimeBinding {
         return true;
     }
 
-    private static int intOf(java.util.Map<?, ?> dataMap, String key) {
+    private static int intOf(Map<?, ?> dataMap, String key) {
         return ((Number) dataMap.get(key)).intValue();
     }
 
-    private static double doubleOf(java.util.Map<?, ?> dataMap, String key) {
+    private static double doubleOf(Map<?, ?> dataMap, String key) {
         return ((Number) dataMap.get(key)).doubleValue();
     }
 
@@ -148,9 +151,9 @@ final class ContentBlockRuntimeBinding {
                 builder.onRender((rendererObj, dataObj) -> {
                     try {
                         ILuaValue rendererVal = rendererObj
-                                instanceof com.luatweaker.api.content.IBlockRenderer renderer
+                                instanceof IBlockRenderer renderer
                                 ? LuaBinder.bindTable(engine, renderer,
-                                        com.luatweaker.api.content.IBlockRenderer.class)
+                                        IBlockRenderer.class)
                                 : engine.toLuaValue(rendererObj);
                         ILuaValue dataVal = engine.toLuaValue(dataObj);
                         engine.callFunction(func, rendererVal, dataVal);

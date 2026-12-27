@@ -4,10 +4,12 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.luatweaker.api.vm.ILuaTable;
 import com.luatweaker.api.vm.ILuaValue;
+import com.luatweaker.api.worldgen.GenerationSteps;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Parses the worldgen sections of a biome definition
@@ -46,13 +48,13 @@ final class BiomeWorldgenParser {
             return null;
         }
         ILuaTable t = LuaTableReader.requireTable(value, BiomeJson.KEY_FEATURES);
-        Map<String, JsonArray> byStep = new java.util.concurrent.ConcurrentHashMap<>();
+        Map<String, JsonArray> byStep = new ConcurrentHashMap<>();
         for (Map.Entry<ILuaValue, ILuaValue> entry : t.asMap().entrySet()) {
             String step = featureStep(entry.getKey());
             byStep.put(step, featureIdList(entry.getValue(), "features." + step));
         }
         JsonArray features = new JsonArray();
-        for (String step : com.luatweaker.api.worldgen.GenerationSteps.ORDER) {
+        for (String step : GenerationSteps.ORDER) {
             features.add(orEmptyList(byStep.get(step)));
         }
         return features;
@@ -60,9 +62,9 @@ final class BiomeWorldgenParser {
 
     private static String featureStep(@Nullable ILuaValue key) {
         if (key == null || !key.isString()
-                || !com.luatweaker.api.worldgen.GenerationSteps.isKnownStep(key.asString())) {
+                || !GenerationSteps.isKnownStep(key.asString())) {
             throw new IllegalArgumentException("features keys must be known generation steps "
-                    + com.luatweaker.api.worldgen.GenerationSteps.ORDER + ", got: "
+                    + GenerationSteps.ORDER + ", got: "
                     + (key == null ? "nil" : key.asString()));
         }
         return key.asString();

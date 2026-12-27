@@ -2,6 +2,7 @@ package com.luatweaker.structures;
 
 import com.luatweaker.api.log.LogStage;
 import com.luatweaker.api.log.LuaTweakerLog;
+import com.luatweaker.api.pal.Platform;
 import com.luatweaker.api.structures.IStructureService;
 import com.luatweaker.api.vm.ILuaTable;
 import org.jetbrains.annotations.NotNull;
@@ -84,10 +85,10 @@ public class StructureServiceImpl implements IStructureService {
             throw new IllegalArgumentException("Unknown structure '" + structureId
                     + "'. Call Structures:Register(\"" + structureId + "\", {...}) first.");
         }
-        if (!com.luatweaker.api.pal.Platform.isInitialized()) {
+        if (!Platform.isInitialized()) {
             throw new IllegalStateException("Platform is not initialized; cannot place structures (unit-test environment?)");
         }
-        return com.luatweaker.api.pal.Platform.getStructures().placeTemplate(
+        return Platform.getStructures().placeTemplate(
                 entry.template(), dimensionId, x, y, z, rotation, mirror);
     }
 

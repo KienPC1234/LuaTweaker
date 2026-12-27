@@ -1,8 +1,16 @@
 package com.luatweaker.interaction;
 
+import com.luatweaker.api.log.LogStage;
+import com.luatweaker.api.log.LuaTweakerLog;
 import com.luatweaker.api.pal.IPlatformCapability;
+import com.luatweaker.api.pal.Platform;
 import com.luatweaker.api.vm.ILuaEngine;
 import com.luatweaker.api.vm.ILuaValue;
+import com.luatweaker.entities.EntitiesLuaBinding;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.Set;
 
 /** Shared glue for the interaction binding collaborators: arg checks, keys, warnings, capabilities. */
 final class InteractionBindingSupport {
@@ -11,7 +19,7 @@ final class InteractionBindingSupport {
     /** Historical default for world sounds: category-level volume follows the Players slider. */
     static final String DEFAULT_SOUND_SOURCE = "PLAYERS";
     /** Mirrors {@code net.minecraft.sounds.SoundSource}; used only to disambiguate StopSound args. */
-    static final java.util.Set<String> SOUND_SOURCE_NAMES = java.util.Set.of(
+    static final Set<String> SOUND_SOURCE_NAMES = Set.of(
             "MASTER", "MUSIC", "RECORDS", "WEATHER", "BLOCKS", "HOSTILE", "NEUTRAL", "PLAYERS",
             "AMBIENT", "VOICE");
 
@@ -64,8 +72,8 @@ final class InteractionBindingSupport {
     }
 
     static void warn(String message) {
-        com.luatweaker.api.log.LuaTweakerLog.get().warn(
-                com.luatweaker.api.log.LogStage.SYSTEM, message);
+        LuaTweakerLog.get().warn(
+                LogStage.SYSTEM, message);
     }
 
     static void warnSide(String call) {
@@ -79,7 +87,7 @@ final class InteractionBindingSupport {
     }
 
     static IPlatformCapability capability(boolean... warned) {
-        IPlatformCapability capability = com.luatweaker.api.pal.Platform.getCapabilityOrNull();
+        IPlatformCapability capability = Platform.getCapabilityOrNull();
         if (capability == null && !warned[0]) {
             warned[0] = true;
             warn("World capability access is unavailable on this platform");
@@ -87,18 +95,18 @@ final class InteractionBindingSupport {
         return capability;
     }
 
-    @org.jetbrains.annotations.Nullable
-    static ILuaValue getDynamicFallback(@org.jetbrains.annotations.NotNull ILuaEngine engine,
-            @org.jetbrains.annotations.NotNull Object rawJavaObj,
-            @org.jetbrains.annotations.NotNull String key) {
-        return com.luatweaker.entities.EntitiesLuaBinding.readDynamicProperty(engine, rawJavaObj, key);
+    @Nullable
+    static ILuaValue getDynamicFallback(@NotNull ILuaEngine engine,
+            @NotNull Object rawJavaObj,
+            @NotNull String key) {
+        return EntitiesLuaBinding.readDynamicProperty(engine, rawJavaObj, key);
     }
 
-    static void setDynamicFallback(@org.jetbrains.annotations.NotNull ILuaEngine engine,
-            @org.jetbrains.annotations.NotNull Object rawJavaObj,
-            @org.jetbrains.annotations.NotNull String key,
-            @org.jetbrains.annotations.NotNull ILuaValue val) {
-        com.luatweaker.entities.EntitiesLuaBinding.writeDynamicProperty(engine, rawJavaObj, key, val);
+    static void setDynamicFallback(@NotNull ILuaEngine engine,
+            @NotNull Object rawJavaObj,
+            @NotNull String key,
+            @NotNull ILuaValue val) {
+        EntitiesLuaBinding.writeDynamicProperty(engine, rawJavaObj, key, val);
     }
 
     static void fireAttributeChanged(ILuaEngine engine, ILuaValue attrSignal, String name, String value) {

@@ -1,10 +1,12 @@
 package com.luatweaker.common.container;
 
 import com.luatweaker.api.content.MachineBarSpec;
+import net.minecraft.core.BlockPos;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.DataSlot;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
@@ -15,6 +17,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.IntConsumer;
+import java.util.function.IntSupplier;
 import java.util.function.ToIntFunction;
 
 /**
@@ -158,8 +162,8 @@ public final class CustomContainerMenu extends AbstractContainerMenu {
         addMachineDataSlot(() -> readMachineValue(machine, m -> m.getBlockPos().getZ()), value -> blockPosZ = value);
     }
 
-    private void addMachineDataSlot(java.util.function.IntSupplier reader, java.util.function.IntConsumer writer) {
-        this.addDataSlot(new net.minecraft.world.inventory.DataSlot() {
+    private void addMachineDataSlot(IntSupplier reader, IntConsumer writer) {
+        this.addDataSlot(new DataSlot() {
             @Override
             public int get() {
                 return reader.getAsInt();
@@ -209,8 +213,8 @@ public final class CustomContainerMenu extends AbstractContainerMenu {
         return container;
     }
 
-    public net.minecraft.core.BlockPos getBlockPos() {
-        return new net.minecraft.core.BlockPos(blockPosX, blockPosY, blockPosZ);
+    public BlockPos getBlockPos() {
+        return new BlockPos(blockPosX, blockPosY, blockPosZ);
     }
 
     @Override

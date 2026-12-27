@@ -1,18 +1,24 @@
 package com.luatweaker.common.interaction;
 
 import com.luatweaker.api.entity.IEntity;
+import com.luatweaker.api.interaction.IInteractableBlock;
+import com.luatweaker.api.interaction.IInteractableEntity;
+import com.luatweaker.api.interaction.IInteractableItem;
 import com.luatweaker.api.objects.ILocatedItem;
 import com.luatweaker.api.objects.IWorldBlock;
 import com.luatweaker.api.pal.IPlatformInteraction;
-import net.minecraft.server.MinecraftServer;
+import com.luatweaker.api.particle.ParticleOptionsSpec;
+import com.luatweaker.api.particle.ParticleSpawn;
+import com.luatweaker.api.spatial.RaycastParams;
+import com.luatweaker.api.spatial.RaycastResult;
+import com.luatweaker.common.integration.geckolib.GeckoLibAnimationBridge;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Entity;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 
 /**
  * Platform entry point for the Lua interaction/world API.
@@ -23,7 +29,6 @@ import java.util.Objects;
  * {@link CuboidValidator}) so this file only maps PAL calls onto them.
  */
 public class MinecraftInteractionPlatform implements IPlatformInteraction {
-    private static final String COMMAND_PERMISSION = "commands.execute";
 
     @Override
     public void shootProjectile(@NotNull IEntity shooter, @NotNull String projectileType, double speed,
@@ -98,51 +103,32 @@ public class MinecraftInteractionPlatform implements IPlatformInteraction {
     @Override
     @NotNull
     public List<IEntity> getNearbyEntities(@NotNull IEntity center, double radius) {
-        List<IEntity> result = new ArrayList<>();
-        if (center.getRawEntity() instanceof net.minecraft.world.entity.Entity mcEntity) {
-            collectNearbyEntities(mcEntity, radius, result);
-        }
-        return result;
-    }
-
-    private static void collectNearbyEntities(net.minecraft.world.entity.Entity mcEntity, double radius,
-                                              List<IEntity> result) {
-        if (!(mcEntity.level() instanceof ServerLevel)) {
-            return;
-        }
-        var area = mcEntity.getBoundingBox().inflate(radius);
-        ServerLevels.run(ServerLevels.asServer(mcEntity.level()), level -> {
-            for (net.minecraft.world.entity.LivingEntity living
-                    : level.getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class, area,
-                    e -> !Objects.equals(e, mcEntity))) {
-                result.add(new MinecraftInteractableEntity(living));
-            }
-        });
+        return NearbyEntityOps.nearbyEntities(center, radius);
     }
 
     @Override
     @Nullable
-    public com.luatweaker.api.interaction.IInteractableBlock getInteractableBlock(@NotNull String dimension, int x, int y,
+    public IInteractableBlock getInteractableBlock(@NotNull String dimension, int x, int y,
                                                                                  int z) {
         return new MinecraftInteractableBlock(dimension, x, y, z);
     }
 
     @Override
     @Nullable
-    public com.luatweaker.api.interaction.IInteractableItem getInteractableItem(@NotNull Object entityOrBlock, int slot) {
+    public IInteractableItem getInteractableItem(@NotNull Object entityOrBlock, int slot) {
         return MinecraftInteractableItem.forOwner(entityOrBlock, slot);
     }
 
     @Override
     @Nullable
-    public com.luatweaker.api.interaction.IInteractableEntity getInteractableEntity(@NotNull String uuid) {
+    public IInteractableEntity getInteractableEntity(@NotNull String uuid) {
         return EntityInteractionHelper.getInteractableEntity(uuid);
     }
 
     @Override
     @Nullable
-    public com.luatweaker.api.interaction.IInteractableEntity getInteractableEntity(@NotNull Object rawEntity) {
-        return rawEntity instanceof net.minecraft.world.entity.Entity mcEntity
+    public IInteractableEntity getInteractableEntity(@NotNull Object rawEntity) {
+        return rawEntity instanceof Entity mcEntity
                 ? new MinecraftInteractableEntity(mcEntity)
                 : null;
     }
@@ -196,63 +182,16 @@ public class MinecraftInteractionPlatform implements IPlatformInteraction {
 
     @Override
     public boolean executeCommand(@NotNull String command) {
-        return executeOn(com.luatweaker.common.CommonServerHolder.get(), command);
-    }
-
-    /**
-     * Runs a console command on the server thread.
-     *
-     * <p>{@code Commands#performPrefixedCommand} parses and queues the command itself and reports
-     * syntax/execution failures through the command source, so there is no local exception path
-     * to swallow here.
-     */
-    private static boolean executeOn(@Nullable MinecraftServer server, @Nullable String command) {
-        if (server == null || command == null || command.isBlank()) {
-            return false;
-        }
-        if (!hasCommandPermission()) {
-            com.luatweaker.api.log.LuaTweakerLog.get().error(
-                    com.luatweaker.api.log.LogStage.SYSTEM,
-                    "ExecuteCommand rejected: no loaded mod declares the '" + COMMAND_PERMISSION
-                            + "' permission in manifest.json. Command: '" + command + "'");
-            return false;
-        }
-        if (!server.isSameThread()) {
-            com.luatweaker.api.log.LuaTweakerLog.get().error(
-                    com.luatweaker.api.log.LogStage.SYSTEM,
-                    "ExecuteCommand rejected: must run on the server thread (command: '" + command + "')");
-            return false;
-        }
-        // Commands need an active world (game rules); during server startup the
-        // overworld is not created yet, so defer or skip.
-        if (server.overworld() == null) {
-            com.luatweaker.api.log.LuaTweakerLog.get().warn(
-                    com.luatweaker.api.log.LogStage.SYSTEM,
-                    "executeCommand skipped (world not ready): '" + command + "'");
-            return false;
-        }
-        server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), command);
-        return true;
-    }
-
-    /** Per-installation grant: any loaded mod opting in unlocks console commands. */
-    private static boolean hasCommandPermission() {
-        for (com.luatweaker.core.mod.LuaMod mod
-                : com.luatweaker.core.mod.LuaModManager.getLoadedMods().values()) {
-            if (mod.getManifest().permissions().contains(COMMAND_PERMISSION)) {
-                return true;
-            }
-        }
-        return false;
+        return ConsoleCommandOps.executeCommand(command);
     }
 
     @Override
     @NotNull
-    public com.luatweaker.api.spatial.RaycastResult raycast(
+    public RaycastResult raycast(
             @NotNull String dimension,
             double originX, double originY, double originZ,
             double dirX, double dirY, double dirZ,
-            @NotNull com.luatweaker.api.spatial.RaycastParams params) {
+            @NotNull RaycastParams params) {
         return MinecraftSpatialHelper.raycast(dimension, originX, originY, originZ, dirX, dirY, dirZ, params);
     }
 
@@ -262,14 +201,14 @@ public class MinecraftInteractionPlatform implements IPlatformInteraction {
                               double vx, double vy, double vz,
                               int count, double speed) {
         WorldParticleOps.spawnParticle(dimension, particleId,
-                new com.luatweaker.api.particle.ParticleSpawn(
+                new ParticleSpawn(
                         x, y, z, vx, vy, vz, count, speed));
     }
 
     @Override
     public void spawnParticleOptions(@NotNull String dimension, @NotNull String particleId,
-                                     @NotNull com.luatweaker.api.particle.ParticleSpawn spawn,
-                                     @NotNull com.luatweaker.api.particle.ParticleOptionsSpec options) {
+                                     @NotNull ParticleSpawn spawn,
+                                     @NotNull ParticleOptionsSpec options) {
         WorldParticleOps.spawnParticleOptions(dimension, particleId, spawn, options);
     }
 
@@ -372,13 +311,13 @@ public class MinecraftInteractionPlatform implements IPlatformInteraction {
     @Override
     public boolean triggerGeoAnimation(@NotNull Object target, @NotNull String controllerName, @NotNull String animName,
                                        double speed, boolean loop, double transitionTicks) {
-        return com.luatweaker.common.integration.geckolib.GeckoLibAnimationBridge.triggerAnimation(
+        return GeckoLibAnimationBridge.triggerAnimation(
                 target, controllerName, animName, speed, loop, transitionTicks);
     }
 
     @Override
     public boolean stopGeoAnimation(@NotNull Object target, @NotNull String controllerName, @NotNull String animName) {
-        return com.luatweaker.common.integration.geckolib.GeckoLibAnimationBridge.stopAnimation(
+        return GeckoLibAnimationBridge.stopAnimation(
                 target, controllerName, animName);
     }
 

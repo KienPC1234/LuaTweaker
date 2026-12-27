@@ -1,7 +1,11 @@
 package com.luatweaker.common.client.gui;
 
+import com.luatweaker.api.pal.IPlatformClient;
+import com.luatweaker.api.pal.Platform;
+import com.luatweaker.common.client.MinecraftClientPlatform;
 import com.luatweaker.common.client.gui.imgui.ImGuiGuiEditor;
 import com.luatweaker.common.client.gui.imgui.ImGuiManager;
+import com.mojang.blaze3d.platform.Window;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
@@ -55,7 +59,7 @@ public class GuiEditorScreen extends Screen {
         guiGraphics.fillGradient(0, 0, this.width, this.height, 0x90000000, 0xD0000000);
 
         if (Minecraft.getInstance().getWindow() != null) {
-            com.mojang.blaze3d.platform.Window window = Minecraft.getInstance().getWindow();
+            Window window = Minecraft.getInstance().getWindow();
             int screenW = window.getScreenWidth();
             int screenH = window.getScreenHeight();
             float fbScaleX = screenW > 0 ? (float) window.getWidth() / screenW : 1.0f;
@@ -68,6 +72,10 @@ public class GuiEditorScreen extends Screen {
                 imguiEditor.render();
             }
             ImGuiManager.endFrame();
+            IPlatformClient client = Platform.getClientOrNull();
+            if (client instanceof MinecraftClientPlatform platform) {
+                platform.updateImGuiCaptureState(true);
+            }
         }
     }
 
@@ -111,13 +119,11 @@ public class GuiEditorScreen extends Screen {
 
     @Override
     public boolean keyReleased(int keyCode, int scanCode, int modifiers) {
-        ImGuiScreenInput.keyReleased(keyCode, scanCode, modifiers);
         return ImGuiManager.wantCaptureKeyboard() || super.keyReleased(keyCode, scanCode, modifiers);
     }
 
     @Override
     public boolean charTyped(char codePoint, int modifiers) {
-        ImGuiScreenInput.charTyped(codePoint);
         return ImGuiManager.wantCaptureKeyboard() || super.charTyped(codePoint, modifiers);
     }
 

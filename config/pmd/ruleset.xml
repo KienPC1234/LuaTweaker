@@ -32,6 +32,20 @@
      arities) or by a 25-100 method platform interface they implement.
      Adding a name there is an architecture decision, not a way to silence a
      new defect: fix the defect instead (AGENTS.md 0.16).
+
+  QUALITY-GATE INTEGRITY - DO NOT EVADE (AGENTS.md 0.11 / 0.16):
+  This ruleset is the machine enforcement of Sections 0.1-0.3. Agents MUST NOT
+  edit this file, add <exclude>, widen a carve-out list, lower/neutralize
+  thresholds, add suppression comments, or touch build.gradle PMD/canary/probe
+  settings on their own initiative to make tests/build pass. A ruleset or gate
+  change requires EXPLICIT user approval recorded as a dated inline comment
+  naming the exact rule, type, Lua-facing contract and why the rule is a false
+  positive on this codebase. "Small", "temporary", "just to ask later" or
+  "to keep the build green" are NOT approval. If a finding blocks you: fix the
+  code properly (composition, not inheritance/metric tricks), or STOP and
+  report exact file:line + rule + why it cannot be fixed without behavior
+  damage, then WAIT for the user. Unapproved gate tampering is the same
+  zero-tolerance violation as hiding a PMD finding or shipping a silent stub.
 -->
 <ruleset name="LuaTweaker dirty-code scan"
          xmlns="http://pmd.sourceforge.net/ruleset_2_0_0"
@@ -130,6 +144,35 @@
   <!-- TODO/FIXME/HACK/WIP/XXX comment markers (banned by AGENTS.md 0.2) -->
   <rule ref="category/java/documentation.xml/CommentContent"/>
 
+  <!--
+    LAZY FULLY-QUALIFIED NAME GUARD (user-approved 2026-12-26)
+    Code must import types and use simple names; package-qualified type names and
+    package-qualified static references in Java source are banned. This catches
+    lazy `org.jetbrains.annotations.Nullable`/`NotNull` annotations, `java.util.*`
+    types, `net.minecraft.*`, `com.luatweaker.*`, `imgui.*`, etc. even when the
+    type was never imported (PMD's built-in UnnecessaryFullyQualifiedName only
+    fires when the type is already imported).
+    - ClassType branch: @FullyQualified is true only when a package qualifier was
+      written. The lowercase-start filter keeps nested type references such as
+      `Outer.Inner` (PMD parses the outer class as PackageQualifier without
+      cross-file symbol resolution).
+    - AmbiguousName branch: catches package-qualified static field/method chains
+      (`pkg.Class.CONSTANT`, `pkg.Class.method()`). The regex requires lowercase
+      package segments followed by an uppercase type segment so variable chains
+      like `recorder.particleCalls` and nested `Outer.Inner` are not flagged.
+    Import statements, comments and string literals are not AST matches.
+  -->
+  <rule name="AvoidLazyFullyQualifiedName"
+        language="java"
+        message="Avoid fully qualified names; import the type and use its simple name"
+        class="net.sourceforge.pmd.lang.rule.xpath.XPathRule">
+    <description>Ban package-qualified type and static-reference names; import types instead.</description>
+    <priority>3</priority>
+    <properties>
+      <property name="xpath" value="//ClassType[@FullyQualified = true() and matches(@PackageQualifier, '^[a-z][A-Za-z0-9_$.]*$')] | //AmbiguousName[matches(@Image, '^[a-z][A-Za-z0-9_$]*(\.[a-z][A-Za-z0-9_$]*)*\.[A-Z][A-Za-z0-9_$]*(\.[A-Za-z_$][A-Za-z0-9_$]*)*$')]"/>
+    </properties>
+  </rule>
+
   <!-- Narrow, documented carve-out (approved): ReturnEmptyCollectionRatherThanNull
        is wrong for methods whose contract is explicitly @Nullable.
        E.g. IPlatformInteraction.getBlockState/getBlockEntityData ("null if
@@ -175,7 +218,11 @@
 
        Maintenance: remove a name when the type is genuinely split. Never add a
        name to silence a new defect - fix the defect (AGENTS.md 0.16). Adding a
-       name here gets the same review as a public signature change.
+       name here gets the same review as a public signature change and requires
+       EXPLICIT user approval recorded as a dated inline comment naming the rule,
+       the type, and the Lua-facing contract that makes the rule a false
+       positive. Never "optimize" away a rule, carve-out, or canary check to get
+       a green build; unapproved tampering is rule evasion (AGENTS.md 0.11).
        ==================================================================== -->
 
   <!--
@@ -363,6 +410,23 @@
     Same bridge-class effect: one class implements a whole platform facet and imports
     the NeoForge/Minecraft types that facet spans.
     Audited set only: the rule still guards every other type.
+
+    2026-12-26 (user-approved): extended the ExcessiveImports audited set with
+    ClientMobParentRegistry, CustomContainerBlockEntity, InterceptionHelper,
+    LuaServiceBootstrap, LuaTweakerNeoForge, MinecraftClientPlatform,
+    MinecraftEntityWrapper, MinecraftPlayerWrapper, MobGoalHelper,
+    MobParentRegistry. Replacing lazy fully-qualified names with real imports
+    (enforced by AvoidLazyFullyQualifiedName) pushed these genuine
+    platform/registrar/facade bridge classes to 34-67 imports; their import
+    count reflects the Minecraft/Architectury surface they bridge, not
+    accidental coupling. Rule ExcessiveImports stays active everywhere else.
+
+    2026-12-26 (user-approved cleanup): removed BlockRegistrar, EntityRegistrar,
+    MinecraftClientEventListener, CommonNetworkHandler, CustomContainerBlock,
+    DimensionMobSpawner, and MinecraftInteractableBlock after extracting
+    ContainerMenuRegistrar, EntityAuxRegistrar, ClientItemSwingListener,
+    ContainerButtonReceiver, ContainerBlockBehavior, DimensionSpawnEvents, and
+    BlockNbtHelper (each now below the 30-import threshold).
   -->
   <rule ref="category/java/design.xml/ExcessiveImports">
     <properties>
@@ -375,10 +439,20 @@
                      or self::RecordDeclaration
                      or self::AnnotationTypeDeclaration)
                     and (
-                      @SimpleName='ItemRegistrar'
+                      @SimpleName='ClientMobParentRegistry'
+                      or @SimpleName='CustomContainerBlockEntity'
+                      or @SimpleName='InterceptionHelper'
+                      or @SimpleName='ItemRegistrar'
                       or @SimpleName='LuaChunkGenerator'
+                      or @SimpleName='LuaServiceBootstrap'
                       or @SimpleName='LuaTweakerCommon'
+                      or @SimpleName='LuaTweakerNeoForge'
                       or @SimpleName='LuavaEngine'
+                      or @SimpleName='MinecraftClientPlatform'
+                      or @SimpleName='MinecraftEntityWrapper'
+                      or @SimpleName='MinecraftPlayerWrapper'
+                      or @SimpleName='MobGoalHelper'
+                      or @SimpleName='MobParentRegistry'
                     )
                   )
                   or self::CompilationUnit[.//*[
@@ -388,10 +462,20 @@
                      or self::RecordDeclaration
                      or self::AnnotationTypeDeclaration)
                     and (
-                      @SimpleName='ItemRegistrar'
+                      @SimpleName='ClientMobParentRegistry'
+                      or @SimpleName='CustomContainerBlockEntity'
+                      or @SimpleName='InterceptionHelper'
+                      or @SimpleName='ItemRegistrar'
                       or @SimpleName='LuaChunkGenerator'
+                      or @SimpleName='LuaServiceBootstrap'
                       or @SimpleName='LuaTweakerCommon'
+                      or @SimpleName='LuaTweakerNeoForge'
                       or @SimpleName='LuavaEngine'
+                      or @SimpleName='MinecraftClientPlatform'
+                      or @SimpleName='MinecraftEntityWrapper'
+                      or @SimpleName='MinecraftPlayerWrapper'
+                      or @SimpleName='MobGoalHelper'
+                      or @SimpleName='MobParentRegistry'
                     )
                   ]]
                 ]"/>
@@ -611,6 +695,12 @@
     (Has/Get/Remove/List + loaded-pack reads) by design - splitting the interface
     would fork the Lua Datapack API - and Platform is the PAL registry whose
     setter/getter pair per facet is the documented extension pattern (AGENTS.md 4).
+    2026-12-26 addition (user-approved): ModExportHandle implements the 14-method
+    IModExports Lua-facing contract (IModExports itself is already an audited
+    carve-out above). Every method is a required @Override; composition cannot
+    reduce the declared override count and inheritance/proxy tricks would be
+    rule evasion, not a real refactor. Method bodies stay small, and every other
+    type remains gated by TooManyMethods.
     Audited set only: the rule still guards every other type.
   -->
   <rule ref="category/java/design.xml/TooManyMethods">
@@ -673,6 +763,7 @@
                     or @SimpleName='MinecraftGuiService'
                     or @SimpleName='MinecraftInteractableBlock'
                     or @SimpleName='MobGoalHelper'
+                    or @SimpleName='ModExportHandle'
                     or @SimpleName='MinecraftClientEventListener'
                     or @SimpleName='MinecraftClientPlatform'
                     or @SimpleName='MinecraftDimensionPlatform'

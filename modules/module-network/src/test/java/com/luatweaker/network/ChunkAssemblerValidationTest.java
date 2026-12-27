@@ -1,5 +1,6 @@
 package com.luatweaker.network;
 
+import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import static com.luatweaker.network.NetworkTestFixture.bytesOf;
@@ -72,7 +73,7 @@ class ChunkAssemblerValidationTest {
         ChunkAssembler assembler = new ChunkAssembler();
         byte[] legacy = new byte[ChunkAssembler.CHUNK_BYTES * 2];
 
-        org.junit.jupiter.api.Assertions.assertDoesNotThrow(
+        Assertions.assertDoesNotThrow(
             () -> assembler.accept(KEY, CHANNEL, 0, 2, legacy),
             "a frame above the send split size but below the receive cap (older peers) must pass bounds");
     }

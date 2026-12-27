@@ -1,5 +1,11 @@
 package com.luatweaker.common.client;
 
+import imgui.flag.ImGuiCol;
+import imgui.flag.ImGuiInputTextFlags;
+import imgui.flag.ImGuiStyleVar;
+import imgui.flag.ImGuiTableColumnFlags;
+import imgui.flag.ImGuiTableFlags;
+import imgui.flag.ImGuiWindowFlags;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.Map;
@@ -20,115 +26,115 @@ final class ImGuiFlagTables {
 
     static @NotNull Map<String, Integer> windowFlags() {
         return Map.ofEntries(
-                Map.entry(NONE, imgui.flag.ImGuiWindowFlags.None),
-                Map.entry("NoTitleBar", imgui.flag.ImGuiWindowFlags.NoTitleBar),
-                Map.entry("NoResize", imgui.flag.ImGuiWindowFlags.NoResize),
-                Map.entry("NoMove", imgui.flag.ImGuiWindowFlags.NoMove),
-                Map.entry("NoScrollbar", imgui.flag.ImGuiWindowFlags.NoScrollbar),
-                Map.entry("NoCollapse", imgui.flag.ImGuiWindowFlags.NoCollapse),
-                Map.entry("AlwaysAutoResize", imgui.flag.ImGuiWindowFlags.AlwaysAutoResize),
-                Map.entry("NoBackground", imgui.flag.ImGuiWindowFlags.NoBackground),
-                Map.entry("NoMouseInputs", imgui.flag.ImGuiWindowFlags.NoMouseInputs),
-                Map.entry("MenuBar", imgui.flag.ImGuiWindowFlags.MenuBar),
-                Map.entry("HorizontalScrollbar", imgui.flag.ImGuiWindowFlags.HorizontalScrollbar),
-                Map.entry("NoFocusOnAppearing", imgui.flag.ImGuiWindowFlags.NoFocusOnAppearing),
-                Map.entry("NoBringToFrontOnFocus", imgui.flag.ImGuiWindowFlags.NoBringToFrontOnFocus),
-                Map.entry("AlwaysVerticalScrollbar", imgui.flag.ImGuiWindowFlags.AlwaysVerticalScrollbar),
-                Map.entry("AlwaysHorizontalScrollbar", imgui.flag.ImGuiWindowFlags.AlwaysHorizontalScrollbar),
-                Map.entry("NoNavInputs", imgui.flag.ImGuiWindowFlags.NoNavInputs),
-                Map.entry("NoDecoration", imgui.flag.ImGuiWindowFlags.NoDecoration));
+                Map.entry(NONE, ImGuiWindowFlags.None),
+                Map.entry("NoTitleBar", ImGuiWindowFlags.NoTitleBar),
+                Map.entry("NoResize", ImGuiWindowFlags.NoResize),
+                Map.entry("NoMove", ImGuiWindowFlags.NoMove),
+                Map.entry("NoScrollbar", ImGuiWindowFlags.NoScrollbar),
+                Map.entry("NoCollapse", ImGuiWindowFlags.NoCollapse),
+                Map.entry("AlwaysAutoResize", ImGuiWindowFlags.AlwaysAutoResize),
+                Map.entry("NoBackground", ImGuiWindowFlags.NoBackground),
+                Map.entry("NoMouseInputs", ImGuiWindowFlags.NoMouseInputs),
+                Map.entry("MenuBar", ImGuiWindowFlags.MenuBar),
+                Map.entry("HorizontalScrollbar", ImGuiWindowFlags.HorizontalScrollbar),
+                Map.entry("NoFocusOnAppearing", ImGuiWindowFlags.NoFocusOnAppearing),
+                Map.entry("NoBringToFrontOnFocus", ImGuiWindowFlags.NoBringToFrontOnFocus),
+                Map.entry("AlwaysVerticalScrollbar", ImGuiWindowFlags.AlwaysVerticalScrollbar),
+                Map.entry("AlwaysHorizontalScrollbar", ImGuiWindowFlags.AlwaysHorizontalScrollbar),
+                Map.entry("NoNavInputs", ImGuiWindowFlags.NoNavInputs),
+                Map.entry("NoDecoration", ImGuiWindowFlags.NoDecoration));
     }
 
     static @NotNull Map<String, Integer> tableFlags() {
         return Map.ofEntries(
-                Map.entry(NONE, imgui.flag.ImGuiTableFlags.None),
-                Map.entry("Resizable", imgui.flag.ImGuiTableFlags.Resizable),
-                Map.entry("Reorderable", imgui.flag.ImGuiTableFlags.Reorderable),
-                Map.entry("Hideable", imgui.flag.ImGuiTableFlags.Hideable),
-                Map.entry("Sortable", imgui.flag.ImGuiTableFlags.Sortable),
-                Map.entry("NoSavedSettings", imgui.flag.ImGuiTableFlags.NoSavedSettings),
-                Map.entry("RowBg", imgui.flag.ImGuiTableFlags.RowBg),
-                Map.entry("Borders", imgui.flag.ImGuiTableFlags.Borders),
-                Map.entry("SizingFixedFit", imgui.flag.ImGuiTableFlags.SizingFixedFit),
-                Map.entry("SizingStretchProp", imgui.flag.ImGuiTableFlags.SizingStretchProp),
-                Map.entry("ScrollX", imgui.flag.ImGuiTableFlags.ScrollX),
-                Map.entry("ScrollY", imgui.flag.ImGuiTableFlags.ScrollY));
+                Map.entry(NONE, ImGuiTableFlags.None),
+                Map.entry("Resizable", ImGuiTableFlags.Resizable),
+                Map.entry("Reorderable", ImGuiTableFlags.Reorderable),
+                Map.entry("Hideable", ImGuiTableFlags.Hideable),
+                Map.entry("Sortable", ImGuiTableFlags.Sortable),
+                Map.entry("NoSavedSettings", ImGuiTableFlags.NoSavedSettings),
+                Map.entry("RowBg", ImGuiTableFlags.RowBg),
+                Map.entry("Borders", ImGuiTableFlags.Borders),
+                Map.entry("SizingFixedFit", ImGuiTableFlags.SizingFixedFit),
+                Map.entry("SizingStretchProp", ImGuiTableFlags.SizingStretchProp),
+                Map.entry("ScrollX", ImGuiTableFlags.ScrollX),
+                Map.entry("ScrollY", ImGuiTableFlags.ScrollY));
     }
 
     static @NotNull Map<String, Integer> tableColumnFlags() {
         return Map.ofEntries(
-                Map.entry(NONE, imgui.flag.ImGuiTableColumnFlags.None),
-                Map.entry("WidthFixed", imgui.flag.ImGuiTableColumnFlags.WidthFixed),
-                Map.entry("WidthStretch", imgui.flag.ImGuiTableColumnFlags.WidthStretch),
-                Map.entry("NoResize", imgui.flag.ImGuiTableColumnFlags.NoResize),
-                Map.entry("NoReorder", imgui.flag.ImGuiTableColumnFlags.NoReorder),
-                Map.entry("NoHide", imgui.flag.ImGuiTableColumnFlags.NoHide),
-                Map.entry("NoSort", imgui.flag.ImGuiTableColumnFlags.NoSort),
-                Map.entry("NoHeaderLabel", imgui.flag.ImGuiTableColumnFlags.NoHeaderLabel));
+                Map.entry(NONE, ImGuiTableColumnFlags.None),
+                Map.entry("WidthFixed", ImGuiTableColumnFlags.WidthFixed),
+                Map.entry("WidthStretch", ImGuiTableColumnFlags.WidthStretch),
+                Map.entry("NoResize", ImGuiTableColumnFlags.NoResize),
+                Map.entry("NoReorder", ImGuiTableColumnFlags.NoReorder),
+                Map.entry("NoHide", ImGuiTableColumnFlags.NoHide),
+                Map.entry("NoSort", ImGuiTableColumnFlags.NoSort),
+                Map.entry("NoHeaderLabel", ImGuiTableColumnFlags.NoHeaderLabel));
     }
 
     static @NotNull Map<String, Integer> inputFlags() {
         return Map.ofEntries(
-                Map.entry(NONE, imgui.flag.ImGuiInputTextFlags.None),
-                Map.entry("CharsDecimal", imgui.flag.ImGuiInputTextFlags.CharsDecimal),
-                Map.entry("CharsHexadecimal", imgui.flag.ImGuiInputTextFlags.CharsHexadecimal),
-                Map.entry("Password", imgui.flag.ImGuiInputTextFlags.Password),
-                Map.entry("NoUndoRedo", imgui.flag.ImGuiInputTextFlags.NoUndoRedo));
+                Map.entry(NONE, ImGuiInputTextFlags.None),
+                Map.entry("CharsDecimal", ImGuiInputTextFlags.CharsDecimal),
+                Map.entry("CharsHexadecimal", ImGuiInputTextFlags.CharsHexadecimal),
+                Map.entry("Password", ImGuiInputTextFlags.Password),
+                Map.entry("NoUndoRedo", ImGuiInputTextFlags.NoUndoRedo));
     }
 
     static @NotNull Map<String, Integer> colors() {
         return Map.ofEntries(
-                Map.entry("Text", imgui.flag.ImGuiCol.Text),
-                Map.entry("TextDisabled", imgui.flag.ImGuiCol.TextDisabled),
-                Map.entry("WindowBg", imgui.flag.ImGuiCol.WindowBg),
-                Map.entry("Button", imgui.flag.ImGuiCol.Button),
-                Map.entry("ButtonHovered", imgui.flag.ImGuiCol.ButtonHovered),
-                Map.entry("ButtonActive", imgui.flag.ImGuiCol.ButtonActive),
-                Map.entry("FrameBg", imgui.flag.ImGuiCol.FrameBg),
-                Map.entry("FrameBgHovered", imgui.flag.ImGuiCol.FrameBgHovered),
-                Map.entry("FrameBgActive", imgui.flag.ImGuiCol.FrameBgActive),
-                Map.entry("Header", imgui.flag.ImGuiCol.Header),
-                Map.entry("HeaderHovered", imgui.flag.ImGuiCol.HeaderHovered),
-                Map.entry("HeaderActive", imgui.flag.ImGuiCol.HeaderActive),
-                Map.entry("CheckMark", imgui.flag.ImGuiCol.CheckMark),
-                Map.entry("SliderGrab", imgui.flag.ImGuiCol.SliderGrab),
-                Map.entry("SliderGrabActive", imgui.flag.ImGuiCol.SliderGrabActive),
-                Map.entry("TitleBg", imgui.flag.ImGuiCol.TitleBg),
-                Map.entry("TitleBgActive", imgui.flag.ImGuiCol.TitleBgActive),
-                Map.entry("Separator", imgui.flag.ImGuiCol.Separator),
-                Map.entry("Border", imgui.flag.ImGuiCol.Border));
+                Map.entry("Text", ImGuiCol.Text),
+                Map.entry("TextDisabled", ImGuiCol.TextDisabled),
+                Map.entry("WindowBg", ImGuiCol.WindowBg),
+                Map.entry("Button", ImGuiCol.Button),
+                Map.entry("ButtonHovered", ImGuiCol.ButtonHovered),
+                Map.entry("ButtonActive", ImGuiCol.ButtonActive),
+                Map.entry("FrameBg", ImGuiCol.FrameBg),
+                Map.entry("FrameBgHovered", ImGuiCol.FrameBgHovered),
+                Map.entry("FrameBgActive", ImGuiCol.FrameBgActive),
+                Map.entry("Header", ImGuiCol.Header),
+                Map.entry("HeaderHovered", ImGuiCol.HeaderHovered),
+                Map.entry("HeaderActive", ImGuiCol.HeaderActive),
+                Map.entry("CheckMark", ImGuiCol.CheckMark),
+                Map.entry("SliderGrab", ImGuiCol.SliderGrab),
+                Map.entry("SliderGrabActive", ImGuiCol.SliderGrabActive),
+                Map.entry("TitleBg", ImGuiCol.TitleBg),
+                Map.entry("TitleBgActive", ImGuiCol.TitleBgActive),
+                Map.entry("Separator", ImGuiCol.Separator),
+                Map.entry("Border", ImGuiCol.Border));
     }
 
     static @NotNull Map<String, Integer> styleVarFloats() {
         return Map.ofEntries(
-                Map.entry("Alpha", imgui.flag.ImGuiStyleVar.Alpha),
-                Map.entry("DisabledAlpha", imgui.flag.ImGuiStyleVar.DisabledAlpha),
-                Map.entry("WindowRounding", imgui.flag.ImGuiStyleVar.WindowRounding),
-                Map.entry("WindowBorderSize", imgui.flag.ImGuiStyleVar.WindowBorderSize),
-                Map.entry("ChildRounding", imgui.flag.ImGuiStyleVar.ChildRounding),
-                Map.entry("ChildBorderSize", imgui.flag.ImGuiStyleVar.ChildBorderSize),
-                Map.entry("PopupRounding", imgui.flag.ImGuiStyleVar.PopupRounding),
-                Map.entry("PopupBorderSize", imgui.flag.ImGuiStyleVar.PopupBorderSize),
-                Map.entry("FrameRounding", imgui.flag.ImGuiStyleVar.FrameRounding),
-                Map.entry("FrameBorderSize", imgui.flag.ImGuiStyleVar.FrameBorderSize),
-                Map.entry("IndentSpacing", imgui.flag.ImGuiStyleVar.IndentSpacing),
-                Map.entry("ScrollbarSize", imgui.flag.ImGuiStyleVar.ScrollbarSize),
-                Map.entry("ScrollbarRounding", imgui.flag.ImGuiStyleVar.ScrollbarRounding),
-                Map.entry("GrabMinSize", imgui.flag.ImGuiStyleVar.GrabMinSize),
-                Map.entry("GrabRounding", imgui.flag.ImGuiStyleVar.GrabRounding),
-                Map.entry("TabRounding", imgui.flag.ImGuiStyleVar.TabRounding));
+                Map.entry("Alpha", ImGuiStyleVar.Alpha),
+                Map.entry("DisabledAlpha", ImGuiStyleVar.DisabledAlpha),
+                Map.entry("WindowRounding", ImGuiStyleVar.WindowRounding),
+                Map.entry("WindowBorderSize", ImGuiStyleVar.WindowBorderSize),
+                Map.entry("ChildRounding", ImGuiStyleVar.ChildRounding),
+                Map.entry("ChildBorderSize", ImGuiStyleVar.ChildBorderSize),
+                Map.entry("PopupRounding", ImGuiStyleVar.PopupRounding),
+                Map.entry("PopupBorderSize", ImGuiStyleVar.PopupBorderSize),
+                Map.entry("FrameRounding", ImGuiStyleVar.FrameRounding),
+                Map.entry("FrameBorderSize", ImGuiStyleVar.FrameBorderSize),
+                Map.entry("IndentSpacing", ImGuiStyleVar.IndentSpacing),
+                Map.entry("ScrollbarSize", ImGuiStyleVar.ScrollbarSize),
+                Map.entry("ScrollbarRounding", ImGuiStyleVar.ScrollbarRounding),
+                Map.entry("GrabMinSize", ImGuiStyleVar.GrabMinSize),
+                Map.entry("GrabRounding", ImGuiStyleVar.GrabRounding),
+                Map.entry("TabRounding", ImGuiStyleVar.TabRounding));
     }
 
     static @NotNull Map<String, Integer> styleVarVec2s() {
         return Map.ofEntries(
-                Map.entry("WindowPadding", imgui.flag.ImGuiStyleVar.WindowPadding),
-                Map.entry("WindowMinSize", imgui.flag.ImGuiStyleVar.WindowMinSize),
-                Map.entry("WindowTitleAlign", imgui.flag.ImGuiStyleVar.WindowTitleAlign),
-                Map.entry("FramePadding", imgui.flag.ImGuiStyleVar.FramePadding),
-                Map.entry("ItemSpacing", imgui.flag.ImGuiStyleVar.ItemSpacing),
-                Map.entry("ItemInnerSpacing", imgui.flag.ImGuiStyleVar.ItemInnerSpacing),
-                Map.entry("CellPadding", imgui.flag.ImGuiStyleVar.CellPadding),
-                Map.entry("ButtonTextAlign", imgui.flag.ImGuiStyleVar.ButtonTextAlign),
-                Map.entry("SelectableTextAlign", imgui.flag.ImGuiStyleVar.SelectableTextAlign));
+                Map.entry("WindowPadding", ImGuiStyleVar.WindowPadding),
+                Map.entry("WindowMinSize", ImGuiStyleVar.WindowMinSize),
+                Map.entry("WindowTitleAlign", ImGuiStyleVar.WindowTitleAlign),
+                Map.entry("FramePadding", ImGuiStyleVar.FramePadding),
+                Map.entry("ItemSpacing", ImGuiStyleVar.ItemSpacing),
+                Map.entry("ItemInnerSpacing", ImGuiStyleVar.ItemInnerSpacing),
+                Map.entry("CellPadding", ImGuiStyleVar.CellPadding),
+                Map.entry("ButtonTextAlign", ImGuiStyleVar.ButtonTextAlign),
+                Map.entry("SelectableTextAlign", ImGuiStyleVar.SelectableTextAlign));
     }
 }

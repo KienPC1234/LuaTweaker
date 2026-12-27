@@ -5,31 +5,21 @@ import com.luatweaker.api.log.LuaTweakerLog;
 import dev.architectury.hooks.item.tool.AxeItemHooks;
 import dev.architectury.hooks.item.tool.HoeItemHooks;
 import dev.architectury.hooks.item.tool.ShovelItemHooks;
-import dev.architectury.registry.level.entity.trade.SimpleTrade;
-import dev.architectury.registry.level.entity.trade.TradeRegistry;
 import net.minecraft.world.item.HoeItem;
-import net.minecraft.world.item.Item;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.trading.ItemCost;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Locale;
 import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Tool block-transformation and Wandering Trader helpers for {@link ArchitecturyServiceImpl}.
+ * Tool block-transformation helpers for {@link ArchitecturyServiceImpl}.
  */
 final class ArchitecturyRegistryOps {
 
-    private static final int DEFAULT_COUNT = 1;
-    private static final int DEFAULT_MAX_TRADES = 8;
-    private static final int DEFAULT_XP = 2;
-    private static final float DEFAULT_PRICE_MULTIPLIER = 0.05f;
     private static final String PREFIX = "[Architectury] ";
     private static final String KIND_STRIP = "strip";
     private static final String KIND_FLATTEN = "flatten";
@@ -44,7 +34,6 @@ final class ArchitecturyRegistryOps {
     );
 
     private static final Set<String> REGISTERED_TRANSFORMS = ConcurrentHashMap.newKeySet();
-    private static final Set<String> REGISTERED_TRADES = ConcurrentHashMap.newKeySet();
 
     private ArchitecturyRegistryOps() {
     }
@@ -93,56 +82,4 @@ final class ArchitecturyRegistryOps {
         return true;
     }
 
-    static boolean addWanderingTrade(@Nullable String buyId, @Nullable String sellId,
-                                     @Nullable Map<String, Object> options) {
-        Item buyItem = ArchitecturyPlatformOps.resolveItem(buyId);
-        Item sellItem = ArchitecturyPlatformOps.resolveItem(sellId);
-        if (buyItem == null || sellItem == null) {
-            return false;
-        }
-        Map<String, Object> cfg = options == null ? Map.of() : options;
-        int buyCount = Math.max(1, readInt(cfg, "BuyCount", "buyCount", DEFAULT_COUNT));
-        int sellCount = Math.max(1, readInt(cfg, "SellCount", "sellCount", DEFAULT_COUNT));
-        int maxTrades = Math.max(1, readInt(cfg, "MaxTrades", "maxTrades", DEFAULT_MAX_TRADES));
-        int xp = Math.max(0, readInt(cfg, "Xp", "xp", DEFAULT_XP));
-        float mult = Math.max(0.0f, (float) readDouble(cfg, "PriceMultiplier", "priceMultiplier",
-                DEFAULT_PRICE_MULTIPLIER));
-        boolean rare = readBool(cfg, "Rare", "rare");
-        Item buy2Item = ArchitecturyPlatformOps.resolveItem(readString(cfg, "Buy2", "buy2"));
-        int buy2Count = Math.max(1, readInt(cfg, "Buy2Count", "buy2Count", DEFAULT_COUNT));
-
-        String key = rare + "|" + buyId.trim() + "x" + buyCount + "|" + buy2Item + "x" + buy2Count
-                + "->" + sellId.trim() + "x" + sellCount;
-        if (REGISTERED_TRADES.add(key)) {
-            Optional<ItemCost> second = buy2Item != null
-                    ? Optional.of(new ItemCost(buy2Item, buy2Count))
-                    : Optional.empty();
-            SimpleTrade trade = new SimpleTrade(
-                    new ItemCost(buyItem, buyCount), second,
-                    new ItemStack(sellItem, sellCount), maxTrades, xp, mult);
-            TradeRegistry.registerTradeForWanderingTrader(rare, trade);
-        }
-        return true;
-    }
-
-    private static int readInt(Map<String, Object> map, String k1, String k2, int fallback) {
-        Object val = map.getOrDefault(k1, map.get(k2));
-        return val instanceof Number num ? num.intValue() : fallback;
-    }
-
-    private static double readDouble(Map<String, Object> map, String k1, String k2, double fallback) {
-        Object val = map.getOrDefault(k1, map.get(k2));
-        return val instanceof Number num ? num.doubleValue() : fallback;
-    }
-
-    private static boolean readBool(Map<String, Object> map, String k1, String k2) {
-        Object val = map.getOrDefault(k1, map.get(k2));
-        return val instanceof Boolean flag && flag;
-    }
-
-    @Nullable
-    private static String readString(Map<String, Object> map, String k1, String k2) {
-        Object val = map.getOrDefault(k1, map.get(k2));
-        return val instanceof String str ? str : null;
-    }
 }

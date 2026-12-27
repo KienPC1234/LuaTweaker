@@ -1,5 +1,6 @@
 package com.luatweaker.common.integration.jei;
 
+import net.minecraft.resources.ResourceLocation;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -27,7 +28,7 @@ class JeiRecipeTest {
     private static List<CustomJeiRegistry.CustomRecipeEntry> registeredRecipes() {
         CustomJeiRegistry.registerRecipeFromSpec("crystal_infusion", recipeSpec());
         return CustomJeiRegistry.getRecipesForCategory(
-                net.minecraft.resources.ResourceLocation.parse("luatweaker:crystal_infusion"));
+                ResourceLocation.parse("luatweaker:crystal_infusion"));
     }
 
     @Test

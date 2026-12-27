@@ -3,11 +3,18 @@ package com.luatweaker.interaction;
 import com.luatweaker.api.entity.IEntity;
 import com.luatweaker.api.interaction.IInteractableBlock;
 import com.luatweaker.api.interaction.IInteractionService;
+import com.luatweaker.api.pal.Platform;
+import com.luatweaker.api.spatial.RaycastParams;
+import com.luatweaker.api.spatial.RaycastResult;
 import com.luatweaker.api.vm.ILuaEngine;
 import com.luatweaker.api.vm.ILuaTable;
 import com.luatweaker.api.vm.ILuaValue;
 import com.luatweaker.core.bind.LuaBinder;
 import com.luatweaker.entities.EntitiesLuaBinding;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.ArrayList;
+import java.util.List;
 
 /** Binds raycasts plus the single shared RaycastResult Lua shape. */
 final class WorldRaycastBinding {
@@ -72,7 +79,7 @@ final class WorldRaycastBinding {
         double maxDist = 64.0;
         boolean ignoreLiquids = true;
         boolean ignorePassable = false;
-        java.util.List<IEntity> ignoreEntities = null;
+        List<IEntity> ignoreEntities = null;
         if (InteractionBindingSupport.hasMinArgs(args, off, 3) && args[off + 2].isTable()) {
             RaycastOptions options = readRaycastOptions(args[off + 2].asTable());
             maxDist = options.maxDist();
@@ -108,18 +115,18 @@ final class WorldRaycastBinding {
     private static ILuaValue executeRaycast(ILuaEngine engine, IInteractionService service,
             String dimension, double[] origin, double[] direction,
             double maxDist, boolean ignoreLiquids, boolean ignorePassable,
-            java.util.List<IEntity> ignoreEntities) {
-        com.luatweaker.api.spatial.RaycastParams params = new com.luatweaker.api.spatial.RaycastParams(
+            List<IEntity> ignoreEntities) {
+        RaycastParams params = new RaycastParams(
                 maxDist, ignoreLiquids, ignorePassable, ignoreEntities);
-        com.luatweaker.api.spatial.RaycastResult res =
-                com.luatweaker.api.pal.Platform.getInteraction()
+        RaycastResult res =
+                Platform.getInteraction()
                         .raycast(dimension, origin[0], origin[1], origin[2],
                                 direction[0], direction[1], direction[2], params);
         return wrapRaycastResult(engine, service, dimension, res);
     }
 
     private record RaycastOptions(double maxDist, boolean ignoreLiquids, boolean ignorePassable,
-            java.util.List<IEntity> ignoreEntities) {
+            List<IEntity> ignoreEntities) {
     }
 
     private static RaycastOptions readRaycastOptions(ILuaTable paramsTable) {
@@ -139,15 +146,15 @@ final class WorldRaycastBinding {
             ignorePassable = ip.asBoolean();
         }
         ILuaValue ilist = paramsTable.rawget("IgnoreList");
-        java.util.List<IEntity> ignoreEntities = readIgnoreList(ilist);
+        List<IEntity> ignoreEntities = readIgnoreList(ilist);
         return new RaycastOptions(maxDist, ignoreLiquids, ignorePassable, ignoreEntities);
     }
 
-    private static java.util.List<IEntity> readIgnoreList(ILuaValue ilist) {
+    private static List<IEntity> readIgnoreList(ILuaValue ilist) {
         if (ilist == null || !ilist.isTable()) {
-            return java.util.List.of();
+            return List.of();
         }
-        java.util.List<IEntity> ignoreEntities = new java.util.ArrayList<>();
+        List<IEntity> ignoreEntities = new ArrayList<>();
         for (int i = 1; i <= ilist.asTable().length(); i++) {
             IEntity ent = EntitiesLuaBinding.getEntityFromTable(ilist.asTable().rawget(i));
             if (ent != null) {
@@ -163,8 +170,8 @@ final class WorldRaycastBinding {
      * scripts exactly the same table instead of an opaque userdata.
      */
     static ILuaTable wrapRaycastResult(ILuaEngine engine, IInteractionService service,
-            @org.jetbrains.annotations.Nullable String dimension,
-            com.luatweaker.api.spatial.RaycastResult res) {
+            @Nullable String dimension,
+            RaycastResult res) {
         ILuaTable table = engine.createTable();
         table.rawset("IsHit", engine.wrapBoolean(res.isHit()));
         table.rawset("isHit", engine.wrapBoolean(res.isHit()));

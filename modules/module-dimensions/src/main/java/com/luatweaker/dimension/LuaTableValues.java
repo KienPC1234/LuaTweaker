@@ -4,6 +4,8 @@ import com.luatweaker.api.vm.ILuaTable;
 import com.luatweaker.api.vm.ILuaValue;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.regex.Pattern;
+
 /**
  * Typed readers for Lua config tables.
  *
@@ -96,8 +98,8 @@ final class LuaTableValues {
     }
 
     /** Minecraft resource-location charset: [a-z0-9_.-] for path, optional [a-z0-9_.-] namespace. */
-    static final java.util.regex.Pattern RESOURCE_LOCATION =
-            java.util.regex.Pattern.compile("^[a-z0-9_.-]+(:[a-z0-9_./-]+)?$");
+    static final Pattern RESOURCE_LOCATION =
+            Pattern.compile("^[a-z0-9_.-]+(:[a-z0-9_./-]+)?$");
 
     static boolean isResourceLocation(String id) {
         return id != null && RESOURCE_LOCATION.matcher(id).matches();

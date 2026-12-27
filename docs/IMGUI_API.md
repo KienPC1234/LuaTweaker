@@ -71,19 +71,55 @@ string; store it back or the next frame resets the field.
 | `Selectable(label, selected)` | `true` on click |
 | `PushStyleColor(name, argb)` / `PopStyleColor(count?)` | theme override (ARGB int, same convention as GuiService). Names: `Text,TextDisabled,WindowBg,Button,ButtonHovered,ButtonActive,FrameBg,FrameBgHovered,FrameBgActive,Header,HeaderHovered,HeaderActive,CheckMark,SliderGrab,SliderGrabActive,TitleBg,TitleBgActive,Separator,Border`. Unknown names fail fast. |
 
-## 4. Item slots (preview only — read this)
+## 4. Item slots and real container interaction
 
 ```lua
 if ImGui:ItemIcon("luatweaker_test:crystal_sword", 32, 1) then
     picked = "luatweaker_test:crystal_sword"
 end
+ImGui:DrawItemIcon("luatweaker_test:crystal_sword", 200, 120, 32, 1) -- no widget
 ```
 
 `ItemIcon(itemId, sizePx?, count?) -> clicked` draws the item with its count
-overlay at the cursor and reports clicks. It is **not** a container slot:
-no shift-click, no stack merging, no server sync. Wire real inventory
-yourself (Network/Storage, like every other game rule) and keep containers
-in `GuiService` screens. Unknown ids draw nothing (one debug line per id).
+overlay at the cursor and reports clicks. On its own it is only a click
+surface. `DrawItemIcon(itemId, x, y, sizePx?, count?)` draws a non-interactive
+item at exact screen coordinates (same deferred vanilla item pass), useful
+for cursor-carried stacks or custom slot painting. Unknown ids draw nothing
+(one debug line per id).
+
+### Mixing ImGui panels with the real MC container screen
+
+Keep the vanilla `AbstractContainerScreen` (Inventory, Chest, CustomContainerScreen,
+...) open and draw an ImGui terminal/list beside it. The engine exposes the live
+menu both ways:
+
+- **Read/geometry (client):**
+  - `ImGui:GetContainerSlotCount()` — number of slots in the open menu (container + player inventory).
+  - `ImGui:GetContainerSlot(index)` — 1-based `{index, id, count}` or nil when empty.
+  - `ImGui:GetCarriedItem()` — `{id, count}` of the vanilla cursor stack, or nil.
+  - `ImGui:GetContainerSlotBounds(index)` — 1-based `{index, x, y, width, height}` in ImGui coordinates, for painting drop targets over real MC slots.
+  - `ImGui:GetContainerSlotAt(x, y)` — 1-based slot under ImGui mouse coordinates, or `0` when none (use it when a drag is released over the MC screen).
+- **Item transfer (server):**
+  - `player:GetContainerSlotCount()` — slot count of the server-side open menu.
+  - `player:ClickContainerSlot(slotIndex, button, clickType)` — runs vanilla `AbstractContainerMenu.clicked(...)` (`PICKUP, QUICK_MOVE, SWAP, CLONE, THROW, PICKUP_ALL, QUICK_CRAFT`) and broadcasts changes on the server; on the client the same call predicts locally (call it before forwarding the intent over `Network`).
+  - `player:GetCarriedItem()` / `GetCarriedItemNbt()` / `ApplyCarriedItemNbt(nbt)` — cursor stack as `{Id, Count, ...}` and full SNBT (NBT/components preserved). Applying it broadcasts the cursor update.
+  - `player:GetInventorySlotNbt(slot)` / `ApplyInventorySlotNbt(slot, nbt)` — full SNBT for player inventory slots.
+  - `player:GiveItemStackNbt(nbt)` — puts a full SNBT stack into the player inventory (overflow drops at the player) and broadcasts it.
+
+Drag-and-drop between an ImGui row and a real MC slot is composed from these:
+clicking a row can set the carried stack (`ApplyCarriedItemNbt`) so the vanilla
+cursor picks it up, releasing a drag over an MC slot can move/swap into that
+slot with `ClickContainerSlot`, and dragging an MC item into an ImGui input
+zone can read `GetCarriedItemNbt()` and clear the cursor. Stack limits, locked
+slots, item filters and NBT stay vanilla because the real menu handles the move.
+
+See [imgui_storage_demo.lua](../luamods/luatweaker_test/src/client/imgui_storage_demo.lua)
+and [imgui_storage.lua](../luamods/luatweaker_test/src/server/imgui_storage.lua)
+for a Refined-Storage-style demo behind the `luatweaker:imgui_chest`
+("Arcane Storage") block: the real MC inventory screen stays visible; the
+ImGui terminal appears only on that block screen (`bounds.title == "Arcane Storage"`),
+shows stored items, and supports click/shift-click/drag rows to inventory plus
+drag MC items into its Input box to store them.
 
 ## 5. Input ownership
 
@@ -251,7 +287,50 @@ Per-frame costs were kept off the hot path on purpose:
 - Dedicated servers get the same table with safe echo defaults
   (`GetVersion()` → `"unavailable"`); gate demos on that like every client
   demo.
-- **Not in Core (on demand):** Tables, TabBar, MenuBar, ListBox details,
-  Drag&Drop payloads, multi-viewport, custom DrawList. Ask with a real panel
-  that needs one — the bridge is built to extend (`IPlatformImGui` +
-  one override, no consumer changes).
+- **Not in Core (on demand):** multi-viewport, entity preview render pass.
+  The bridge is built to extend (`IPlatformImGui` + one override, no consumer changes).
+
+## 12. Low-level primitives (ID stack, StyleVar, Input, DrawList 2D)
+
+| Group | Lua methods |
+|---|---|
+| ID & Group | `PushId(id)`, `PopId()`, `BeginGroup()`, `EndGroup()` |
+| Style & Window | `PushStyleVar(varName, value)`, `PushStyleVarVec2(varName, x, y)`, `PopStyleVar(count?)`, `SetNextWindowBgAlpha(alpha)`, `SetWindowFontScale(scale)` |
+| Layout & MC Scale | `GetContentRegionAvail()`, `GetDisplaySize()`, `GetGuiScale()`, `GetItemRectMin()`, `GetItemRectMax()`, `GetContainerScreenBounds()` |
+| Input & Clipboard | `IsMouseClicked(button?)`, `IsMouseDown(button?)`, `IsMouseDragging(button?)`, `GetMouseWheel()`, `IsKeyPressed(keyCode)`, `IsKeyDown(keyCode)`, `GetClipboardText()`, `SetClipboardText(text)` |
+| DrawList 2D (ARGB) | `DrawLine`, `DrawRect`, `DrawRectFilled`, `DrawCircle`, `DrawCircleFilled`, `DrawText`, `PushClipRect`, `PopClipRect` |
+
+All DrawList colors use LuaTweaker's ARGB (`0xAARRGGBB`) convention; the bridge
+converts them to ImGui's packed ABGR format internally. `PushId`, `BeginGroup`,
+`PushStyleVar`/`PushStyleVarVec2`, and `PushClipRect` are tracked by the engine
+and auto-drained at the end of a frame if a Lua error leaves them unbalanced.
+
+`ItemIcon` wraps its internal button in `PushId(slotIndex)` / `PopId()` so
+multiple slots displaying the same item ID do not collide. Still wrap each slot
+in your own `PushId("slot_" .. i)` / `PopId()` when attaching tooltips or
+drag-and-drop sources/targets.
+
+## 13. Displaying ImGui beside vanilla container screens
+
+When an `AbstractContainerScreen` (Inventory, Chest, Furnace, etc.) is open:
+
+- Rendering automatically moves from `RENDER_HUD` to `ClientGuiEvent.RENDER_POST`
+  so ImGui panels draw on top of the vanilla container screen at full brightness
+  without running twice per frame.
+- `ImGuiInputHook` filters `ClientScreenInputEvent` (`MOUSE_CLICKED_PRE`,
+  `MOUSE_RELEASED_PRE`, `MOUSE_DRAGGED_PRE`, `MOUSE_SCROLLED_PRE`,
+  `KEY_PRESSED_PRE`, `KEY_RELEASED_PRE`) when the active screen is an
+  `AbstractContainerScreen`, consuming events while ImGui owns the mouse or
+  keyboard.
+- `ImGui:GetContainerScreenBounds()` returns `{ x, y, width, height, screenClass, title }`
+  in ImGui display coordinates (scaled by `GetGuiScale()`), or `nil` when no
+  container screen is open.
+- The carried cursor stack is redrawn above the ImGui pass while a container
+  screen is open, so an ImGui panel never hides the item you are dragging.
+
+See [imgui_storage_demo.lua](../luamods/luatweaker_test/src/client/imgui_storage_demo.lua)
+for a complete panel anchored beside the active container screen that mixes
+real MC slots with an ImGui storage list (`GetContainerSlotBounds`/`GetContainerSlotAt`,
+`DrawItemIcon`, drag & drop, and `Network`), and
+[imgui_inventory_grid_demo.lua](../luamods/luatweaker_test/src/client/imgui_inventory_grid_demo.lua)
+for the standalone preview-grid sample.

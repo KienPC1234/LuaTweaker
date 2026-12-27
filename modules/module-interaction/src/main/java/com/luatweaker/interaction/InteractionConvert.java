@@ -6,6 +6,13 @@ import com.luatweaker.api.vm.ILuaValue;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.IntFunction;
+
 /** Converts Java Map/List/primitive shapes (NbtCodec shape) to and from Lua values. */
 final class InteractionConvert {
 
@@ -33,10 +40,10 @@ final class InteractionConvert {
         if (value instanceof long[] longs) {
             return wrapArray(engine, longs.length, i -> engine.wrapNumber(longs[i]));
         }
-        if (value instanceof java.util.List<?> list) {
+        if (value instanceof List<?> list) {
             return wrapList(engine, list);
         }
-        if (value instanceof java.util.Map<?, ?> map) {
+        if (value instanceof Map<?, ?> map) {
             return wrapMap(engine, map);
         }
         return engine.nilValue();
@@ -50,7 +57,7 @@ final class InteractionConvert {
         return engine.wrapNumber(number.doubleValue());
     }
 
-    private static ILuaValue wrapList(ILuaEngine engine, java.util.List<?> list) {
+    private static ILuaValue wrapList(ILuaEngine engine, List<?> list) {
         ILuaTable listTable = engine.createTable();
         for (int i = 0; i < list.size(); i++) {
             listTable.rawset(i + 1, wrapValue(engine, list.get(i)));
@@ -58,16 +65,16 @@ final class InteractionConvert {
         return listTable;
     }
 
-    private static ILuaValue wrapMap(ILuaEngine engine, java.util.Map<?, ?> map) {
+    private static ILuaValue wrapMap(ILuaEngine engine, Map<?, ?> map) {
         ILuaTable mapTable = engine.createTable();
-        for (java.util.Map.Entry<?, ?> entry : map.entrySet()) {
+        for (Map.Entry<?, ?> entry : map.entrySet()) {
             mapTable.rawset(String.valueOf(entry.getKey()), wrapValue(engine, entry.getValue()));
         }
         return mapTable;
     }
 
     private static ILuaValue wrapArray(ILuaEngine engine, int length,
-            java.util.function.IntFunction<ILuaValue> reader) {
+            IntFunction<ILuaValue> reader) {
         ILuaTable table = engine.createTable();
         for (int i = 0; i < length; i++) {
             table.rawset(i + 1, reader.apply(i));
@@ -77,9 +84,9 @@ final class InteractionConvert {
 
     /** Recursively converts a Lua table/value to a Java Map (NbtCodec shape). */
     @NotNull
-    static java.util.Map<String, Object> toJavaMap(@NotNull ILuaTable table) {
-        java.util.Map<String, Object> map = new java.util.concurrent.ConcurrentHashMap<>();
-        for (java.util.Map.Entry<ILuaValue, ILuaValue> entry : table.asMap().entrySet()) {
+    static Map<String, Object> toJavaMap(@NotNull ILuaTable table) {
+        Map<String, Object> map = new ConcurrentHashMap<>();
+        for (Map.Entry<ILuaValue, ILuaValue> entry : table.asMap().entrySet()) {
             map.put(String.valueOf(entry.getKey().toJavaObject()), toJavaValue(entry.getValue()));
         }
         return map;
@@ -105,22 +112,22 @@ final class InteractionConvert {
      * become {@code List}s, everything else becomes a {@code Map}.
      */
     private static Object toJavaTableValue(ILuaTable table) {
-        java.util.Map<ILuaValue, ILuaValue> entries = table.asMap();
+        Map<ILuaValue, ILuaValue> entries = table.asMap();
         if (isDenseArray(entries)) {
             Object[] ordered = new Object[entries.size()];
-            for (java.util.Map.Entry<ILuaValue, ILuaValue> entry : entries.entrySet()) {
+            for (Map.Entry<ILuaValue, ILuaValue> entry : entries.entrySet()) {
                 int index = ((Number) entry.getKey().toJavaObject()).intValue();
                 ordered[index - 1] = toJavaValue(entry.getValue());
             }
-            java.util.List<Object> list = new java.util.ArrayList<>(ordered.length);
-            list.addAll(java.util.Arrays.asList(ordered));
+            List<Object> list = new ArrayList<>(ordered.length);
+            list.addAll(Arrays.asList(ordered));
             return list;
         }
         return toJavaMap(table);
     }
 
     /** True only for keys exactly 1..entries.size() (sparse/mixed tables stay maps). */
-    private static boolean isDenseArray(java.util.Map<ILuaValue, ILuaValue> entries) {
+    private static boolean isDenseArray(Map<ILuaValue, ILuaValue> entries) {
         int size = entries.size();
         if (size == 0) {
             return false;

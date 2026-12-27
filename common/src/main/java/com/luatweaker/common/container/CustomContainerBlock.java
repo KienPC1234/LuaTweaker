@@ -1,9 +1,8 @@
 package com.luatweaker.common.container;
 
 import com.luatweaker.api.content.BooleanStateSpec;
-import com.luatweaker.api.log.LogStage;
-import com.luatweaker.api.log.LuaTweakerLog;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -14,6 +13,8 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntityTicker;
+import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
@@ -24,7 +25,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.Objects;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BiConsumer;
 import java.util.function.BiFunction;
@@ -35,11 +36,6 @@ import java.util.function.BiFunction;
  * custom voxel bounds, placement facing, and BER rendering.
  */
 public final class CustomContainerBlock extends CustomBlock implements EntityBlock {
-
-    private static final ContainerSpec EMPTY_SPEC = new ContainerSpec(
-            1, 1, "none", null, 8.0, java.util.Map.of(), java.util.Set.of(), null,
-            0, 0, 0, 0, java.util.List.of(), null, false, null, false, null,
-            java.util.List.of(), null, null, null, false);
 
     private static final ThreadLocal<ContainerSpec> INIT_SPEC = new ThreadLocal<>();
 
@@ -68,7 +64,7 @@ public final class CustomContainerBlock extends CustomBlock implements EntityBlo
                                  @Nullable BiFunction<Object, Object, Boolean> itemFilter,
                                  boolean unused) {
         super(properties, crateId, spec != null ? spec.facing() : null,
-                spec != null ? spec.boxes() : java.util.List.of(), rightClickHandler);
+                spec != null ? spec.boxes() : List.of(), rightClickHandler);
         this.crateTitle = crateTitle;
         this.spec = new AtomicReference<>(spec);
         this.itemFilter = new AtomicReference<>(itemFilter);
@@ -108,7 +104,7 @@ public final class CustomContainerBlock extends CustomBlock implements EntityBlo
     @NotNull
     private ContainerSpec currentSpec() {
         ContainerSpec current = this.spec != null ? this.spec.get() : INIT_SPEC.get();
-        return current != null ? current : EMPTY_SPEC;
+        return current != null ? current : ContainerBlockBehavior.EMPTY_SPEC;
     }
 
     @NotNull
@@ -143,18 +139,7 @@ public final class CustomContainerBlock extends CustomBlock implements EntityBlo
             return false;
         }
         ContainerSpec previous = this.spec.get();
-        if (previous.hasFrozenDifference(refreshed)) {
-            LuaTweakerLog.get().warn(LogStage.SYSTEM,
-                    "Block '" + blockId + "' changed geometry/blockstate/shape on reload;"
-                            + " that requires a game restart and was not applied"
-                            + " (live behaviour was refreshed)");
-        }
-        if (previous.renderHandler() == null && refreshed.renderHandler() != null) {
-            LuaTweakerLog.get().warn(LogStage.SYSTEM,
-                    "Block '" + blockId + "' added :OnRender on reload; the block entity renderer"
-                            + " is registered at load, so restart the game to see it");
-        }
-        this.spec.set(ContainerSpec.adoptRuntime(previous, refreshed));
+        this.spec.set(ContainerBlockBehavior.warnAndAdopt(blockId, previous, refreshed));
         this.itemFilter.set(newItemFilter);
         setRightClickHandler(newRightClick);
         return true;
@@ -181,14 +166,7 @@ public final class CustomContainerBlock extends CustomBlock implements EntityBlo
     }
 
     public boolean acceptsItem(ItemStack stack) {
-        BiFunction<Object, Object, Boolean> filter = itemFilter.get();
-        if (filter == null || stack == null || stack.isEmpty()) {
-            return true;
-        }
-        String itemId = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
-        return Boolean.TRUE.equals(com.luatweaker.common.util.CallbackFirewall.supply(
-                () -> filter.apply(itemId, stack.getCount()), Boolean.FALSE, LogStage.SYSTEM,
-                () -> "Container itemFilter failed for " + blockId));
+        return ContainerBlockBehavior.acceptsItem(itemFilter.get(), stack, blockId);
     }
 
     @Nullable
@@ -249,19 +227,9 @@ public final class CustomContainerBlock extends CustomBlock implements EntityBlo
 
     @Override
     @Nullable
-    public <T extends BlockEntity> net.minecraft.world.level.block.entity.BlockEntityTicker<T> getTicker(
-            Level level, BlockState state, net.minecraft.world.level.block.entity.BlockEntityType<T> type) {
-        ContainerSpec current = currentSpec();
-        if (level.isClientSide() || current.tickHandler() == null) {
-            return null;
-        }
-        net.minecraft.world.level.block.entity.BlockEntityType<?> ownType =
-                CustomContainerRegistry.TYPE_BY_BLOCK.get(this);
-        if (ownType == null || !Objects.equals(ownType, type)) {
-            return null;
-        }
-        return (tickLevel, tickPos, tickState, blockEntity) -> CustomContainerBlockEntity.machineTick(
-                tickLevel, tickPos, tickState, (CustomContainerBlockEntity) blockEntity);
+    public <T extends BlockEntity> BlockEntityTicker<T> getTicker(
+            Level level, BlockState state, BlockEntityType<T> type) {
+        return ContainerBlockBehavior.tickerFor(this, currentSpec(), level, type);
     }
 
     // ===== Pipe connection maintenance =====
@@ -303,13 +271,13 @@ public final class CustomContainerBlock extends CustomBlock implements EntityBlo
 
     @Override
     protected int getSignal(BlockState state, BlockGetter level, BlockPos pos,
-                            net.minecraft.core.Direction direction) {
+                            Direction direction) {
         return MachineLifecycleHooks.getSignal(this, level, pos, direction);
     }
 
     @Override
     protected int getDirectSignal(BlockState state, BlockGetter level, BlockPos pos,
-                                  net.minecraft.core.Direction direction) {
+                                  Direction direction) {
         return MachineLifecycleHooks.getDirectSignal(this, level, pos, direction);
     }
 

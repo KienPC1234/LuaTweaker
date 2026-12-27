@@ -1,9 +1,27 @@
 package com.luatweaker.content;
 
+import com.luatweaker.api.content.BooleanStateSpec;
+import com.luatweaker.api.content.BoxSpec;
 import com.luatweaker.api.content.IBlockBuilder;
-import org.jetbrains.annotations.Nullable;
+import com.luatweaker.api.content.MachineBarSpec;
+import com.luatweaker.api.content.MachineButtonSpec;
+import com.luatweaker.api.content.MachineLabelSpec;
+import com.luatweaker.api.interaction.GeoKeyframeHandler;
+import com.luatweaker.api.log.LogStage;
+import com.luatweaker.api.log.LuaTweakerLog;
+import com.luatweaker.integration.geo.GeoModelSpec;
 import java.util.Locale;
 import java.util.function.BiConsumer;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.BiFunction;
+import java.util.function.Function;
 
 public class BlockBuilderImpl implements IBlockBuilder {
     /** DSL defaults applied before any Lua callback runs. */
@@ -198,7 +216,7 @@ public class BlockBuilderImpl implements IBlockBuilder {
         return this;
     }
 
-    private final java.util.List<String> tags = new java.util.ArrayList<>();
+    private final List<String> tags = new ArrayList<>();
     private String creativeTabId;
 
     @Override
@@ -259,7 +277,7 @@ public class BlockBuilderImpl implements IBlockBuilder {
     /** Block-state property names must be lowercase letters/digits/underscores. */
     private static final String VALID_PROPERTY_NAME = "[a-z0-9_]+";
     /** State property names reserved by facing/connection/wall mechanics; collisions crash registration. */
-    private static final java.util.Set<String> RESERVED_PROPERTY_NAMES = java.util.Set.of(
+    private static final Set<String> RESERVED_PROPERTY_NAMES = Set.of(
             "facing", "half", "shape", "waterlogged", "up", "down",
             "north", "south", "east", "west", "open", "powered", "lit",
             "hinge", "layers", "age", "moisture", "snowy");
@@ -282,10 +300,10 @@ public class BlockBuilderImpl implements IBlockBuilder {
         return this;
     }
 
-    private java.util.function.BiFunction<Object, Object, Boolean> itemFilterHandler;
+    private BiFunction<Object, Object, Boolean> itemFilterHandler;
 
     @Override
-    public IBlockBuilder itemFilter(java.util.function.BiFunction<Object, Object, Boolean> handler) {
+    public IBlockBuilder itemFilter(BiFunction<Object, Object, Boolean> handler) {
         this.itemFilterHandler = handler;
         return this;
     }
@@ -305,8 +323,8 @@ public class BlockBuilderImpl implements IBlockBuilder {
         return this;
     }
 
-    private final java.util.Map<Integer, int[]> slotPositions = new java.util.concurrent.ConcurrentHashMap<>();
-    private final java.util.Set<Integer> lockedSlots = new java.util.LinkedHashSet<>();
+    private final Map<Integer, int[]> slotPositions = new ConcurrentHashMap<>();
+    private final Set<Integer> lockedSlots = new LinkedHashSet<>();
     private String slotTexturePath;
     private boolean manualSlotsEnabled;
 
@@ -344,8 +362,8 @@ public class BlockBuilderImpl implements IBlockBuilder {
     private int energyMaxReceive;
     private int energyMaxExtract;
     private int fluidCapacity;
-    private final java.util.List<com.luatweaker.api.content.MachineBarSpec> guiBars = new java.util.ArrayList<>();
-    private com.luatweaker.api.content.BooleanStateSpec booleanStateSpec;
+    private final List<MachineBarSpec> guiBars = new ArrayList<>();
+    private BooleanStateSpec booleanStateSpec;
     private boolean connectionStateEnabled;
     private BiConsumer<Object, Object> tickHandler;
 
@@ -371,7 +389,7 @@ public class BlockBuilderImpl implements IBlockBuilder {
     @Override
     public IBlockBuilder guiBar(String id, int x, int y, int width, int height, String source, int color, String anchor) {
         if (id != null && source != null && width > 0 && height > 0) {
-            this.guiBars.add(new com.luatweaker.api.content.MachineBarSpec(
+            this.guiBars.add(new MachineBarSpec(
                     id, x, y, width, height, source.toLowerCase(Locale.ROOT), color,
                     null, null, 0, 0, null, null, anchor));
         }
@@ -386,7 +404,7 @@ public class BlockBuilderImpl implements IBlockBuilder {
     @Override
     public IBlockBuilder customBar(String id, int x, int y, int width, int height, String currentKey, String maxKey, int color, @Nullable String tooltip, String anchor) {
         if (id != null && currentKey != null && maxKey != null && width > 0 && height > 0) {
-            this.guiBars.add(new com.luatweaker.api.content.MachineBarSpec(
+            this.guiBars.add(new MachineBarSpec(
                     id, x, y, width, height, "custom", color, tooltip, null, 0, 0, currentKey, maxKey, anchor));
         }
         return this;
@@ -399,9 +417,9 @@ public class BlockBuilderImpl implements IBlockBuilder {
                 throw new IllegalArgumentException("Block '" + id + "' booleanState property '" + property
                         + "' is reserved by facing/connection mechanics and would crash registration");
             }
-            this.booleanStateSpec = new com.luatweaker.api.content.BooleanStateSpec(property, offTexture, onTexture);
+            this.booleanStateSpec = new BooleanStateSpec(property, offTexture, onTexture);
         } else {
-            com.luatweaker.api.log.LuaTweakerLog.get().warn(com.luatweaker.api.log.LogStage.SYSTEM,
+            LuaTweakerLog.get().warn(LogStage.SYSTEM,
                     "Invalid booleanState for block '" + id + "' (property must be [a-z0-9_]+, textures must be set)");
         }
         return this;
@@ -420,11 +438,11 @@ public class BlockBuilderImpl implements IBlockBuilder {
     }
 
     private String displayNameText;
-    private final java.util.List<com.luatweaker.api.content.BoxSpec> boxes = new java.util.ArrayList<>();
+    private final List<BoxSpec> boxes = new ArrayList<>();
     private String facingName = DEFAULT_FACING;
     private BiConsumer<Object, Object> renderHandler;
-    private final java.util.List<com.luatweaker.api.content.MachineButtonSpec> buttons = new java.util.ArrayList<>();
-    private final java.util.List<com.luatweaker.api.content.MachineLabelSpec> labels = new java.util.ArrayList<>();
+    private final List<MachineButtonSpec> buttons = new ArrayList<>();
+    private final List<MachineLabelSpec> labels = new ArrayList<>();
     private BiConsumer<Object, String> buttonClickHandler;
     private BiConsumer<Object, Object> neighborChangedHandler;
 
@@ -440,7 +458,7 @@ public class BlockBuilderImpl implements IBlockBuilder {
             throw new IllegalArgumentException("Block box min must not exceed max, got: ("
                     + minX + ", " + minY + ", " + minZ + ") to (" + maxX + ", " + maxY + ", " + maxZ + ")");
         }
-        this.boxes.add(new com.luatweaker.api.content.BoxSpec(minX, minY, minZ, maxX, maxY, maxZ));
+        this.boxes.add(new BoxSpec(minX, minY, minZ, maxX, maxY, maxZ));
         return this;
     }
 
@@ -464,7 +482,7 @@ public class BlockBuilderImpl implements IBlockBuilder {
     @Override
     public IBlockBuilder button(String id, int x, int y, int width, int height, String label, String anchor) {
         if (id != null && label != null) {
-            this.buttons.add(new com.luatweaker.api.content.MachineButtonSpec(id, x, y, width, height, label, anchor));
+            this.buttons.add(new MachineButtonSpec(id, x, y, width, height, label, anchor));
         }
         return this;
     }
@@ -477,7 +495,7 @@ public class BlockBuilderImpl implements IBlockBuilder {
     @Override
     public IBlockBuilder label(int x, int y, String textOrVar, int color, String align, double scale, boolean shadow) {
         if (textOrVar != null) {
-            this.labels.add(new com.luatweaker.api.content.MachineLabelSpec(x, y, textOrVar, color,
+            this.labels.add(new MachineLabelSpec(x, y, textOrVar, color,
                     align, (float) Math.min(3.0, Math.max(0.5, scale)), shadow));
         }
         return this;
@@ -535,7 +553,7 @@ public class BlockBuilderImpl implements IBlockBuilder {
     @Override public String getBaseBlockId() { return baseBlockRef; }
     @Override public String getModel() { return modelPath; }
     @Override public String getTexture() { return texturePath; }
-    @Override public java.util.List<String> getTags() { return java.util.List.copyOf(tags); }
+    @Override public List<String> getTags() { return List.copyOf(tags); }
     @Override public String getCreativeTab() { return creativeTabId; }
     @Override public BiConsumer<Object, Object> getRightClickHandler() { return rightClickHandler; }
     @Override public String getDropItemId() { return dropItemId; }
@@ -548,27 +566,27 @@ public class BlockBuilderImpl implements IBlockBuilder {
     @Override public int getContainerCols() { return containerCols; }
     @Override public String getContainerDropMode() { return containerDropMode; }
     @Override public double getContainerUseDistance() { return containerUseDistanceValue; }
-    @Override public java.util.function.BiFunction<Object, Object, Boolean> getItemFilter() { return itemFilterHandler; }
+    @Override public BiFunction<Object, Object, Boolean> getItemFilter() { return itemFilterHandler; }
     @Override public String getContainerTexture() { return containerTexturePath; }
     @Override public String getContainerTitle() { return containerTitleText; }
-    @Override public java.util.Map<Integer, int[]> getSlotPositions() { return java.util.Map.copyOf(slotPositions); }
-    @Override public java.util.Set<Integer> getLockedSlots() { return java.util.Set.copyOf(lockedSlots); }
+    @Override public Map<Integer, int[]> getSlotPositions() { return Map.copyOf(slotPositions); }
+    @Override public Set<Integer> getLockedSlots() { return Set.copyOf(lockedSlots); }
     @Override public String getSlotTexture() { return slotTexturePath; }
     @Override public boolean isManualSlots() { return manualSlotsEnabled; }
     @Override public int getEnergyCapacity() { return energyCapacity; }
     @Override public int getEnergyMaxReceive() { return energyMaxReceive; }
     @Override public int getEnergyMaxExtract() { return energyMaxExtract; }
     @Override public int getFluidCapacity() { return fluidCapacity; }
-    @Override public java.util.List<com.luatweaker.api.content.MachineBarSpec> getGuiBars() { return java.util.List.copyOf(guiBars); }
-    @Override public com.luatweaker.api.content.BooleanStateSpec getBooleanState() { return booleanStateSpec; }
+    @Override public List<MachineBarSpec> getGuiBars() { return List.copyOf(guiBars); }
+    @Override public BooleanStateSpec getBooleanState() { return booleanStateSpec; }
     @Override public boolean isConnectionState() { return connectionStateEnabled; }
     @Override public BiConsumer<Object, Object> getTickHandler() { return tickHandler; }
     @Override public String getDisplayName() { return displayNameText; }
-    @Override public java.util.List<com.luatweaker.api.content.BoxSpec> getBoxes() { return java.util.List.copyOf(boxes); }
+    @Override public List<BoxSpec> getBoxes() { return List.copyOf(boxes); }
     @Override public String getFacing() { return facingName; }
     @Override public BiConsumer<Object, Object> getRenderHandler() { return renderHandler; }
-    @Override public java.util.List<com.luatweaker.api.content.MachineButtonSpec> getButtons() { return java.util.List.copyOf(buttons); }
-    @Override public java.util.List<com.luatweaker.api.content.MachineLabelSpec> getLabels() { return java.util.List.copyOf(labels); }
+    @Override public List<MachineButtonSpec> getButtons() { return List.copyOf(buttons); }
+    @Override public List<MachineLabelSpec> getLabels() { return List.copyOf(labels); }
     private final GeoBuilderState geoState = new GeoBuilderState();
 
     @Override
@@ -603,7 +621,7 @@ public class BlockBuilderImpl implements IBlockBuilder {
     }
 
     @Override
-    public IBlockBuilder onGeoKeyframe(com.luatweaker.api.interaction.GeoKeyframeHandler handler) {
+    public IBlockBuilder onGeoKeyframe(GeoKeyframeHandler handler) {
         geoState.keyframeHandler(handler);
         return this;
     }
@@ -614,25 +632,25 @@ public class BlockBuilderImpl implements IBlockBuilder {
     private BiConsumer<Object, Object> onRemoveHandler;
     private int tickIntervalTicks = 1;
     private boolean emitsRedstoneSignal;
-    private java.util.function.BiFunction<Object, Object, Integer> signalHandler;
-    private java.util.function.BiFunction<Object, Object, Integer> directSignalHandler;
-    private java.util.function.Function<Object, Integer> comparatorHandler;
+    private BiFunction<Object, Object, Integer> signalHandler;
+    private BiFunction<Object, Object, Integer> directSignalHandler;
+    private Function<Object, Integer> comparatorHandler;
 
     @Override public IBlockBuilder onPlace(BiConsumer<Object, Object> handler) { this.onPlaceHandler = handler; return this; }
     @Override public IBlockBuilder onRemove(BiConsumer<Object, Object> handler) { this.onRemoveHandler = handler; return this; }
     @Override public IBlockBuilder tickInterval(int ticks) { this.tickIntervalTicks = Math.max(1, ticks); return this; }
     @Override public IBlockBuilder signalSource(boolean emitsSignal) { this.emitsRedstoneSignal = emitsSignal; return this; }
-    @Override public IBlockBuilder onGetSignal(java.util.function.BiFunction<Object, Object, Integer> handler) {
+    @Override public IBlockBuilder onGetSignal(BiFunction<Object, Object, Integer> handler) {
         this.signalHandler = handler;
         this.emitsRedstoneSignal = handler != null || this.emitsRedstoneSignal;
         return this;
     }
-    @Override public IBlockBuilder onGetDirectSignal(java.util.function.BiFunction<Object, Object, Integer> handler) {
+    @Override public IBlockBuilder onGetDirectSignal(BiFunction<Object, Object, Integer> handler) {
         this.directSignalHandler = handler;
         this.emitsRedstoneSignal = handler != null || this.emitsRedstoneSignal;
         return this;
     }
-    @Override public IBlockBuilder comparatorOutput(java.util.function.Function<Object, Integer> handler) {
+    @Override public IBlockBuilder comparatorOutput(Function<Object, Integer> handler) {
         this.comparatorHandler = handler;
         return this;
     }
@@ -641,11 +659,11 @@ public class BlockBuilderImpl implements IBlockBuilder {
     @Override public BiConsumer<Object, Object> getOnRemoveHandler() { return onRemoveHandler; }
     @Override public int getTickInterval() { return tickIntervalTicks; }
     @Override public boolean isSignalSource() { return emitsRedstoneSignal; }
-    @Override public java.util.function.BiFunction<Object, Object, Integer> getSignalHandler() { return signalHandler; }
-    @Override public java.util.function.BiFunction<Object, Object, Integer> getDirectSignalHandler() { return directSignalHandler; }
-    @Override public java.util.function.Function<Object, Integer> getComparatorHandler() { return comparatorHandler; }
-    @Override @Nullable public com.luatweaker.integration.geo.GeoModelSpec getGeoModel() { return geoState.getSpec(); }
-    @Override @Nullable public com.luatweaker.api.interaction.GeoKeyframeHandler getGeoKeyframeHandler() {
+    @Override public BiFunction<Object, Object, Integer> getSignalHandler() { return signalHandler; }
+    @Override public BiFunction<Object, Object, Integer> getDirectSignalHandler() { return directSignalHandler; }
+    @Override public Function<Object, Integer> getComparatorHandler() { return comparatorHandler; }
+    @Override @Nullable public GeoModelSpec getGeoModel() { return geoState.getSpec(); }
+    @Override @Nullable public GeoKeyframeHandler getGeoKeyframeHandler() {
         return geoState.getKeyframeHandler();
     }
 }

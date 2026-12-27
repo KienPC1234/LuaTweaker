@@ -2,10 +2,12 @@ package com.luatweaker.content;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.Function;
 
+import com.google.gson.JsonParser;
 import org.junit.jupiter.api.Test;
 
 /** Low-level datapack primitives: read, remove, list, and key canonicalization. */
@@ -118,8 +120,8 @@ class DatapackAdvancedTest {
         pack.addData(TAG_KEY, "{\"replace\":false,\"values\":[\"mymod:emerald\"]}");
         pack.addTag(TAG_TYPE_ITEM, GEMS_TAG, List.of("mymod:topaz"));
 
-        var json = com.google.gson.JsonParser.parseString(pack.getData(TAG_KEY)).getAsJsonObject();
-        List<String> values = new java.util.ArrayList<>();
+        var json = JsonParser.parseString(pack.getData(TAG_KEY)).getAsJsonObject();
+        List<String> values = new ArrayList<>();
         for (var element : json.getAsJsonArray("values")) {
             values.add(element.getAsString());
         }

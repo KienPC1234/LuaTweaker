@@ -2,8 +2,11 @@ package com.luatweaker.api.content;
 
 import com.luatweaker.api.annotation.LuaDoc;
 import com.luatweaker.api.doc.LuaDocFragments;
+import com.luatweaker.api.interaction.GeoKeyframeHandler;
 import com.luatweaker.integration.geo.GeoModelSpec;
 import org.jetbrains.annotations.Nullable;
+
+import java.util.List;
 
 @LuaDoc(description = "Builder interface for defining custom Entity types, attributes, models, spawn eggs, sounds, drops and lifecycle hooks.")
 public interface IEntityBuilder {
@@ -151,7 +154,7 @@ public interface IEntityBuilder {
 
     @LuaDoc(description = "Registers a client-side callback for GeckoLib sound/particle/custom keyframe instructions.",
             params = {"handler: function(event)"}, returnType = LuaDocFragments.Builder.I_ENTITY_BUILDER)
-    IEntityBuilder onGeoKeyframe(com.luatweaker.api.interaction.GeoKeyframeHandler handler);
+    IEntityBuilder onGeoKeyframe(GeoKeyframeHandler handler);
 
     @LuaDoc(
         description = "Selects the vanilla mob class to clone behavior, attributes and renderer from "
@@ -239,7 +242,7 @@ public interface IEntityBuilder {
     String getAmbientSound();
     String getHurtSound();
     String getDeathSound();
-    java.util.List<EntityDrop> getDrops();
+    List<EntityDrop> getDrops();
     int getExperience();
     boolean hasExplicitExperience();
     @Nullable EntityTickHandler getOnTickHandler();
@@ -251,5 +254,5 @@ public interface IEntityBuilder {
     GeoModelSpec getGeoModel();
 
     @Nullable
-    com.luatweaker.api.interaction.GeoKeyframeHandler getGeoKeyframeHandler();
+    GeoKeyframeHandler getGeoKeyframeHandler();
 }

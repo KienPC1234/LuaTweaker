@@ -1,5 +1,14 @@
 package com.luatweaker.api.pal;
 
+import com.luatweaker.api.entity.IPlayer;
+import com.luatweaker.api.vm.ILuaEngine;
+import com.luatweaker.api.vm.ILuaTable;
+import java.util.List;
+import java.util.Map;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
+
 /**
  * Platform hooks that only exist on a client process.
  *
@@ -27,7 +36,7 @@ public interface IPlatformClient extends IPlatformImGui {
      */
     default void spawnParticleOptions(String particleId, double x, double y, double z,
                                       double vx, double vy, double vz,
-                                      @org.jetbrains.annotations.Nullable com.luatweaker.api.vm.ILuaTable options,
+                                      @Nullable ILuaTable options,
                                       boolean force) {
         spawnParticle(particleId, x, y, z, vx, vy, vz);
     }
@@ -71,8 +80,8 @@ public interface IPlatformClient extends IPlatformImGui {
     default boolean isSoundPlaying(long handle) { return false; }
 
     /** Returns a snapshot map for a tracked sound handle, or an empty map when unknown. */
-    @org.jetbrains.annotations.NotNull
-    default java.util.Map<String, Object> getSoundInfo(long handle) { return java.util.Map.of(); }
+    @NotNull
+    default Map<String, Object> getSoundInfo(long handle) { return Map.of(); }
 
     /** Updates the live volume of a tracked sound handle. */
     default boolean updateSoundVolume(long handle, double volume) { return false; }
@@ -99,21 +108,21 @@ public interface IPlatformClient extends IPlatformImGui {
     default boolean hasSound(String soundId) { return false; }
 
     /** Returns a sorted list of all available sound event ids on the client. */
-    @org.jetbrains.annotations.NotNull
-    default java.util.List<String> getAvailableSounds() { return java.util.List.of(); }
+    @NotNull
+    default List<String> getAvailableSounds() { return List.of(); }
 
     int getGuiScaledWidth();
 
     int getGuiScaledHeight();
 
-    default void openScreen(String screenId, String title, @org.jetbrains.annotations.Nullable com.luatweaker.api.vm.ILuaTable screenTable, @org.jetbrains.annotations.Nullable com.luatweaker.api.vm.ILuaEngine engine, boolean pauseGame) {}
+    default void openScreen(String screenId, String title, @Nullable ILuaTable screenTable, @Nullable ILuaEngine engine, boolean pauseGame) {}
 
     default void closeScreen() {}
 
     default boolean isScreenOpen() { return false; }
 
-    @org.jetbrains.annotations.Nullable
-    default com.luatweaker.api.entity.IPlayer getLocalPlayer() { return null; }
+    @Nullable
+    default IPlayer getLocalPlayer() { return null; }
 
     /**
      * Renderer backend behind this client. The reference implementation reports

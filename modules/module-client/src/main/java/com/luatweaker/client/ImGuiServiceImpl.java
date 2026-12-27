@@ -6,6 +6,9 @@ import com.luatweaker.api.log.LuaTweakerLog;
 import com.luatweaker.api.pal.IPlatformClient;
 import com.luatweaker.api.pal.Platform;
 import java.util.List;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.Map;
 
 /**
  * Lua-facing ImGui service facade.
@@ -355,6 +358,15 @@ protected static final String LABEL_INPUT = "input";
     public boolean itemIcon(String itemId, int sizePx, int count) {
         IPlatformClient client = clientOrNull();
         return client != null && client.imguiItemIcon(itemId == null ? "" : itemId, Math.max(sizePx, 8), Math.max(count, 1));
+    }
+
+    @Override
+    public void drawItemIcon(String itemId, double x, double y, int sizePx, int count) {
+        IPlatformClient client = clientOrNull();
+        if (client != null) {
+            client.imguiDrawItemIcon(itemId == null ? "" : itemId, (float) x, (float) y,
+                    Math.max(sizePx, 8), Math.max(count, 1));
+        }
     }
 
     @Override
@@ -1138,5 +1150,129 @@ protected static final String LABEL_INPUT = "input";
         if (client != null) {
             client.imguiPopClipRect();
         }
+    }
+
+    @Override
+    public @Nullable Map<String, Object> getContainerScreenBounds() {
+        IPlatformClient client = clientOrNull();
+        return client == null ? null : client.imguiGetContainerScreenBounds();
+    }
+
+    @Override
+    public List<Double> getCursorScreenPos() {
+        IPlatformClient client = clientOrNull();
+        return client == null ? List.of(0.0, 0.0) : client.imguiGetCursorScreenPos();
+    }
+
+    @Override
+    public void setCursorScreenPos(double x, double y) {
+        IPlatformClient client = clientOrNull();
+        if (client != null) {
+            client.imguiSetCursorScreenPos((float) x, (float) y);
+        }
+    }
+
+    @Override
+    public void dummy(double width, double height) {
+        IPlatformClient client = clientOrNull();
+        if (client != null) {
+            client.imguiDummy((float) Math.max(0.0, width), (float) Math.max(0.0, height));
+        }
+    }
+
+    @Override
+    public void setNextWindowSizeConstraints(double minW, double minH, double maxW, double maxH) {
+        IPlatformClient client = clientOrNull();
+        if (client != null) {
+            client.imguiSetNextWindowSizeConstraints((float) minW, (float) minH, (float) maxW, (float) maxH);
+        }
+    }
+
+    @Override
+    public void setNextWindowCollapsed(boolean collapsed) {
+        IPlatformClient client = clientOrNull();
+        if (client != null) {
+            client.imguiSetNextWindowCollapsed(collapsed);
+        }
+    }
+
+    @Override
+    public boolean isWindowFocused() {
+        IPlatformClient client = clientOrNull();
+        return client != null && client.imguiIsWindowFocused();
+    }
+
+    @Override
+    public boolean isItemClickedButton(int button) {
+        IPlatformClient client = clientOrNull();
+        return client != null && client.imguiIsItemClickedButton(button);
+    }
+
+    @Override
+    public boolean isItemDeactivatedAfterEdit() {
+        IPlatformClient client = clientOrNull();
+        return client != null && client.imguiIsItemDeactivatedAfterEdit();
+    }
+
+    @Override
+    public List<Double> getMouseDragDelta(int button) {
+        IPlatformClient client = clientOrNull();
+        return client == null ? List.of(0.0, 0.0) : client.imguiGetMouseDragDelta(button);
+    }
+
+    @Override
+    public void drawRectFilledMultiColor(double x1, double y1, double x2, double y2,
+                                         int colTopLeft, int colTopRight, int colBotRight, int colBotLeft) {
+        IPlatformClient client = clientOrNull();
+        if (client != null) {
+            client.imguiDrawRectFilledMultiColor((float) x1, (float) y1, (float) x2, (float) y2,
+                    colTopLeft, colTopRight, colBotRight, colBotLeft);
+        }
+    }
+
+    @Override
+    public void drawTriangleFilled(double x1, double y1, double x2, double y2,
+                                   double x3, double y3, int argbColor) {
+        IPlatformClient client = clientOrNull();
+        if (client != null) {
+            client.imguiDrawTriangleFilled((float) x1, (float) y1, (float) x2, (float) y2,
+                    (float) x3, (float) y3, argbColor);
+        }
+    }
+
+    @Override
+    public int dockSpaceOverViewport() {
+        IPlatformClient client = clientOrNull();
+        return client == null ? 0 : client.imguiDockSpaceOverViewport();
+    }
+
+    @Override
+    public @Nullable Map<String, Object> getCarriedItem() {
+        IPlatformClient client = clientOrNull();
+        return client == null ? null : client.imguiGetCarriedItem();
+    }
+
+    @Override
+    public int getContainerSlotCount() {
+        IPlatformClient client = clientOrNull();
+        return client == null ? 0 : client.imguiGetContainerSlotCount();
+    }
+
+    @Override
+    public @Nullable Map<String, Object> getContainerSlot(int index) {
+        IPlatformClient client = clientOrNull();
+        return client == null ? null : client.imguiGetContainerSlot(index);
+    }
+
+    @Override
+    public @Nullable Map<String, Object> getContainerSlotBounds(int index) {
+        IPlatformClient client = clientOrNull();
+        return client == null ? null : client.imguiGetContainerSlotBounds(index);
+    }
+
+    @Override
+    public int getContainerSlotAt(double x, double y) {
+        IPlatformClient client = clientOrNull();
+        return client == null ? 0 : client.imguiGetContainerSlotAt((float) x, (float) y);
     }
 }

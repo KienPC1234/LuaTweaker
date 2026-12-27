@@ -5,6 +5,8 @@ import com.luatweaker.api.vm.ILuaEngine;
 import com.luatweaker.api.vm.ILuaTable;
 import com.luatweaker.api.vm.ILuaValue;
 
+import java.util.Map;
+
 /** Binds cross-mod capability primitives (energy, items, fluids) and block-to-block transfers. */
 final class WorldCapabilityBinding {
 
@@ -221,7 +223,7 @@ final class WorldCapabilityBinding {
                 InteractionBindingSupport.warnSide("World:ExtractItem");
                 return engine.nilValue();
             }
-            java.util.Map<String, Object> data = req.capability().extractItem(
+            Map<String, Object> data = req.capability().extractItem(
                     req.pos().dimension(), req.pos().x(), req.pos().y(), req.pos().z(),
                     slot, count, side.name());
             return data != null ? InteractionLuaBinding.wrapValue(engine, data) : engine.nilValue();

@@ -2,6 +2,9 @@ package com.luatweaker.api.pal;
 
 import org.jetbrains.annotations.Nullable;
 
+import java.util.List;
+import java.util.Map;
+
 /**
  * Immediate-mode GUI bridge (Dear ImGui) that only exists on a client process.
  *
@@ -98,7 +101,7 @@ public interface IPlatformImGui {
      * Atlases tick themselves, so an animated sprite drawn from a fixed box
      * animates for free. Null when the atlas or sprite is unknown.
      */
-    default @Nullable java.util.List<Double> imguiSpriteUv(String atlasId, String spriteId) { return null; }
+    default @Nullable List<Double> imguiSpriteUv(String atlasId, String spriteId) { return null; }
 
     default void imguiOpenPopup(String id) {}
 
@@ -172,9 +175,9 @@ public interface IPlatformImGui {
 
     default boolean imguiIsItemEdited() { return false; }
 
-    default java.util.List<Double> imguiCalcTextSize(String text) { return java.util.List.of(0.0, 0.0); }
+    default List<Double> imguiCalcTextSize(String text) { return List.of(0.0, 0.0); }
 
-    default java.util.List<Double> imguiGetItemRectSize() { return java.util.List.of(0.0, 0.0); }
+    default List<Double> imguiGetItemRectSize() { return List.of(0.0, 0.0); }
 
     default boolean imguiBeginDragDropSource() { return false; }
 
@@ -246,8 +249,8 @@ public interface IPlatformImGui {
      */
     default int imguiCombo(String label, int currentOneBased, String... items) { return currentOneBased; }
 
-    default java.util.List<Double> imguiColorEdit(String label, double r, double g, double b, double a) {
-        return java.util.List.of(r, g, b, a);
+    default List<Double> imguiColorEdit(String label, double r, double g, double b, double a) {
+        return List.of(r, g, b, a);
     }
 
     default void imguiProgressBar(double fraction, String label) {}
@@ -287,6 +290,8 @@ public interface IPlatformImGui {
      * @return true on click
      */
     default boolean imguiItemIcon(String itemId, int sizePx, int count) { return false; }
+
+    default void imguiDrawItemIcon(String itemId, float x, float y, int sizePx, int count) {}
 
     default boolean imguiShowDemoWindow(boolean open) { return open; }
 
@@ -340,15 +345,15 @@ public interface IPlatformImGui {
 
     default void imguiSetWindowFontScale(float scale) {}
 
-    default java.util.List<Double> imguiGetContentRegionAvail() { return java.util.List.of(0.0, 0.0); }
+    default List<Double> imguiGetContentRegionAvail() { return List.of(0.0, 0.0); }
 
-    default java.util.List<Double> imguiGetDisplaySize() { return java.util.List.of(0.0, 0.0); }
+    default List<Double> imguiGetDisplaySize() { return List.of(0.0, 0.0); }
 
     default double imguiGetGuiScale() { return 1.0; }
 
-    default java.util.List<Double> imguiGetItemRectMin() { return java.util.List.of(0.0, 0.0); }
+    default List<Double> imguiGetItemRectMin() { return List.of(0.0, 0.0); }
 
-    default java.util.List<Double> imguiGetItemRectMax() { return java.util.List.of(0.0, 0.0); }
+    default List<Double> imguiGetItemRectMax() { return List.of(0.0, 0.0); }
 
     default boolean imguiIsMouseClicked(int button) { return false; }
 
@@ -381,4 +386,42 @@ public interface IPlatformImGui {
     default void imguiPushClipRect(float x1, float y1, float x2, float y2) {}
 
     default void imguiPopClipRect() {}
+
+    default @Nullable Map<String, Object> imguiGetContainerScreenBounds() { return null; }
+
+    default List<Double> imguiGetCursorScreenPos() { return List.of(0.0, 0.0); }
+
+    default void imguiSetCursorScreenPos(float x, float y) {}
+
+    default void imguiDummy(float width, float height) {}
+
+    default void imguiSetNextWindowSizeConstraints(float minW, float minH, float maxW, float maxH) {}
+
+    default void imguiSetNextWindowCollapsed(boolean collapsed) {}
+
+    default boolean imguiIsWindowFocused() { return false; }
+
+    default boolean imguiIsItemClickedButton(int button) { return false; }
+
+    default boolean imguiIsItemDeactivatedAfterEdit() { return false; }
+
+    default List<Double> imguiGetMouseDragDelta(int button) { return List.of(0.0, 0.0); }
+
+    default void imguiDrawRectFilledMultiColor(float x1, float y1, float x2, float y2,
+                                               int colTopLeft, int colTopRight, int colBotRight, int colBotLeft) {}
+
+    default void imguiDrawTriangleFilled(float x1, float y1, float x2, float y2,
+                                         float x3, float y3, int argbColor) {}
+
+    default int imguiDockSpaceOverViewport() { return 0; }
+
+    default @Nullable Map<String, Object> imguiGetCarriedItem() { return null; }
+
+    default int imguiGetContainerSlotCount() { return 0; }
+
+    default @Nullable Map<String, Object> imguiGetContainerSlot(int oneBasedIndex) { return null; }
+
+    default @Nullable Map<String, Object> imguiGetContainerSlotBounds(int oneBasedIndex) { return null; }
+
+    default int imguiGetContainerSlotAt(float x, float y) { return 0; }
 }

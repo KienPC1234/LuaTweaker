@@ -8,6 +8,8 @@ import com.luatweaker.api.vm.ILuaValue;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.List;
+
 /**
  * Service for creating and managing custom dimensions.
  *
@@ -194,7 +196,7 @@ public interface IDimensionService {
         returnType = "table"
     )
     @NotNull
-    java.util.List<String> getDimensionIds();
+    List<String> getDimensionIds();
 
     @LuaDoc(
         description = "Get the id of the dimension an entity is currently in, or nil when unavailable.",

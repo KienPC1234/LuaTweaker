@@ -1,6 +1,7 @@
 package com.luatweaker.common.network;
 
 import com.luatweaker.network.ChunkAssembler;
+import io.netty.handler.codec.DecoderException;
 import net.minecraft.network.FriendlyByteBuf;
 
 /**
@@ -52,7 +53,7 @@ public final class LuaTweakerPayloadHelper {
         try {
             return factory.create(channel, index, total, data);
         } catch (IllegalArgumentException e) {
-            throw new io.netty.handler.codec.DecoderException(
+            throw new DecoderException(
                     "Malformed LuaTweaker frame: " + e.getMessage(), e);
         }
     }

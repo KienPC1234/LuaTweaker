@@ -1,10 +1,13 @@
 package com.luatweaker.common.interaction;
 
 import com.luatweaker.api.interaction.IInteractableBlock;
+import com.luatweaker.api.log.LogStage;
+import com.luatweaker.api.log.LuaTweakerLog;
+import com.luatweaker.common.CommonServerHolder;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
@@ -12,12 +15,20 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.SignalGetter;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.Property;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+
+import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
+import java.util.stream.Collectors;
 
 public class MinecraftInteractableBlock implements IInteractableBlock {
     private final String dimension;
@@ -34,7 +45,7 @@ public class MinecraftInteractableBlock implements IInteractableBlock {
 
     @Nullable
     private ServerLevel getLevel() {
-        return levelOf(com.luatweaker.common.CommonServerHolder.getServer(), dimension);
+        return levelOf(CommonServerHolder.getServer(), dimension);
     }
 
     @Nullable
@@ -68,8 +79,8 @@ public class MinecraftInteractableBlock implements IInteractableBlock {
         }
         BlockState state = BlockStateCodec.resolve(blockId, null);
         if (state == null) {
-            com.luatweaker.api.log.LuaTweakerLog.get().warn(
-                    com.luatweaker.api.log.LogStage.SYSTEM,
+            LuaTweakerLog.get().warn(
+                    LogStage.SYSTEM,
                     "Cannot set block ID '" + blockId + "': Block does not exist in registry!");
             return;
         }
@@ -113,7 +124,7 @@ public class MinecraftInteractableBlock implements IInteractableBlock {
         }
         BlockHitResult hit = new BlockHitResult(
                 new Vec3(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5),
-                net.minecraft.core.Direction.UP,
+                Direction.UP,
                 pos,
                 false);
         InteractionResult result = level.getBlockState(pos).useWithoutItem(level, player, hit);
@@ -147,89 +158,39 @@ public class MinecraftInteractableBlock implements IInteractableBlock {
 
     @Override
     public @NotNull String getNbt() {
-        return readOr("{}", (level, pos) -> {
-            var blockEntity = level.getBlockEntity(pos);
-            return blockEntity == null ? "{}" : blockEntity.saveWithFullMetadata(level.registryAccess()).toString();
-        });
+        return readOr("{}", BlockNbtHelper::readNbt);
     }
 
     @Override
     public void setNbt(@NotNull String nbtJson) {
-        ServerLevels.run(getLevel(), level -> applyNbt(level, nbtJson));
-    }
-
-    private void applyNbt(ServerLevel level, String nbtJson) {
-        BlockPos pos = new BlockPos(x, y, z);
-        if (!level.hasChunkAt(pos)) {
-            return;
-        }
-        var blockEntity = level.getBlockEntity(pos);
-        if (blockEntity == null) {
-            return;
-        }
-        try {
-            CompoundTag tag = net.minecraft.nbt.TagParser.parseTag(nbtJson);
-            blockEntity.loadWithComponents(tag, level.registryAccess());
-            blockEntity.setChanged();
-            BlockState state = level.getBlockState(pos);
-            level.sendBlockUpdated(pos, state, state, 3);
-        } catch (com.mojang.brigadier.exceptions.CommandSyntaxException e) {
-            com.luatweaker.api.log.LuaTweakerLog.get().error(
-                    com.luatweaker.api.log.LogStage.SYSTEM,
-                    "Failed to parse NBT JSON for block at (" + x + "," + y + "," + z + "): " + e.getMessage());
-        }
+        ServerLevels.run(getLevel(), level -> BlockNbtHelper.applyNbt(level, new BlockPos(x, y, z), nbtJson));
     }
 
     @Override
     public String getAttribute(@NotNull String key) {
-        return readOr(null, (level, pos) -> {
-            CompoundTag tag = blockTag(level, pos);
-            return tag != null && tag.contains(key) ? tag.get(key).getAsString() : null;
-        });
+        return readOr(null, (level, pos) -> BlockNbtHelper.readAttribute(level, pos, key));
     }
 
     @Override
     public void setAttribute(@NotNull String key, @NotNull String value) {
-        ServerLevels.run(getLevel(), level -> applyAttribute(level, key, value));
-    }
-
-    private void applyAttribute(ServerLevel level, String key, String value) {
-        BlockPos pos = new BlockPos(x, y, z);
-        if (!level.hasChunkAt(pos)) {
-            return;
-        }
-        var blockEntity = level.getBlockEntity(pos);
-        if (blockEntity == null) {
-            return;
-        }
-        CompoundTag tag = blockEntity.saveWithFullMetadata(level.registryAccess());
-        tag.putString(key, value);
-        blockEntity.loadWithComponents(tag, level.registryAccess());
-        blockEntity.setChanged();
-        BlockState state = level.getBlockState(pos);
-        level.sendBlockUpdated(pos, state, state, 3);
+        ServerLevels.run(getLevel(),
+                level -> BlockNbtHelper.applyAttribute(level, new BlockPos(x, y, z), key, value));
     }
 
     @Override
     @NotNull
     public Object getRawBlockState() {
-        return readOr(Blocks.AIR.defaultBlockState(), net.minecraft.world.level.Level::getBlockState);
-    }
-
-    @Nullable
-    private static CompoundTag blockTag(ServerLevel level, BlockPos pos) {
-        var blockEntity = level.getBlockEntity(pos);
-        return blockEntity == null ? null : blockEntity.saveWithFullMetadata(level.registryAccess());
+        return readOr(Blocks.AIR.defaultBlockState(), Level::getBlockState);
     }
 
     @Override
     public int getRedstoneSignal() {
-        return readOr(0, net.minecraft.world.level.SignalGetter::getBestNeighborSignal);
+        return readOr(0, SignalGetter::getBestNeighborSignal);
     }
 
     @Override
     public int getDirectSignal(@NotNull String side) {
-        net.minecraft.core.Direction dir = net.minecraft.core.Direction.byName(side.toLowerCase(java.util.Locale.ROOT));
+        Direction dir = Direction.byName(side.toLowerCase(Locale.ROOT));
         return readOr(0, (level, pos) -> dir != null ? level.getDirectSignal(pos, dir) : 0);
     }
 
@@ -237,7 +198,7 @@ public class MinecraftInteractableBlock implements IInteractableBlock {
     public @Nullable String getProperty(@NotNull String name) {
         return readOr(null, (level, pos) -> {
             BlockState state = level.getBlockState(pos);
-            for (net.minecraft.world.level.block.state.properties.Property<?> prop : state.getProperties()) {
+            for (Property<?> prop : state.getProperties()) {
                 if (prop.getName().equalsIgnoreCase(name)) {
                     return propValueToString(state, prop);
                 }
@@ -250,7 +211,7 @@ public class MinecraftInteractableBlock implements IInteractableBlock {
     public boolean applyProperty(@NotNull String name, @NotNull String value) {
         return Boolean.TRUE.equals(readOr(false, (level, pos) -> {
             BlockState state = level.getBlockState(pos);
-            for (net.minecraft.world.level.block.state.properties.Property<?> prop : state.getProperties()) {
+            for (Property<?> prop : state.getProperties()) {
                 if (prop.getName().equalsIgnoreCase(name)) {
                     BlockState updated = applyPropertyValue(state, prop, value);
                     if (updated != null) {
@@ -264,11 +225,11 @@ public class MinecraftInteractableBlock implements IInteractableBlock {
     }
 
     @Override
-    public @NotNull java.util.Map<String, String> getProperties() {
-        return readOr(java.util.Map.of(), (level, pos) -> {
+    public @NotNull Map<String, String> getProperties() {
+        return readOr(Map.of(), (level, pos) -> {
             BlockState state = level.getBlockState(pos);
             return state.getValues().entrySet().stream()
-                    .collect(java.util.stream.Collectors.toUnmodifiableMap(
+                    .collect(Collectors.toUnmodifiableMap(
                             entry -> entry.getKey().getName(),
                             entry -> propValueToString(state, entry.getKey())));
         });
@@ -285,24 +246,24 @@ public class MinecraftInteractableBlock implements IInteractableBlock {
         ServerLevels.run(getLevel(), level -> {
             BlockPos pos = new BlockPos(x, y, z);
             level.explode(null, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, power, causesFire,
-                    breakBlocks ? net.minecraft.world.level.Level.ExplosionInteraction.BLOCK
-                            : net.minecraft.world.level.Level.ExplosionInteraction.NONE);
+                    breakBlocks ? Level.ExplosionInteraction.BLOCK
+                            : Level.ExplosionInteraction.NONE);
         });
     }
 
     @SuppressWarnings("unchecked")
     private static <T extends Comparable<T>> String propValueToString(
-            BlockState state, net.minecraft.world.level.block.state.properties.Property<?> prop) {
-        return ((net.minecraft.world.level.block.state.properties.Property<T>) prop)
-                .getName(state.getValue((net.minecraft.world.level.block.state.properties.Property<T>) prop));
+            BlockState state, Property<?> prop) {
+        return ((Property<T>) prop)
+                .getName(state.getValue((Property<T>) prop));
     }
 
     @SuppressWarnings("unchecked")
     private static <T extends Comparable<T>> BlockState applyPropertyValue(
-            BlockState state, net.minecraft.world.level.block.state.properties.Property<?> rawProp, String valStr) {
-        net.minecraft.world.level.block.state.properties.Property<T> prop =
-                (net.minecraft.world.level.block.state.properties.Property<T>) rawProp;
-        java.util.Optional<T> opt = prop.getValue(valStr);
+            BlockState state, Property<?> rawProp, String valStr) {
+        Property<T> prop =
+                (Property<T>) rawProp;
+        Optional<T> opt = prop.getValue(valStr);
         return opt.map(val -> state.setValue(prop, val)).orElse(null);
     }
 }

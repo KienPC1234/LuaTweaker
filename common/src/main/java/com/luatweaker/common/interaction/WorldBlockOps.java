@@ -5,12 +5,15 @@ import com.luatweaker.api.log.LuaTweakerLog;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.Container;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.Property;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -152,10 +155,10 @@ final class WorldBlockOps {
                             + "' not found (data/" + rl.getNamespace() + "/structure/" + rl.getPath() + ".nbt)");
             return false;
         }
-        var settings = new net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings()
-                .setRotation(net.minecraft.world.level.block.Rotation.values()[
+        var settings = new StructurePlaceSettings()
+                .setRotation(Rotation.values()[
                         Math.floorMod(rotationDegrees / 90, 4)]);
-        var random = net.minecraft.util.RandomSource.create();
+        var random = RandomSource.create();
         settings.setRandom(random);
         template.get().placeInWorld(level, origin, BlockPos.ZERO, settings, random, 2);
         return true;

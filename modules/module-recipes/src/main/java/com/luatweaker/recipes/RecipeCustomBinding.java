@@ -5,6 +5,7 @@ import com.luatweaker.api.vm.ILuaEngine;
 import com.luatweaker.api.vm.ILuaTable;
 import com.luatweaker.api.vm.ILuaValue;
 import com.luatweaker.core.bind.LuaBinder;
+import com.luatweaker.core.json.JsonServiceImpl;
 
 /** Binds generic data-driven recipe registration (Mekanism, Create, AE2, ...). */
 final class RecipeCustomBinding {
@@ -34,7 +35,7 @@ final class RecipeCustomBinding {
             if (dataTbl.rawget(RecipeBindingSupport.KEY_TYPE).isNil()) {
                 dataTbl.rawset(RecipeBindingSupport.KEY_TYPE, engine.wrapString(recipeType));
             }
-            String json = com.luatweaker.core.json.JsonServiceImpl.encodeJson(dataTbl, false);
+            String json = JsonServiceImpl.encodeJson(dataTbl, false);
             service.registerCustom(recipeType, recipeId, json);
             return engine.nilValue();
         });
@@ -69,7 +70,7 @@ final class RecipeCustomBinding {
             builder.rawset(RecipeBindingSupport.METHOD_REGISTER, a -> {
                 String desc = "Recipe.Custom('" + recipeType + "', '" + recipeId + "')";
                 RecipeBindingSupport.requireField(desc, "Data", storedData[0] != null);
-                String json = com.luatweaker.core.json.JsonServiceImpl.encodeJson(storedData[0], false);
+                String json = JsonServiceImpl.encodeJson(storedData[0], false);
                 service.registerCustom(recipeType, recipeId, json);
                 return builder;
             });

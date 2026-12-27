@@ -3,12 +3,13 @@ package com.luatweaker.interaction;
 import com.luatweaker.api.vm.ILuaValue;
 
 import java.util.Locale;
+import java.util.Set;
 
 /** Scalar Lua call-argument readers: sides, ints, strings and dimension prefixes. */
 final class InteractionArgReaders {
 
     /** Mirrors {@code net.minecraft.core.Direction}; used only to validate Lua input. */
-    private static final java.util.Set<String> SIDE_NAMES = java.util.Set.of(
+    private static final Set<String> SIDE_NAMES = Set.of(
             "UP", "DOWN", "NORTH", "SOUTH", "WEST", "EAST");
 
     private InteractionArgReaders() {

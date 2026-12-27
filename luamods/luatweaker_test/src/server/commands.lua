@@ -11,13 +11,13 @@ Commands:Register("arcane", {
     Description = "LuaTweaker Test admin commands",
     PermissionLevel = 2,
     ConsoleAllowed = false,
-    Usage = "/arcane <resetmana|givemana|spawnboss> [args]",
+    Usage = "/arcane <resetmana|givemana|spawnboss|status|panel|ui|chest> [args]",
     Aliases = { "arcanergp" },
     Suggestions = function(sender, args, raw)
         local function currentToken() return raw == nil or #raw == 0 or raw:sub(-1):match("%s") ~= nil end
         local subcommand = args[1]
         if subcommand == nil or (not currentToken() and #args == 1) then
-            return { "resetmana", "givemana", "spawnboss", "status", "panel", "ui" }
+            return { "resetmana", "givemana", "spawnboss", "status", "panel", "ui", "chest" }
         end
         if subcommand == "givemana" and (currentToken() or #args == 2) then
             return { "100", "500", "1000" }
@@ -91,6 +91,14 @@ Commands:Register("arcane", {
                 end
             end
             sender:sendMessage("§bToggled Arcane Panel")
+
+        elseif subcommand == "chest" then
+            local World = require("LuaTweaker.World")
+            local pos = { X = math.floor(player:getX()), Y = math.floor(player:getY()), Z = math.floor(player:getZ()) }
+            local dx = -math.floor(math.sin(math.rad(player:getYaw())) * 2)
+            local dz = math.floor(math.cos(math.rad(player:getYaw())) * 2)
+            World:SetBlockState(pos.X + dx, pos.Y, pos.Z + dz, "luatweaker:imgui_chest")
+            sender:sendMessage("§bPlaced Arcane Storage nearby - right-click it to open the UI")
 
         else
             sender:sendMessage("§cUnknown subcommand: " .. subcommand)

@@ -1,5 +1,8 @@
 package com.luatweaker.common.client.gui.imgui;
 
+import com.luatweaker.api.log.LogStage;
+import com.luatweaker.api.log.LuaTweakerLog;
+import com.luatweaker.common.client.ImGuiFontLoader;
 import imgui.ImGui;
 import imgui.ImGuiIO;
 import imgui.flag.ImGuiCol;
@@ -34,8 +37,8 @@ public final class ImGuiManager {
                 ImGui.createContext();
             } catch (LinkageError e) {
                 initFailed = true;
-                com.luatweaker.api.log.LuaTweakerLog.get().error(
-                        com.luatweaker.api.log.LogStage.SYSTEM,
+                LuaTweakerLog.get().error(
+                        LogStage.SYSTEM,
                         "[ImGui] Native library failed to load, disabling ImGui: " + e.getMessage());
                 return;
             }
@@ -47,15 +50,15 @@ public final class ImGuiManager {
             // The default font has no Vietnamese glyphs: load a system font with
             // the Vietnamese glyph ranges, falling back to the default (logged)
             // when none is found. Fonts must enter the atlas before backend init.
-            byte[] fontBytes = com.luatweaker.common.client.ImGuiFontLoader.loadFontBytes();
+            byte[] fontBytes = ImGuiFontLoader.loadFontBytes();
             if (fontBytes != null) {
                 io.getFonts().addFontFromMemoryTTF(fontBytes,
-                        com.luatweaker.common.client.ImGuiFontLoader.FONT_SIZE_PX,
+                        ImGuiFontLoader.FONT_SIZE_PX,
                         io.getFonts().getGlyphRangesVietnamese());
             } else {
                 io.getFonts().addFontDefault();
-                com.luatweaker.api.log.LuaTweakerLog.get().warn(
-                        com.luatweaker.api.log.LogStage.SYSTEM,
+                LuaTweakerLog.get().warn(
+                        LogStage.SYSTEM,
                         "[ImGui] no Vietnamese-capable font found (tried config/luatweaker_font.ttf"
                         + " + OS system fonts); Vietnamese diacritics will render as '?'.");
             }

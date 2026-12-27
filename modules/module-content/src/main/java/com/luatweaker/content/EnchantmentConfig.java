@@ -3,8 +3,10 @@ package com.luatweaker.content;
 import com.google.gson.JsonObject;
 import org.jetbrains.annotations.NotNull;
 
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 
 /**
  * Mutable data holder for one enchantment definition. Kept method-free on purpose: the Lua
@@ -42,7 +44,7 @@ final class EnchantmentConfig {
     List<String> slots = List.of(DEFAULT_SLOT);
     String exclusiveSet;
     boolean curse;
-    final java.util.Set<String> tags = new java.util.LinkedHashSet<>();
+    final Set<String> tags = new LinkedHashSet<>();
     JsonObject effects = new JsonObject();
 
     EnchantmentConfig(@NotNull String id) {

@@ -7,6 +7,8 @@ import com.luatweaker.api.vm.ILuaValue;
 import com.luatweaker.api.wrapper.IngredientWrapper;
 import com.luatweaker.api.wrapper.ItemCount;
 import com.luatweaker.core.bind.LuaBinder;
+import com.luatweaker.core.stub.StubCatalog;
+import com.luatweaker.core.vm.NativeModuleResolver;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -261,9 +263,9 @@ final class RecipeBuilderBinding {
         engine.registerService("Recipes", recipeTable);
         engine.registerService(RECIPE_MODULE, recipeTable);
 
-        com.luatweaker.core.stub.StubCatalog.register(RECIPE_MODULE, IRecipeManagerService.class);
-        com.luatweaker.core.stub.StubCatalog.register("Recipes", IRecipeManagerService.class);
-        com.luatweaker.core.vm.NativeModuleResolver.registerModule(RECIPE_MODULE, "Recipes", "recipes");
+        StubCatalog.register(RECIPE_MODULE, IRecipeManagerService.class);
+        StubCatalog.register("Recipes", IRecipeManagerService.class);
+        NativeModuleResolver.registerModule(RECIPE_MODULE, "Recipes", "recipes");
     }
 }
 

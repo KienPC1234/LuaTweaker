@@ -1,24 +1,52 @@
 package com.luatweaker.common.entity;
 
+import com.google.gson.JsonObject;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.luatweaker.api.entity.IPlayer;
 import com.luatweaker.api.log.LogStage;
 import com.luatweaker.api.log.LuaTweakerLog;
+import com.luatweaker.api.pal.Platform;
 import com.luatweaker.api.text.TextSpec;
+import com.luatweaker.api.vm.ILuaValue;
+import com.luatweaker.common.sound.SoundHelper;
 import com.luatweaker.common.text.TextComponentConverter;
+import dev.architectury.hooks.level.entity.PlayerHooks;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.TagParser;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket;
+import net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket;
+import net.minecraft.network.protocol.game.ClientboundSetTitlesAnimationPacket;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.players.ServerOpListEntry;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.GameType;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+
 public class MinecraftPlayerWrapper extends MinecraftEntityWrapper implements IPlayer {
     private static final String AIR_ITEM_ID = "minecraft:air";
+    private static final String PLAYER_LOG_PREFIX = "[Player.";
 
 
     private final Player player;
@@ -59,29 +87,26 @@ public class MinecraftPlayerWrapper extends MinecraftEntityWrapper implements IP
     @Override
     public void sendTitleText(TextSpec title, TextSpec subtitle, int fadeInTicks,
                               int stayTicks, int fadeOutTicks) {
-        if (player instanceof net.minecraft.server.level.ServerPlayer serverPlayer) {
-            serverPlayer.connection.send(new net.minecraft.network.protocol.game
-                    .ClientboundSetTitlesAnimationPacket(fadeInTicks, stayTicks, fadeOutTicks));
+        if (player instanceof ServerPlayer serverPlayer) {
+            serverPlayer.connection.send(new ClientboundSetTitlesAnimationPacket(fadeInTicks, stayTicks, fadeOutTicks));
             if (subtitle != null) {
-                serverPlayer.connection.send(new net.minecraft.network.protocol.game
-                        .ClientboundSetSubtitleTextPacket(TextComponentConverter.toComponent(subtitle)));
+                serverPlayer.connection.send(new ClientboundSetSubtitleTextPacket(TextComponentConverter.toComponent(subtitle)));
             }
             if (title != null) {
-                serverPlayer.connection.send(new net.minecraft.network.protocol.game
-                        .ClientboundSetTitleTextPacket(TextComponentConverter.toComponent(title)));
+                serverPlayer.connection.send(new ClientboundSetTitleTextPacket(TextComponentConverter.toComponent(title)));
             }
         }
     }
 
     @Override
     public int getPing() {
-        return player instanceof net.minecraft.server.level.ServerPlayer serverPlayer
+        return player instanceof ServerPlayer serverPlayer
                 ? serverPlayer.connection.latency() : 0;
     }
 
     @Override
     public boolean kick(String reason) {
-        if (player instanceof net.minecraft.server.level.ServerPlayer serverPlayer) {
+        if (player instanceof ServerPlayer serverPlayer) {
             String message = reason == null || reason.isBlank() ? "Disconnected" : reason;
             serverPlayer.connection.disconnect(Component.literal(message));
             return true;
@@ -111,14 +136,14 @@ public class MinecraftPlayerWrapper extends MinecraftEntityWrapper implements IP
 
     @Override
     public boolean hasPermissionLevel(int level) {
-        if (!(player instanceof net.minecraft.server.level.ServerPlayer serverPlayer)) {
+        if (!(player instanceof ServerPlayer serverPlayer)) {
             return false;
         }
-        net.minecraft.server.MinecraftServer server = serverPlayer.server;
+        MinecraftServer server = serverPlayer.server;
         if (server == null) {
             return false;
         }
-        net.minecraft.server.players.ServerOpListEntry entry =
+        ServerOpListEntry entry =
                 server.getPlayerList().getOps().get(serverPlayer.getGameProfile());
         int granted = entry == null ? 0 : entry.getLevel();
         return granted >= level;
@@ -126,7 +151,7 @@ public class MinecraftPlayerWrapper extends MinecraftEntityWrapper implements IP
 
     @Override
     public String getGameMode() {
-        if (player instanceof net.minecraft.server.level.ServerPlayer serverPlayer) {
+        if (player instanceof ServerPlayer serverPlayer) {
             return serverPlayer.gameMode.getGameModeForPlayer().getName();
         }
         if (player == null) {
@@ -212,7 +237,7 @@ public class MinecraftPlayerWrapper extends MinecraftEntityWrapper implements IP
             }
             Item item = BuiltInRegistries.ITEM.get(rl);
             if (item != null) {
-                player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(item, Math.max(1, count)));
+                player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(item, Math.max(1, count)));
             }
         }
     }
@@ -225,12 +250,12 @@ public class MinecraftPlayerWrapper extends MinecraftEntityWrapper implements IP
     }
 
     @Override
-    public java.util.List<java.util.Map<String, Object>> getInventory() {
+    public List<Map<String, Object>> getInventory() {
         if (player == null) {
-            return java.util.List.of();
+            return List.of();
         }
-        net.minecraft.world.entity.player.Inventory inventory = player.getInventory();
-        java.util.List<java.util.Map<String, Object>> slots = new java.util.ArrayList<>();
+        Inventory inventory = player.getInventory();
+        List<Map<String, Object>> slots = new ArrayList<>();
         for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
             ItemStack stack = inventory.getItem(slot);
             if (stack.isEmpty()) {
@@ -241,8 +266,8 @@ public class MinecraftPlayerWrapper extends MinecraftEntityWrapper implements IP
         return slots;
     }
 
-    private static java.util.Map<String, Object> inventoryRow(int slot, ItemStack stack) {
-        java.util.Map<String, Object> entry = new java.util.LinkedHashMap<>();
+    private static Map<String, Object> inventoryRow(int slot, ItemStack stack) {
+        Map<String, Object> entry = new LinkedHashMap<>();
         entry.put("Slot", slot);
         entry.putAll(describeStack(stack));
         return entry;
@@ -262,10 +287,10 @@ public class MinecraftPlayerWrapper extends MinecraftEntityWrapper implements IP
             return 0;
         }
         int total = 0;
-        net.minecraft.world.entity.player.Inventory inventory = player.getInventory();
+        Inventory inventory = player.getInventory();
         for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
             ItemStack stack = inventory.getItem(slot);
-            if (!stack.isEmpty() && java.util.Objects.equals(stack.getItem(), item)) {
+            if (!stack.isEmpty() && Objects.equals(stack.getItem(), item)) {
                 total += stack.getCount();
             }
         }
@@ -286,10 +311,10 @@ public class MinecraftPlayerWrapper extends MinecraftEntityWrapper implements IP
             return 0;
         }
         int remaining = count;
-        net.minecraft.world.entity.player.Inventory inventory = player.getInventory();
+        Inventory inventory = player.getInventory();
         for (int slot = 0; slot < inventory.getContainerSize() && remaining > 0; slot++) {
             ItemStack stack = inventory.getItem(slot);
-            if (stack.isEmpty() || !java.util.Objects.equals(stack.getItem(), item)) {
+            if (stack.isEmpty() || !Objects.equals(stack.getItem(), item)) {
                 continue;
             }
             int taken = Math.min(remaining, stack.getCount());
@@ -342,19 +367,19 @@ public class MinecraftPlayerWrapper extends MinecraftEntityWrapper implements IP
         if (player == null) {
             return;
         }
-        ResourceLocation location = com.luatweaker.common.sound.SoundHelper.parseId(soundId);
-        SoundEvent sound = com.luatweaker.common.sound.SoundHelper.registered(location, "player " + getName());
+        ResourceLocation location = SoundHelper.parseId(soundId);
+        SoundEvent sound = SoundHelper.registered(location, "player " + getName());
         if (sound == null) {
             return;
         }
-        SoundSource category = com.luatweaker.common.sound.SoundHelper.parseSource(source, SoundSource.PLAYERS);
+        SoundSource category = SoundHelper.parseSource(source, SoundSource.PLAYERS);
         player.level().playSound(
                 null,
                 player.getX(), player.getY(), player.getZ(),
                 sound,
                 category,
-                com.luatweaker.common.sound.SoundHelper.volume(volume),
-                com.luatweaker.common.sound.SoundHelper.pitch(pitch)
+                SoundHelper.volume(volume),
+                SoundHelper.pitch(pitch)
         );
     }
 
@@ -365,13 +390,13 @@ public class MinecraftPlayerWrapper extends MinecraftEntityWrapper implements IP
 
     @Override
     public void sendTitle(String title, String subtitle, int fadeInTicks, int stayTicks, int fadeOutTicks) {
-        if (player instanceof net.minecraft.server.level.ServerPlayer serverPlayer) {
-            serverPlayer.connection.send(new net.minecraft.network.protocol.game.ClientboundSetTitlesAnimationPacket(fadeInTicks, stayTicks, fadeOutTicks));
+        if (player instanceof ServerPlayer serverPlayer) {
+            serverPlayer.connection.send(new ClientboundSetTitlesAnimationPacket(fadeInTicks, stayTicks, fadeOutTicks));
             if (subtitle != null) {
-                serverPlayer.connection.send(new net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket(Component.literal(subtitle)));
+                serverPlayer.connection.send(new ClientboundSetSubtitleTextPacket(Component.literal(subtitle)));
             }
             if (title != null) {
-                serverPlayer.connection.send(new net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket(Component.literal(title)));
+                serverPlayer.connection.send(new ClientboundSetTitleTextPacket(Component.literal(title)));
             }
         }
     }
@@ -400,16 +425,16 @@ public class MinecraftPlayerWrapper extends MinecraftEntityWrapper implements IP
     @Override
     public void syncCustomData(String key, Object value) {
         setCustomData(key, value);
-        if (player instanceof net.minecraft.server.level.ServerPlayer serverPlayer) {
+        if (player instanceof ServerPlayer serverPlayer) {
             Object unwrapped = unwrapLuaValue(value);
             String valStr = unwrapped != null ? unwrapped.toString() : "null";
             String type = unwrapped == null ? "null" : unwrapped instanceof Boolean ? "bool" : unwrapped instanceof Number ? "num" : "str";
             // Built with Gson so quotes/newlines in a value cannot produce malformed JSON.
-            com.google.gson.JsonObject payloadJson = new com.google.gson.JsonObject();
+            JsonObject payloadJson = new JsonObject();
             payloadJson.addProperty("key", key);
             payloadJson.addProperty("val", valStr);
             payloadJson.addProperty("type", type);
-            com.luatweaker.api.pal.Platform.getNetwork().sendPayloadPacket(
+            Platform.getNetwork().sendPayloadPacket(
                     serverPlayer.getUUID().toString(),
                     "LuaTweaker:SyncData",
                     payloadJson.toString()
@@ -419,7 +444,7 @@ public class MinecraftPlayerWrapper extends MinecraftEntityWrapper implements IP
 
     /** Mirrors the NBT storage rules so the client sees the same primitive type. */
     private static Object unwrapLuaValue(Object value) {
-        if (!(value instanceof com.luatweaker.api.vm.ILuaValue lv)) {
+        if (!(value instanceof ILuaValue lv)) {
             return value;
         }
         if (lv.isNil()) { return null; }
@@ -430,12 +455,12 @@ public class MinecraftPlayerWrapper extends MinecraftEntityWrapper implements IP
 
     @Override
     public void openScreen(String screenId, String title) {
-        if (player instanceof net.minecraft.server.level.ServerPlayer serverPlayer) {
+        if (player instanceof ServerPlayer serverPlayer) {
             // Built with Gson so quotes in the title cannot break the control payload.
-            com.google.gson.JsonObject json = new com.google.gson.JsonObject();
+            JsonObject json = new JsonObject();
             json.addProperty("id", screenId);
             json.addProperty("title", title != null ? title : "");
-            com.luatweaker.api.pal.Platform.getNetwork().sendPayloadPacket(
+            Platform.getNetwork().sendPayloadPacket(
                     serverPlayer.getUUID().toString(),
                     "LuaTweaker:OpenScreen",
                     json.toString()
@@ -445,8 +470,8 @@ public class MinecraftPlayerWrapper extends MinecraftEntityWrapper implements IP
 
     @Override
     public void closeScreen() {
-        if (player instanceof net.minecraft.server.level.ServerPlayer serverPlayer) {
-            com.luatweaker.api.pal.Platform.getNetwork().sendPayloadPacket(
+        if (player instanceof ServerPlayer serverPlayer) {
+            Platform.getNetwork().sendPayloadPacket(
                     serverPlayer.getUUID().toString(),
                     "LuaTweaker:CloseScreen",
                     "{}"
@@ -456,12 +481,12 @@ public class MinecraftPlayerWrapper extends MinecraftEntityWrapper implements IP
 
     @Override
     public void setGameMode(@NotNull String gameMode) {
-        if (player instanceof net.minecraft.server.level.ServerPlayer serverPlayer) {
-            net.minecraft.world.level.GameType type = switch (gameMode.toUpperCase(java.util.Locale.ROOT)) {
-                case "CREATIVE" -> net.minecraft.world.level.GameType.CREATIVE;
-                case "ADVENTURE" -> net.minecraft.world.level.GameType.ADVENTURE;
-                case "SPECTATOR" -> net.minecraft.world.level.GameType.SPECTATOR;
-                default -> net.minecraft.world.level.GameType.SURVIVAL;
+        if (player instanceof ServerPlayer serverPlayer) {
+            GameType type = switch (gameMode.toUpperCase(Locale.ROOT)) {
+                case "CREATIVE" -> GameType.CREATIVE;
+                case "ADVENTURE" -> GameType.ADVENTURE;
+                case "SPECTATOR" -> GameType.SPECTATOR;
+                default -> GameType.SURVIVAL;
             };
             serverPlayer.setGameMode(type);
         }
@@ -551,25 +576,25 @@ public class MinecraftPlayerWrapper extends MinecraftEntityWrapper implements IP
 
     private static @Nullable Item resolveCooldownItem(@Nullable String itemId, @NotNull String context) {
         if (itemId == null || itemId.isBlank()) {
-            LuaTweakerLog.get().warn(LogStage.SYSTEM, "[Player." + context + "] Empty or null item id");
+            LuaTweakerLog.get().warn(LogStage.SYSTEM, PLAYER_LOG_PREFIX + context + "] Empty or null item id");
             return null;
         }
         ResourceLocation location = parseItemLocation(itemId.trim());
         if (location == null) {
-            LuaTweakerLog.get().warn(LogStage.SYSTEM, "[Player." + context + "] Invalid item id '" + itemId + "'");
+            LuaTweakerLog.get().warn(LogStage.SYSTEM, PLAYER_LOG_PREFIX + context + "] Invalid item id '" + itemId + "'");
             return null;
         }
-        java.util.Optional<Item> resolved = BuiltInRegistries.ITEM.getOptional(location);
+        Optional<Item> resolved = BuiltInRegistries.ITEM.getOptional(location);
         if (resolved.isEmpty()) {
             LuaTweakerLog.get().warn(LogStage.SYSTEM,
-                    "[Player." + context + "] Unknown item id '" + itemId + "' (resolved as '" + location + "')");
+                    PLAYER_LOG_PREFIX + context + "] Unknown item id '" + itemId + "' (resolved as '" + location + "')");
             return null;
         }
         return resolved.get();
     }
 
     @Override
-    public @Nullable java.util.Map<String, Object> getInventorySlot(int slot) {
+    public @Nullable Map<String, Object> getInventorySlot(int slot) {
         if (player != null && slot >= 0 && slot < player.getInventory().getContainerSize()) {
             ItemStack stack = player.getInventory().getItem(slot);
             return stack.isEmpty() ? null : describeStack(stack);
@@ -582,17 +607,175 @@ public class MinecraftPlayerWrapper extends MinecraftEntityWrapper implements IP
         if (player != null && slot >= 0 && slot < player.getInventory().getContainerSize()) {
             if (itemId.isBlank() || AIR_ITEM_ID.equalsIgnoreCase(itemId)) {
                 player.getInventory().setItem(slot, ItemStack.EMPTY);
+                broadcastContainerChanges();
                 return;
             }
             ResourceLocation rl = ResourceLocation.tryParse(itemId);
             if (rl != null && BuiltInRegistries.ITEM.containsKey(rl)) {
-                player.getInventory().setItem(slot, new ItemStack(BuiltInRegistries.ITEM.get(rl), Math.max(1, count)));
+                Item item = BuiltInRegistries.ITEM.get(rl);
+                ItemStack stack = new ItemStack(item, Math.max(1, count));
+                stack.setCount(Math.min(stack.getCount(), stack.getMaxStackSize()));
+                player.getInventory().setItem(slot, stack);
+                broadcastContainerChanges();
             }
         }
     }
 
     @Override
+    public @Nullable String getInventorySlotNbt(int slot) {
+        if (player != null && slot >= 0 && slot < player.getInventory().getContainerSize()) {
+            return serializeStackNbt(player.getInventory().getItem(slot));
+        }
+        return null;
+    }
+
+    @Override
+    public boolean applyInventorySlotNbt(int slot, @NotNull String nbt) {
+        if (player == null || slot < 0 || slot >= player.getInventory().getContainerSize()) {
+            return false;
+        }
+        ItemStack stack = parseStackNbt(nbt, "ApplyInventorySlotNbt");
+        if (stack == null) {
+            return false;
+        }
+        player.getInventory().setItem(slot, stack);
+        broadcastContainerChanges();
+        return true;
+    }
+
+    @Override
+    public @Nullable String getCarriedItemNbt() {
+        if (player == null || player.containerMenu == null) {
+            return null;
+        }
+        return serializeStackNbt(player.containerMenu.getCarried());
+    }
+
+    @Override
+    public boolean applyCarriedItemNbt(@NotNull String nbt) {
+        if (player == null || player.containerMenu == null) {
+            return false;
+        }
+        ItemStack stack = parseStackNbt(nbt, "ApplyCarriedItemNbt");
+        if (stack == null) {
+            return false;
+        }
+        player.containerMenu.setCarried(stack);
+        broadcastContainerChanges();
+        return true;
+    }
+
+    @Override
+    public @Nullable Map<String, Object> getCarriedItem() {
+        if (player == null || player.containerMenu == null) {
+            return null;
+        }
+        ItemStack stack = player.containerMenu.getCarried();
+        return stack.isEmpty() ? null : describeStack(stack);
+    }
+
+    @Override
+    public boolean giveItemStackNbt(@NotNull String nbt) {
+        if (player == null) {
+            return false;
+        }
+        ItemStack stack = parseStackNbt(nbt, "GiveItemStack");
+        if (stack == null || stack.isEmpty()) {
+            return false;
+        }
+        player.getInventory().add(stack);
+        if (!stack.isEmpty()) {
+            player.drop(stack, false);
+        }
+        broadcastContainerChanges();
+        return true;
+    }
+
+    private @Nullable String serializeStackNbt(@Nullable ItemStack stack) {
+        if (stack == null || stack.isEmpty() || player == null || player.level() == null) {
+            return null;
+        }
+        return stack.save(player.level().registryAccess()).toString();
+    }
+
+    private @Nullable ItemStack parseStackNbt(@Nullable String nbt, @NotNull String context) {
+        if (nbt == null || nbt.isBlank() || "{}".equals(nbt.trim())) {
+            return ItemStack.EMPTY;
+        }
+        if (player == null || player.level() == null) {
+            return null;
+        }
+        try {
+            CompoundTag tag = TagParser.parseTag(nbt);
+            Optional<ItemStack> parsed = ItemStack.parse(player.level().registryAccess(), tag);
+            if (parsed.isEmpty()) {
+                LuaTweakerLog.get().warn(LogStage.SYSTEM,
+                        PLAYER_LOG_PREFIX + context + "] Item NBT did not parse to an item stack");
+                return null;
+            }
+            ItemStack stack = parsed.get();
+            return stack.is(Items.AIR) ? ItemStack.EMPTY : stack;
+        } catch (CommandSyntaxException e) {
+            LuaTweakerLog.get().warn(LogStage.SYSTEM,
+                    PLAYER_LOG_PREFIX + context + "] Invalid item NBT: " + e.getMessage());
+            return null;
+        }
+    }
+
+    @Override
+    public int getContainerSlotCount() {
+        if (player == null || player.containerMenu == null) {
+            return 0;
+        }
+        return player.containerMenu.slots.size();
+    }
+
+    @Override
+    public boolean clickContainerSlot(int slotIndex, int button, @NotNull String clickType) {
+        if (player == null || player.containerMenu == null) {
+            return false;
+        }
+        AbstractContainerMenu menu = player.containerMenu;
+        if (slotIndex < 0 || slotIndex >= menu.slots.size()) {
+            LuaTweakerLog.get().warn(LogStage.SYSTEM,
+                    "[Player.ClickContainerSlot] Slot " + slotIndex + " out of range 0.." + (menu.slots.size() - 1));
+            return false;
+        }
+        ClickType type = parseClickType(clickType);
+        if (type == null) {
+            LuaTweakerLog.get().warn(LogStage.SYSTEM,
+                    "[Player.ClickContainerSlot] Unknown clickType '" + clickType + "'");
+            return false;
+        }
+        menu.clicked(slotIndex, button, type, player);
+        broadcastContainerChanges();
+        return true;
+    }
+
+    private void broadcastContainerChanges() {
+        if (player instanceof ServerPlayer && player.containerMenu != null) {
+            player.containerMenu.broadcastChanges();
+        }
+    }
+
+    static @Nullable ClickType parseClickType(@Nullable String clickType) {
+        if (clickType == null) {
+            return null;
+        }
+        return switch (clickType.trim().toUpperCase(Locale.ROOT)) {
+            case "PICKUP" -> ClickType.PICKUP;
+            case "QUICK_MOVE" -> ClickType.QUICK_MOVE;
+            case "SWAP" -> ClickType.SWAP;
+            case "CLONE" -> ClickType.CLONE;
+            case "THROW" -> ClickType.THROW;
+            case "PICKUP_ALL" -> ClickType.PICKUP_ALL;
+            case "QUICK_CRAFT" -> ClickType.QUICK_CRAFT;
+            default -> null;
+        };
+    }
+
+    @Override
     public boolean isFake() {
-        return player != null && dev.architectury.hooks.level.entity.PlayerHooks.isFake(player);
+        return player != null && PlayerHooks.isFake(player);
     }
 }

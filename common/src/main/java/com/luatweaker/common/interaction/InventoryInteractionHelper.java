@@ -3,16 +3,17 @@ package com.luatweaker.common.interaction;
 import com.luatweaker.api.entity.IEntity;
 import com.luatweaker.api.objects.ILocatedItem;
 
+import java.util.ArrayList;
+import java.util.List;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.phys.BlockHitResult;
 import org.jetbrains.annotations.NotNull;
-import java.util.ArrayList;
-import java.util.List;
 
 public final class InventoryInteractionHelper {
     private InventoryInteractionHelper() {}
@@ -46,7 +47,7 @@ public final class InventoryInteractionHelper {
             return true;
         }
         BlockHitResult hit = new BlockHitResult(player.position(), Direction.UP, player.blockPosition(), false);
-        return stack.useOn(new net.minecraft.world.item.context.UseOnContext(player, hand, hit)).consumesAction();
+        return stack.useOn(new UseOnContext(player, hand, hit)).consumesAction();
     }
 
     public static boolean moveInventoryItem(@NotNull IEntity actor, int fromSlot, int toSlot) {

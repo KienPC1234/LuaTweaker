@@ -3,7 +3,9 @@ package com.luatweaker.common.worldgen;
 import com.luatweaker.api.pal.IPlatformWorldgen;
 import com.luatweaker.common.CommonServerHolder;
 import dev.architectury.hooks.level.biome.BiomeHooks;
+import dev.architectury.hooks.level.biome.BiomeProperties;
 import dev.architectury.hooks.level.biome.ClimateProperties;
+import dev.architectury.hooks.level.biome.EffectsProperties;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -49,29 +51,32 @@ public final class MinecraftWorldgenPlatform implements IPlatformWorldgen {
     @NotNull
     private static Map<String, Object> describe(Biome biome, ResourceLocation id) {
         var info = new LinkedHashMap<String, Object>();
-        ClimateProperties climate = BiomeHooks.getBiomeProperties(biome).getClimateProperties();
+        BiomeProperties biomeProperties = BiomeHooks.getBiomeProperties(biome);
+        ClimateProperties climate = biomeProperties.getClimateProperties();
         info.put("id", id.toString());
         info.put("hasPrecipitation", climate.hasPrecipitation());
         info.put("temperature", (double) climate.getTemperature());
         info.put("downfall", (double) climate.getDownfall());
         info.put("temperatureModifier", climate.getTemperatureModifier().getSerializedName());
-        var effects = biome.getSpecialEffects();
-        info.put("skyColor", biome.getSkyColor());
-        info.put("fogColor", biome.getFogColor());
-        info.put("waterColor", biome.getWaterColor());
-        info.put("waterFogColor", biome.getWaterFogColor());
+        EffectsProperties effects = biomeProperties.getEffectsProperties();
+        info.put("skyColor", effects.getSkyColor());
+        info.put("fogColor", effects.getFogColor());
+        info.put("waterColor", effects.getWaterColor());
+        info.put("waterFogColor", effects.getWaterFogColor());
         effects.getGrassColorOverride().ifPresent(color -> info.put("grassColor", color));
         effects.getFoliageColorOverride().ifPresent(color -> info.put("foliageColor", color));
-        info.put("spawners", spawners(biome));
+        info.put("spawners", spawners(biomeProperties));
         return info;
     }
 
     @NotNull
-    private static Map<String, Object> spawners(Biome biome) {
+    private static Map<String, Object> spawners(BiomeProperties biomeProperties) {
         var spawners = new LinkedHashMap<String, Object>();
+        Map<MobCategory, List<MobSpawnSettings.SpawnerData>> spawnMap =
+                biomeProperties.getSpawnProperties().getSpawners();
         for (MobCategory category : MobCategory.values()) {
-            List<MobSpawnSettings.SpawnerData> entries = biome.getMobSettings().getMobs(category).unwrap();
-            if (entries.isEmpty()) {
+            List<MobSpawnSettings.SpawnerData> entries = spawnMap.get(category);
+            if (entries == null || entries.isEmpty()) {
                 continue;
             }
             List<Map<String, Object>> described = describeSpawners(entries);

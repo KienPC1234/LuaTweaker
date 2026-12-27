@@ -1,5 +1,6 @@
 package com.luatweaker.api.client;
 
+import com.luatweaker.api.vm.ILuaValue;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.Locale;
@@ -128,7 +129,7 @@ public final class KeyNames {
      * codes; strings resolve via mouse names first, then keyboard names, so
      * {@code "MOUSE_LEFT"} binds button 0 instead of misbinding keysym 0.
      */
-    public static @NotNull KeyRef parseKeyRef(com.luatweaker.api.vm.ILuaValue value, @NotNull String what) {
+    public static @NotNull KeyRef parseKeyRef(ILuaValue value, @NotNull String what) {
         if (value == null || value.isNil()) {
             throw new IllegalArgumentException(what + " is required (key name, mouse button or GLFW code)");
         }

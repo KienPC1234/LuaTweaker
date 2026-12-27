@@ -2,12 +2,16 @@ package com.luatweaker.common.content;
 
 import com.luatweaker.api.content.IBlockBuilder;
 import com.luatweaker.api.content.IContentService;
+import com.luatweaker.api.log.LogStage;
+import com.luatweaker.api.log.LuaTweakerLog;
 import org.jetbrains.annotations.NotNull;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Pure computation of the block tags a registered Lua block belongs to
@@ -32,7 +36,7 @@ final class ContentTagMapper {
         return tagMap;
     }
 
-    private static final java.util.Set<String> VALID_TOOLS = java.util.Set.of(
+    private static final Set<String> VALID_TOOLS = Set.of(
             "PICKAXE", "AXE", "SHOVEL", "HOE");
 
     private static void addTagsFor(@NotNull Map<String, List<String>> tagMap, @NotNull IBlockBuilder builder) {
@@ -43,7 +47,7 @@ final class ContentTagMapper {
             if (VALID_TOOLS.contains(tool)) {
                 addTag(tagMap, TAG_ROOT + "mineable/" + tool.toLowerCase(Locale.ROOT) + ".json", fullId);
             } else {
-                com.luatweaker.api.log.LuaTweakerLog.get().warn(com.luatweaker.api.log.LogStage.SYSTEM,
+                LuaTweakerLog.get().warn(LogStage.SYSTEM,
                         "Block '" + fullId + "' has unknown mineableWith tool '" + builder.getMineableWith()
                         + "' (use 'PICKAXE', 'AXE', 'SHOVEL' or 'HOE'): skipping the mineable tag.");
             }
@@ -63,7 +67,7 @@ final class ContentTagMapper {
     }
 
     private static void addTag(@NotNull Map<String, List<String>> tagMap, @NotNull String key, @NotNull String id) {
-        tagMap.computeIfAbsent(key, ignored -> new java.util.ArrayList<>()).add(id);
+        tagMap.computeIfAbsent(key, ignored -> new ArrayList<>()).add(id);
     }
 
     private static final int NETHERITE_MINING_LEVEL = 4;

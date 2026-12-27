@@ -1,6 +1,9 @@
 package com.luatweaker.common.modsync;
 
 import com.luatweaker.core.mod.ModSync;
+import com.luatweaker.core.serverpacks.ServerBundleInfo;
+import com.luatweaker.core.serverpacks.ServerBundleSpec;
+import com.luatweaker.core.serverpacks.ServerBundleValidation;
 import java.util.Map;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Nested;
@@ -128,10 +131,10 @@ class ModSyncManagerTest {
         private static final String SHA =
                 "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08";
 
-        private static com.luatweaker.core.serverpacks.ServerBundleInfo bundle() {
-            com.luatweaker.core.serverpacks.ServerBundleInfo bundle =
-                    com.luatweaker.core.serverpacks.ServerBundleValidation.create(
-                            new com.luatweaker.core.serverpacks.ServerBundleSpec(
+        private static ServerBundleInfo bundle() {
+            ServerBundleInfo bundle =
+                    ServerBundleValidation.create(
+                            new ServerBundleSpec(
                                     URL, SHA, "1.2.0", "Aurora", "aurora.zip"));
             if (bundle == null) {
                 throw new AssertionError("the fixture bundle must be valid");

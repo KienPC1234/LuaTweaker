@@ -65,4 +65,27 @@ class DimensionSurfaceFinderTest {
         assertEquals(new DimensionSurfaceFinder.SurfaceHit(2, 65, 1, GRASS), hit,
                 "surface search must pick the closest valid column in the ring");
     }
+
+    @Test
+    void findNearestComparesDistanceAcrossChunkRings() {
+        DimensionSurfaceFinder.SearchRequest request =
+                new DimensionSurfaceFinder.SearchRequest(0, 0, 32, -64, 62, true);
+        int farCorner = 15 * 16 + 15;
+
+        DimensionSurfaceFinder.SurfaceHit hit = DimensionSurfaceFinder.findNearest(request, (cx, cz) -> {
+            DimensionSurfaceFinder.ChunkSample sample = flatSample(50, "minecraft:sand");
+            if (cx == 0 && cz == 0) {
+                sample.heights()[farCorner] = 70;
+                sample.surfaces()[farCorner] = GRASS;
+            } else if (cx == 0 && cz == 1) {
+                int nearEdge = 0;
+                sample.heights()[nearEdge] = 68;
+                sample.surfaces()[nearEdge] = "minecraft:stone";
+            }
+            return sample;
+        });
+
+        assertEquals(new DimensionSurfaceFinder.SurfaceHit(0, 68, 16, "minecraft:stone"), hit,
+                "a closer column in an outer chunk ring must beat a farther corner in the origin chunk");
+    }
 }

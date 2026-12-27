@@ -1,6 +1,9 @@
 package com.luatweaker.common.content.registrar;
 
 import com.luatweaker.api.content.IBlockBuilder;
+import com.luatweaker.api.log.LogStage;
+import com.luatweaker.api.log.LuaTweakerLog;
+import com.luatweaker.common.content.BlockPropertyParser;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 
@@ -156,7 +159,7 @@ final class BlockPropertyFactory {
             props.requiresCorrectToolForDrops();
         }
         if (builder.getMapColor() != null) {
-            var parsedColor = com.luatweaker.common.content.BlockPropertyParser.parseMapColor(builder.getMapColor());
+            var parsedColor = BlockPropertyParser.parseMapColor(builder.getMapColor());
             if (parsedColor != null) {
                 props.mapColor(parsedColor);
             }
@@ -179,7 +182,7 @@ final class BlockPropertyFactory {
         if (builder.getPushReaction() == null) {
             return;
         }
-        var reaction = com.luatweaker.common.content.BlockPropertyParser.parsePushReaction(builder.getPushReaction());
+        var reaction = BlockPropertyParser.parsePushReaction(builder.getPushReaction());
         if (reaction != null) {
             props.pushReaction(reaction);
         }
@@ -189,7 +192,7 @@ final class BlockPropertyFactory {
         if (builder.getOffsetType() == null) {
             return;
         }
-        var offset = com.luatweaker.common.content.BlockPropertyParser.parseOffsetType(builder.getOffsetType());
+        var offset = BlockPropertyParser.parseOffsetType(builder.getOffsetType());
         if (offset != null) {
             props.offsetType(offset);
         }
@@ -217,7 +220,7 @@ final class BlockPropertyFactory {
         }
         SoundType resolved = SOUND_TYPES.get(name.toUpperCase(Locale.ROOT));
         if (resolved == null) {
-            com.luatweaker.api.log.LuaTweakerLog.get().warn(com.luatweaker.api.log.LogStage.SYSTEM,
+            LuaTweakerLog.get().warn(LogStage.SYSTEM,
                     "Unknown block soundType '" + name + "': falling back to STONE.");
             return SoundType.STONE;
         }

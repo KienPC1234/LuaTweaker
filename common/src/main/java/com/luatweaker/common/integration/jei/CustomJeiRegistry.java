@@ -19,7 +19,32 @@ import java.util.concurrent.locks.ReentrantLock;
  */
 public final class CustomJeiRegistry {
 
-    public record JeiSlotSpec(int x, int y, boolean isInput) {}
+    public record JeiSlotSpec(
+            int x,
+            int y,
+            boolean isInput,
+            String role,
+            String background,
+            String name,
+            String tooltip
+    ) {
+        public JeiSlotSpec(int x, int y, boolean isInput) {
+            this(x, y, isInput, isInput ? "INPUT" : "OUTPUT", isInput ? "standard" : "output", "", "");
+        }
+    }
+
+    public record CategoryDisplayOptions(
+            int bgU,
+            int bgV,
+            int texWidth,
+            int texHeight,
+            int arrowDuration,
+            int flameDuration,
+            boolean showMetaText
+    ) {
+        public static final CategoryDisplayOptions DEFAULTS =
+                new CategoryDisplayOptions(0, 0, 256, 256, 40, 300, true);
+    }
 
     public record CustomCategorySpec(
             ResourceLocation uid,
@@ -33,16 +58,63 @@ public final class CustomJeiRegistry {
             int arrowX,
             int arrowY,
             int flameX,
-            int flameY
-    ) {}
+            int flameY,
+            CategoryDisplayOptions display
+    ) {
+        public int bgU() { return display.bgU(); }
+        public int bgV() { return display.bgV(); }
+        public int texWidth() { return display.texWidth(); }
+        public int texHeight() { return display.texHeight(); }
+        public int arrowDuration() { return display.arrowDuration(); }
+        public int flameDuration() { return display.flameDuration(); }
+        public boolean showMetaText() { return display.showMetaText(); }
+    }
+
+    public record JeiIngredientSpec(String target, boolean isTag, int count, double chance) {
+        public JeiIngredientSpec(String target, boolean isTag, int count) {
+            this(target, isTag, count, 1.0);
+        }
+    }
 
     public record CustomRecipeEntry(
             ResourceLocation categoryUid,
             List<ItemStack> inputs,
             List<ItemStack> outputs,
             float xp,
-            int cookTime
-    ) {}
+            int cookTime,
+            List<List<ItemStack>> inputAlternatives,
+            List<Double> outputChances,
+            int energy,
+            List<String> extraTooltips,
+            List<JeiIngredientSpec> rawInputs,
+            List<JeiIngredientSpec> rawOutputs
+    ) {
+        public CustomRecipeEntry(
+                ResourceLocation categoryUid,
+                List<ItemStack> inputs,
+                List<ItemStack> outputs,
+                float xp,
+                int cookTime
+        ) {
+            this(categoryUid, inputs, outputs, xp, cookTime, List.of(), List.of(), 0, List.of(),
+                    List.of(), List.of());
+        }
+
+        public CustomRecipeEntry(
+                ResourceLocation categoryUid,
+                List<ItemStack> inputs,
+                List<ItemStack> outputs,
+                float xp,
+                int cookTime,
+                List<List<ItemStack>> inputAlternatives,
+                List<Double> outputChances,
+                int energy,
+                List<String> extraTooltips
+        ) {
+            this(categoryUid, inputs, outputs, xp, cookTime, inputAlternatives, outputChances,
+                    energy, extraTooltips, List.of(), List.of());
+        }
+    }
 
     /**
      * Insertion-ordered on purpose: {@link #getCategories()} is iterated to register JEI

@@ -4,6 +4,7 @@ import com.luatweaker.api.annotation.LuaDoc;
 import com.luatweaker.api.doc.LuaDocFragments;
 
 import java.util.List;
+import java.util.function.BiConsumer;
 
 @LuaDoc(description = "Service for dynamically registering key bindings in Minecraft Controls menu.")
 public interface IKeyBindService {
@@ -54,9 +55,9 @@ public interface IKeyBindService {
     )
     void triggerKeyBindRelease(String id, String payload);
 
-    void setKeyBindListener(java.util.function.BiConsumer<String, String> listener);
+    void setKeyBindListener(BiConsumer<String, String> listener);
 
-    void setKeyBindReleaseListener(java.util.function.BiConsumer<String, String> listener);
+    void setKeyBindReleaseListener(BiConsumer<String, String> listener);
 
     /**
      * Monotonically incrementing version bumped on each keybind registration so

@@ -1,5 +1,6 @@
 package com.luatweaker.client;
 
+import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -105,7 +106,7 @@ class ShaderProgramUniformJsonTest extends ShaderTestFixture {
                 }
                 """);
 
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
+        Assertions.assertThrows(IllegalArgumentException.class,
                 () -> service.registerGlslPass("multiline_sampler", """
                         uniform
                         sampler2D ExtraSampler;

@@ -9,6 +9,8 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.util.Arrays;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -46,7 +48,7 @@ class NetworkBatchTest {
         assertEquals(2, network.payloads.size(), "one frame per target player");
         assertEquals(network.payloads.get(0).channel(), network.payloads.get(1).channel(),
                 "both frames share the event channel");
-        assertTrue(java.util.Arrays.equals(network.payloads.get(0).data(), network.payloads.get(1).data()),
+        assertTrue(Arrays.equals(network.payloads.get(0).data(), network.payloads.get(1).data()),
                 "batch fan-out sends identical bytes (single encode)");
     }
 

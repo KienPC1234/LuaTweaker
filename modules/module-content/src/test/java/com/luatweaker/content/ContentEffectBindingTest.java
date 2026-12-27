@@ -3,6 +3,7 @@ package com.luatweaker.content;
 import com.luatweaker.api.content.MobEffectDefinition;
 import com.luatweaker.api.content.PotionDefinition;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -91,7 +92,7 @@ class ContentEffectBindingTest extends ContentFixture {
                 """, "MobEffectCustomProps");
 
         MobEffectDefinition def = EffectRegistry.getMobEffects().get("mymod:frost_aura");
-        org.junit.jupiter.api.Assertions.assertAll("custom props",
+        Assertions.assertAll("custom props",
                 () -> assertEquals("BENEFICIAL", def.category(), "category must be BENEFICIAL"),
                 () -> assertEquals("mymod:textures/mob_effect/frost.png", def.texture(), "texture must be preserved"),
                 () -> assertEquals("Frost Aura", def.displayName(), "displayName must be preserved"),

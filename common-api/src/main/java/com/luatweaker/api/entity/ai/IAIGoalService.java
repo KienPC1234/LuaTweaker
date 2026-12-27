@@ -1,11 +1,14 @@
 package com.luatweaker.api.entity.ai;
 
+import com.luatweaker.api.annotation.LuaDefault;
 import com.luatweaker.api.annotation.LuaDoc;
 import com.luatweaker.api.doc.LuaDocFragments;
-import com.luatweaker.api.annotation.LuaDefault;
 import com.luatweaker.api.entity.IEntity;
 import com.luatweaker.api.vm.ILuaTable;
 import org.jetbrains.annotations.NotNull;
+
+import java.util.List;
+import java.util.Map;
 
 @LuaDoc(description = "Service for managing custom Entity AI Goals from Lua.")
 public interface IAIGoalService {
@@ -67,7 +70,7 @@ public interface IAIGoalService {
         params = {LuaDocFragments.Common.ENTITY_TABLE},
         returnType = "table"
     )
-    default java.util.@NotNull List<java.util.Map<String, Object>> listGoals(@NotNull IEntity entity) {
-        return java.util.List.of();
+    default @NotNull List<Map<String, Object>> listGoals(@NotNull IEntity entity) {
+        return List.of();
     }
 }

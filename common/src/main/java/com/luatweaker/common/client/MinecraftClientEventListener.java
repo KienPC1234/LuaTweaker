@@ -7,16 +7,22 @@ import com.luatweaker.api.pal.Platform;
 import com.luatweaker.api.vm.ILuaEngine;
 import com.luatweaker.client.ClientScreenFlash;
 import com.luatweaker.client.ClientServiceImpl;
+import com.luatweaker.client.TweenServiceImpl;
 import com.luatweaker.common.LuaTweakerCommon;
-import com.luatweaker.core.signal.LuaSignalDispatcher;
+import com.luatweaker.common.runservice.RunServiceDispatcher;
+import com.luatweaker.common.runservice.ServerTickClock;
 import com.luatweaker.core.service.LuaServiceRegistry;
+import com.luatweaker.core.signal.LuaSignalDispatcher;
+import com.luatweaker.tasks.TaskPumpPolicy;
+import dev.architectury.event.EventResult;
 import dev.architectury.event.events.client.ClientGuiEvent;
 import dev.architectury.event.events.client.ClientRawInputEvent;
 import dev.architectury.event.events.client.ClientTickEvent;
-import dev.architectury.event.events.common.InteractionEvent;
+import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.world.InteractionHand;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import org.jetbrains.annotations.NotNull;
 
 import static org.lwjgl.glfw.GLFW.GLFW_PRESS;
@@ -29,26 +35,33 @@ public final class MinecraftClientEventListener {
     public static void init() {
         ClientTickEvent.CLIENT_POST.register(client -> onClientTick());
         ClientGuiEvent.RENDER_HUD.register(MinecraftClientEventListener::onRenderHud);
+        ClientGuiEvent.RENDER_POST.register((screen, guiGraphics, mouseX, mouseY, deltaTracker) -> {
+            if (screen instanceof AbstractContainerScreen<?>) {
+                renderContainerScreenPost(guiGraphics, mouseX, mouseY);
+            }
+        });
         ClientRawInputEvent.KEY_PRESSED.register((client, keyCode, scanCode, action, modifiers) -> {
             onInputKey(keyCode, action, modifiers);
-            return dev.architectury.event.EventResult.pass();
+            return EventResult.pass();
         });
         ClientRawInputEvent.MOUSE_CLICKED_PRE.register((client, button, action, mods) -> {
             onMouseButton(button, action, mods);
-            return dev.architectury.event.EventResult.pass();
+            return EventResult.pass();
         });
-        InteractionEvent.CLIENT_LEFT_CLICK_AIR.register((player, hand) -> {
-            if (hand == InteractionHand.MAIN_HAND && player != null) {
-                net.minecraft.world.item.ItemStack held = player.getMainHandItem();
-                if (!held.isEmpty()
-                        && com.luatweaker.common.content.registrar.ItemRegistrar.BUILDER_BY_ITEM.containsKey(held.getItem())
-                        && Platform.isInitialized()) {
-                    Platform.getNetwork().sendPayloadPacketToServer(
-                            com.luatweaker.common.network.CommonNetworkHandler.ITEM_SWING_CHANNEL, "");
-                }
-            }
-        });
+        ClientItemSwingListener.register();
         ClientExtraEventForwarder.init();
+    }
+
+    private static void renderContainerScreenPost(GuiGraphics guiGraphics, int mouseX, int mouseY) {
+        ILuaEngine engine = LuaTweakerCommon.getActiveEngine();
+        if (engine == null) {
+            return;
+        }
+        runImGuiFrame(engine, guiGraphics);
+        IPlatformClient client = Platform.getClientOrNull();
+        if (client instanceof MinecraftClientPlatform platform) {
+            platform.drawCarriedItemOverlay(guiGraphics, mouseX, mouseY);
+        }
     }
 
     public static void onClientTick() {
@@ -57,17 +70,17 @@ public final class MinecraftClientEventListener {
             return;
         }
         // TweenService.Play registers tweens; they only advance when ticked on the client.
-        com.luatweaker.client.TweenServiceImpl.tickAll(
-                com.luatweaker.common.runservice.ServerTickClock.NOMINAL_DELTA_SECONDS);
+        TweenServiceImpl.tickAll(
+                ServerTickClock.NOMINAL_DELTA_SECONDS);
         boolean hasLocalServer = Platform.isInitialized() && Platform.getContent().hasLocalServer();
-        if (!com.luatweaker.tasks.TaskPumpPolicy.pumpFromClientTick(hasLocalServer)) {
+        if (!TaskPumpPolicy.pumpFromClientTick(hasLocalServer)) {
             return;
         }
         LuaTweakerCommon.tickActiveEngineTasks();
-        com.luatweaker.common.runservice.RunServiceDispatcher.fire(
-                engine, "Stepped", com.luatweaker.common.runservice.ServerTickClock.NOMINAL_DELTA_SECONDS);
-        com.luatweaker.common.runservice.RunServiceDispatcher.fire(
-                engine, "Heartbeat", com.luatweaker.common.runservice.ServerTickClock.NOMINAL_DELTA_SECONDS);
+        RunServiceDispatcher.fire(
+                engine, "Stepped", ServerTickClock.NOMINAL_DELTA_SECONDS);
+        RunServiceDispatcher.fire(
+                engine, "Heartbeat", ServerTickClock.NOMINAL_DELTA_SECONDS);
     }
 
     public static void onInputKey(int keyCode, int action, int modifiers) {
@@ -126,7 +139,7 @@ public final class MinecraftClientEventListener {
         }
     }
 
-    public static void onRenderHud(@NotNull GuiGraphics guiGraphics, net.minecraft.client.DeltaTracker deltaTracker) {
+    public static void onRenderHud(@NotNull GuiGraphics guiGraphics, DeltaTracker deltaTracker) {
         float deltaTicks = deltaTracker.getGameTimeDeltaPartialTick(false);
         ILuaEngine engine = LuaTweakerCommon.getActiveEngine();
         if (engine == null) {
@@ -145,7 +158,8 @@ public final class MinecraftClientEventListener {
             MinecraftGuiService.clearGraphics();
         }
         drawScreenFlash(guiGraphics);
-        if (!(Minecraft.getInstance().screen instanceof com.luatweaker.common.client.gui.imgui.ImGuiOverlayScreen)) {
+        Screen activeScreen = Minecraft.getInstance().screen;
+        if (activeScreen == null) {
             runImGuiFrame(engine, guiGraphics);
         }
     }

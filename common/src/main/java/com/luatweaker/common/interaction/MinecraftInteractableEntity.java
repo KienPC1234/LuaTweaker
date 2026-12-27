@@ -2,7 +2,15 @@ package com.luatweaker.common.interaction;
 
 import com.luatweaker.api.interaction.IInteractableEntity;
 import com.luatweaker.common.entity.MinecraftEntityWrapper;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket;
+import net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.NotNull;
 
 /**
@@ -42,36 +50,36 @@ public class MinecraftInteractableEntity extends MinecraftEntityWrapper implemen
 
     @Override
     public void SendMessage(@NotNull String message) {
-        if (entity instanceof net.minecraft.server.level.ServerPlayer player) {
-            player.sendSystemMessage(net.minecraft.network.chat.Component.literal(message));
+        if (entity instanceof ServerPlayer player) {
+            player.sendSystemMessage(Component.literal(message));
         }
     }
 
     @Override
     public void SendTitle(@NotNull String title, @NotNull String subtitle) {
-        if (entity instanceof net.minecraft.server.level.ServerPlayer player) {
-            player.connection.send(new net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket(net.minecraft.network.chat.Component.literal(title)));
-            player.connection.send(new net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket(net.minecraft.network.chat.Component.literal(subtitle)));
+        if (entity instanceof ServerPlayer player) {
+            player.connection.send(new ClientboundSetTitleTextPacket(Component.literal(title)));
+            player.connection.send(new ClientboundSetSubtitleTextPacket(Component.literal(subtitle)));
         }
     }
 
     @Override
     public void SendOverlayMessage(@NotNull String message) {
-        if (entity instanceof net.minecraft.server.level.ServerPlayer player) {
-            player.displayClientMessage(net.minecraft.network.chat.Component.literal(message), true);
+        if (entity instanceof ServerPlayer player) {
+            player.displayClientMessage(Component.literal(message), true);
         }
     }
 
     @Override
     public boolean GiveItem(@NotNull String itemId, int count) {
-        if (entity instanceof net.minecraft.server.level.ServerPlayer player) {
-            net.minecraft.resources.ResourceLocation rl = net.minecraft.resources.ResourceLocation.tryParse(itemId);
+        if (entity instanceof ServerPlayer player) {
+            ResourceLocation rl = ResourceLocation.tryParse(itemId);
             if (rl == null) {
                 return false;
             }
-            net.minecraft.world.item.Item item = net.minecraft.core.registries.BuiltInRegistries.ITEM.get(rl);
+            Item item = BuiltInRegistries.ITEM.get(rl);
             if (item != null) {
-                return player.getInventory().add(new net.minecraft.world.item.ItemStack(item, count));
+                return player.getInventory().add(new ItemStack(item, count));
             }
         }
         return false;

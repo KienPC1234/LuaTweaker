@@ -5,6 +5,8 @@ import com.luatweaker.api.log.LogStage;
 import com.luatweaker.api.log.LuaTweakerLog;
 import com.luatweaker.api.pal.IPlatformClient;
 import com.luatweaker.api.pal.Platform;
+import com.luatweaker.api.vm.ILuaTable;
+import org.jetbrains.annotations.Nullable;
 
 
 public class ClientEffectsServiceImpl implements IClientEffectsService {
@@ -36,7 +38,7 @@ public class ClientEffectsServiceImpl implements IClientEffectsService {
     @Override
     public void spawnParticleOptions(String particleId, double x, double y, double z,
                                      double vx, double vy, double vz,
-                                     @org.jetbrains.annotations.Nullable com.luatweaker.api.vm.ILuaTable options,
+                                     @Nullable ILuaTable options,
                                      boolean force) {
         IPlatformClient client = Platform.getClientOrNull();
         if (client == null) {

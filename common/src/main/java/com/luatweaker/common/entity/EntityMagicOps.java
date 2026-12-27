@@ -10,6 +10,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -25,13 +26,16 @@ final class EntityMagicOps {
 
     private static final String LOG_PREFIX = "[Entity] ";
 
+    private static final String DEFAULT_ATTRIBUTE_NAMESPACE = ResourceLocation.DEFAULT_NAMESPACE;
+    private static final String DEFAULT_MODIFIER_NAMESPACE = "luatweaker";
+
     private EntityMagicOps() {}
 
     static @Nullable AttributeInstance attributeInstance(@Nullable Entity entity, @Nullable String attributeId) {
         if (!(entity instanceof LivingEntity living) || attributeId == null || attributeId.isBlank()) {
             return null;
         }
-        ResourceLocation rl = parseId(attributeId);
+        ResourceLocation rl = parseId(attributeId, DEFAULT_ATTRIBUTE_NAMESPACE);
         if (rl == null) {
             LuaTweakerLog.get().warn(LogStage.SYSTEM,
                     LOG_PREFIX + "Invalid attribute id '" + attributeId + "'");
@@ -57,7 +61,7 @@ final class EntityMagicOps {
         if (instance == null) {
             return false;
         }
-        ResourceLocation rl = parseId(modifierId);
+        ResourceLocation rl = parseId(modifierId, DEFAULT_MODIFIER_NAMESPACE);
         if (rl == null) {
             LuaTweakerLog.get().warn(LogStage.SYSTEM,
                     LOG_PREFIX + "addAttributeModifier ignored: invalid modifier id '" + modifierId + "'");
@@ -80,7 +84,7 @@ final class EntityMagicOps {
         if (instance == null) {
             return false;
         }
-        ResourceLocation rl = parseId(modifierId);
+        ResourceLocation rl = parseId(modifierId, DEFAULT_MODIFIER_NAMESPACE);
         if (rl == null) {
             LuaTweakerLog.get().warn(LogStage.SYSTEM,
                     LOG_PREFIX + "removeAttributeModifier ignored: invalid modifier id '" + modifierId + "'");
@@ -95,7 +99,7 @@ final class EntityMagicOps {
         if (instance == null) {
             return false;
         }
-        ResourceLocation rl = parseId(modifierId);
+        ResourceLocation rl = parseId(modifierId, DEFAULT_MODIFIER_NAMESPACE);
         return rl != null && instance.hasModifier(rl);
     }
 
@@ -162,14 +166,14 @@ final class EntityMagicOps {
         setTarget(entity, null);
     }
 
-    private static @Nullable ResourceLocation parseId(@Nullable String rawId) {
+    static @Nullable ResourceLocation parseId(@Nullable String rawId, @NotNull String defaultNamespace) {
         if (rawId == null || rawId.isBlank()) {
             return null;
         }
         String trimmed = rawId.trim();
         return trimmed.contains(":")
                 ? ResourceLocation.tryParse(trimmed)
-                : ResourceLocation.tryParse(ResourceLocation.DEFAULT_NAMESPACE + ":" + trimmed);
+                : ResourceLocation.tryParse(defaultNamespace + ":" + trimmed);
     }
 
     private static @Nullable AttributeModifier.Operation parseOperation(@Nullable String operation) {

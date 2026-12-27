@@ -1,5 +1,6 @@
 package com.luatweaker.common.interaction;
 
+import com.luatweaker.common.CommonServerHolder;
 import net.minecraft.core.Holder;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.registries.Registries;
@@ -14,6 +15,7 @@ import net.minecraft.world.item.enchantment.ItemEnchantments;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
@@ -35,7 +37,7 @@ final class ItemEnchantmentOps {
             return Map.of();
         }
         ItemEnchantments enchantments = EnchantmentHelper.getEnchantmentsForCrafting(stack);
-        var result = new java.util.LinkedHashMap<String, Integer>();
+        var result = new LinkedHashMap<String, Integer>();
         for (Holder<Enchantment> holder : enchantments.keySet()) {
             String id = holder.unwrapKey()
                     .map(key -> key.location().toString())
@@ -101,7 +103,7 @@ final class ItemEnchantmentOps {
         if (owner instanceof Player player && player.level() != null) {
             return player.level().registryAccess();
         }
-        MinecraftServer server = com.luatweaker.common.CommonServerHolder.get();
+        MinecraftServer server = CommonServerHolder.get();
         if (server != null) {
             return server.registryAccess();
         }

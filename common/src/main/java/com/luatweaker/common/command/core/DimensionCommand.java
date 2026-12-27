@@ -2,11 +2,12 @@ package com.luatweaker.common.command.core;
 
 import com.luatweaker.api.command.ICommandSender;
 import com.luatweaker.api.command.ILuaTweakerCommand;
+import com.luatweaker.api.pal.Platform;
 import com.luatweaker.common.CommonServerHolder;
+import com.luatweaker.common.command.MinecraftCommandSender;
 import com.luatweaker.dimension.DimensionBenchmark;
 import com.luatweaker.dimension.DimensionConfig;
 import com.luatweaker.dimension.DimensionServiceImpl;
-import com.luatweaker.common.command.MinecraftCommandSender;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import org.jetbrains.annotations.NotNull;
@@ -161,7 +162,7 @@ public class DimensionCommand implements ILuaTweakerCommand {
             return 0;
         }
         try {
-            boolean teleported = com.luatweaker.api.pal.Platform.getDimension()
+            boolean teleported = Platform.getDimension()
                     .teleportToDimension(player, dimensionId);
             if (!teleported) {
                 sender.sendError("Could not teleport to dimension '" + dimensionId

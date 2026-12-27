@@ -1,16 +1,21 @@
 package com.luatweaker.network;
 
+import com.luatweaker.api.entity.IPlayer;
 import com.luatweaker.api.log.LogStage;
 import com.luatweaker.api.log.LuaTweakerLog;
 import com.luatweaker.api.network.IRocketNetworkService;
+import com.luatweaker.api.pal.Platform;
 import com.luatweaker.api.vm.ILuaEngine;
 import com.luatweaker.api.vm.ILuaTable;
 import com.luatweaker.api.vm.ILuaValue;
+import com.luatweaker.core.mod.LuaModContext;
+import com.luatweaker.entities.EntitiesLuaBinding;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Owns the RemoteEvent/RemoteFunction registries: lookup, creation from the
@@ -29,7 +34,7 @@ final class RemoteRegistry {
      * can claim anything), exact for same-VM audit: tells the admin which mod
      * owns a channel in /lt doctor and the logs.
      */
-    private final Map<String, String> channelOwners = new java.util.concurrent.ConcurrentHashMap<>();
+    private final Map<String, String> channelOwners = new ConcurrentHashMap<>();
     /**
      * Channel names that refuse inbound client traffic. A push-only channel
      * (server fires, client only listens) should block inbound so forged client
@@ -79,7 +84,7 @@ final class RemoteRegistry {
 
     /** First registrant wins; later mods sharing the name keep the original owner for audit. */
     private void recordOwner(String channelName) {
-        String loadingMod = com.luatweaker.core.mod.LuaModContext.currentLoadingMod();
+        String loadingMod = LuaModContext.currentLoadingMod();
         String owner = loadingMod == null || loadingMod.isBlank() ? RUNTIME_OWNER : loadingMod;
         String previous = channelOwners.putIfAbsent(channelName, owner);
         LuaTweakerLog.get().debug(LogStage.SYSTEM,
@@ -122,14 +127,14 @@ final class RemoteRegistry {
     }
 
     static @Nullable ILuaValue resolvePlayerTable(ILuaEngine engine, String playerUuid) {
-        if (!com.luatweaker.api.pal.Platform.isInitialized()) {
+        if (!Platform.isInitialized()) {
             return null;
         }
-        com.luatweaker.api.entity.IPlayer player =
-                com.luatweaker.api.pal.Platform.getEntity().getPlayer(playerUuid);
+        IPlayer player =
+                Platform.getEntity().getPlayer(playerUuid);
         if (player == null) {
             return null;
         }
-        return com.luatweaker.entities.EntitiesLuaBinding.createPlayerLuaTable(engine, player);
+        return EntitiesLuaBinding.createPlayerLuaTable(engine, player);
     }
 }

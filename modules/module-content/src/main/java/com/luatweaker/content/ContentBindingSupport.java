@@ -1,12 +1,22 @@
 package com.luatweaker.content;
 
 import com.luatweaker.api.content.IDatapackService;
+import com.luatweaker.api.entity.IEntity;
+import com.luatweaker.api.entity.IPlayer;
+import com.luatweaker.api.interaction.IInteractableItem;
 import com.luatweaker.api.log.LogStage;
 import com.luatweaker.api.log.LuaTweakerLog;
 import com.luatweaker.api.vm.ILuaEngine;
 import com.luatweaker.api.vm.ILuaFunction;
 import com.luatweaker.api.vm.ILuaTable;
 import com.luatweaker.api.vm.ILuaValue;
+import com.luatweaker.core.bind.LuaBinder;
+import com.luatweaker.entities.EntitiesLuaBinding;
+import com.luatweaker.interaction.InteractionLuaBinding;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Consumer;
 
 /** Shared glue for the content binding collaborators: arg checks, method aliases, callbacks. */
 final class ContentBindingSupport {
@@ -49,30 +59,30 @@ final class ContentBindingSupport {
         }
     }
 
-    static void bindFirstString(ILuaValue[] args, java.util.function.Consumer<String> setter) {
-        int off = com.luatweaker.core.bind.LuaBinder.getOffset(args);
+    static void bindFirstString(ILuaValue[] args, Consumer<String> setter) {
+        int off = LuaBinder.getOffset(args);
         if (hasMinArgs(args, off, 1)) {
             setter.accept(args[off].asString());
         }
     }
 
     static ILuaValue wrapItemValue(ILuaEngine engine, Object itemStack) {
-        if (itemStack instanceof com.luatweaker.api.interaction.IInteractableItem item) {
-            return com.luatweaker.interaction.InteractionLuaBinding.wrapItem(engine, item);
+        if (itemStack instanceof IInteractableItem item) {
+            return InteractionLuaBinding.wrapItem(engine, item);
         }
         return engine.toLuaValue(itemStack);
     }
 
     static ILuaValue wrapActor(ILuaEngine engine, Object actor) {
-        if (actor instanceof com.luatweaker.api.entity.IPlayer player) {
-            return com.luatweaker.entities.EntitiesLuaBinding.createPlayerLuaTable(engine, player);
+        if (actor instanceof IPlayer player) {
+            return EntitiesLuaBinding.createPlayerLuaTable(engine, player);
         }
         return engine.toLuaValue(actor);
     }
 
     static ILuaValue wrapTargetEntity(ILuaEngine engine, Object target) {
-        if (target instanceof com.luatweaker.api.entity.IEntity entity) {
-            return com.luatweaker.entities.EntitiesLuaBinding.createEntityLuaTable(engine, entity);
+        if (target instanceof IEntity entity) {
+            return EntitiesLuaBinding.createEntityLuaTable(engine, entity);
         }
         return engine.toLuaValue(target);
     }
@@ -109,7 +119,7 @@ final class ContentBindingSupport {
         if (service == null) {
             return;
         }
-        java.util.List<String> list = new java.util.ArrayList<>();
+        List<String> list = new ArrayList<>();
         if (val instanceof ILuaTable tbl) {
             for (int i = 1; ; i++) {
                 ILuaValue entry = tbl.rawget(i);

@@ -2,6 +2,8 @@ package com.luatweaker.math;
 
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /** Pins the pure curve samplers behind the Lua {@code Curve} table. */
@@ -28,7 +30,7 @@ class CurvesTest {
 
     @Test
     void catmullRomWithTwoPointsIsLinear() {
-        assertEquals(0.5, Curves.catmullRom(0.5, java.util.List.of(
+        assertEquals(0.5, Curves.catmullRom(0.5, List.of(
                 new double[] { 0, 0, 0 }, new double[] { 1, 0, 0 }))[0],
                 1.0E-9, "two control points must interpolate linearly");
     }

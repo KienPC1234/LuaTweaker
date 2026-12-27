@@ -6,6 +6,8 @@ import com.luatweaker.api.vm.ILuaTable;
 import com.luatweaker.api.vm.ILuaValue;
 import org.jetbrains.annotations.NotNull;
 
+import java.util.List;
+
 @LuaDoc(description = "Rocket Network Service for managing client-server packet channels, RemoteEvents, and RemoteFunctions.")
 public interface IRocketNetworkService {
 
@@ -23,7 +25,7 @@ public interface IRocketNetworkService {
 
     @LuaDoc(description = "Fires a remote event from server to a player list (one encode, fan-out).",
             params = {LuaDocFragments.Network.CHANNEL_NAME, "playerUuids: table", LuaDocFragments.Network.ARGS_TABLE})
-    void FireClients(String channelName, java.util.@NotNull List<String> playerUuids, ILuaValue... args);
+    void FireClients(String channelName, @NotNull List<String> playerUuids, ILuaValue... args);
 
     @LuaDoc(description = "Fires a remote event from server to all players except one.",
             params = {LuaDocFragments.Network.CHANNEL_NAME, LuaDocFragments.Network.PLAYER_UUID, LuaDocFragments.Network.ARGS_TABLE})

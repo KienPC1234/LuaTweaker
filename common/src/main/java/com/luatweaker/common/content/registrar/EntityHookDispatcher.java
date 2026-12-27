@@ -3,11 +3,12 @@ package com.luatweaker.common.content.registrar;
 import com.luatweaker.api.content.IContentService;
 import com.luatweaker.api.content.IEntityBuilder;
 import com.luatweaker.api.entity.IEntity;
+import com.luatweaker.api.entity.IPlayer;
 import com.luatweaker.api.log.LogStage;
-import com.luatweaker.entities.EntityHookSanitizers;
 import com.luatweaker.common.entity.MinecraftEntityWrapper;
 import com.luatweaker.common.entity.MinecraftPlayerWrapper;
 import com.luatweaker.common.util.CallbackFirewall;
+import com.luatweaker.entities.EntityHookSanitizers;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
@@ -81,7 +82,7 @@ public final class EntityHookDispatcher {
         if (builder == null || builder.getOnInteractHandler() == null) {
             return false;
         }
-        com.luatweaker.api.entity.IPlayer playerWrapper = new MinecraftPlayerWrapper(player);
+        IPlayer playerWrapper = new MinecraftPlayerWrapper(player);
         return Boolean.TRUE.equals(CallbackFirewall.supply(() ->
                 builder.getOnInteractHandler().handle(new MinecraftEntityWrapper(target), playerWrapper),
                 false, LogStage.SYSTEM, () -> "Error executing entity onInteract hook for " + builder.getId()));

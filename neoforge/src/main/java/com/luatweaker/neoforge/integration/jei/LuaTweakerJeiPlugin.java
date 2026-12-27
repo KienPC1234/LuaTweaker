@@ -6,11 +6,15 @@ import mezz.jei.api.JeiPlugin;
 import mezz.jei.api.helpers.IGuiHelper;
 import mezz.jei.api.recipe.RecipeType;
 import mezz.jei.api.recipe.vanilla.IVanillaRecipeFactory;
+import mezz.jei.api.registration.IGuiHandlerRegistration;
 import mezz.jei.api.registration.IRecipeCatalystRegistration;
 import mezz.jei.api.registration.IRecipeCategoryRegistration;
 import mezz.jei.api.registration.IRecipeRegistration;
+import mezz.jei.api.runtime.IJeiRuntime;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 @JeiPlugin
@@ -38,6 +42,21 @@ public class LuaTweakerJeiPlugin implements IModPlugin {
         }
     }
 
+    @Override
+    public void registerGuiHandlers(IGuiHandlerRegistration registration) {
+        JeiPluginGuiBridge.registerGuiHandlers(registration);
+    }
+
+    @Override
+    public void onRuntimeAvailable(@NotNull IJeiRuntime jeiRuntime) {
+        JeiPluginGuiBridge.attachRuntime(jeiRuntime);
+    }
+
+    @Override
+    public void onRuntimeUnavailable() {
+        JeiPluginGuiBridge.detachRuntime();
+    }
+
     private static void registerCategoryCatalysts(IRecipeCatalystRegistration registration,
                                                   CustomJeiRegistry.CustomCategorySpec spec) {
         RecipeType<CustomJeiRegistry.CustomRecipeEntry> recipeType = RecipeType.create(
@@ -52,7 +71,7 @@ public class LuaTweakerJeiPlugin implements IModPlugin {
 
     @Nullable
     private static ItemStack catalystStack(String catalystId) {
-        net.minecraft.world.item.Item item = JeiItemStackResolver.resolveItem(catalystId);
+        Item item = JeiItemStackResolver.resolveItem(catalystId);
         return item != null ? new ItemStack(item) : null;
     }
 

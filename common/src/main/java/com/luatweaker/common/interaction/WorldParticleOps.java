@@ -2,9 +2,17 @@ package com.luatweaker.common.interaction;
 
 import com.luatweaker.api.particle.ParticleOptionsSpec;
 import com.luatweaker.api.particle.ParticleSpawn;
+import net.minecraft.core.particles.BlockParticleOption;
+import net.minecraft.core.particles.DustParticleOptions;
+import net.minecraft.core.particles.ItemParticleOption;
+import net.minecraft.core.particles.ParticleOptions;
+import net.minecraft.core.particles.ParticleType;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.NotNull;
+import org.joml.Vector3f;
 
 /** Particle spawn primitives, including option-bearing particle types (dust/block/item). */
 final class WorldParticleOps {
@@ -31,7 +39,7 @@ final class WorldParticleOps {
         var rl = ParticleIds.particle(particleId);
         var particleOpt = BuiltInRegistries.PARTICLE_TYPE.getOptional(rl);
         if (particleOpt.isPresent()
-                && particleOpt.get() instanceof net.minecraft.core.particles.ParticleOptions options) {
+                && particleOpt.get() instanceof ParticleOptions options) {
             send(level, options, spawn);
         }
     }
@@ -46,14 +54,14 @@ final class WorldParticleOps {
         send(level, createOptions(typeOpt.get(), spec, particleId), spawn);
     }
 
-    private static void send(ServerLevel level, net.minecraft.core.particles.ParticleOptions options,
+    private static void send(ServerLevel level, ParticleOptions options,
                              ParticleSpawn spawn) {
         level.sendParticles(options, spawn.x(), spawn.y(), spawn.z(),
                 Math.max(1, spawn.count()), spawn.vx(), spawn.vy(), spawn.vz(), spawn.speed());
     }
 
-    private static net.minecraft.core.particles.ParticleOptions createOptions(
-            net.minecraft.core.particles.ParticleType<?> type,
+    private static ParticleOptions createOptions(
+            ParticleType<?> type,
             ParticleOptionsSpec spec, String particleId) {
         if (spec.colorRgb() != null) {
             return dust(spec, particleId, type);
@@ -67,10 +75,10 @@ final class WorldParticleOps {
         throw new IllegalArgumentException(PARTICLE_QUOTE + particleId + "' has no option payload");
     }
 
-    private static net.minecraft.core.particles.ParticleOptions dust(
+    private static ParticleOptions dust(
             ParticleOptionsSpec spec, String particleId,
-            net.minecraft.core.particles.ParticleType<?> type) {
-        if (type != net.minecraft.core.particles.ParticleTypes.DUST) {
+            ParticleType<?> type) {
+        if (type != ParticleTypes.DUST) {
             throw new IllegalArgumentException(
                     PARTICLE_QUOTE + particleId + "' does not accept Color/Size options");
         }
@@ -79,35 +87,35 @@ final class WorldParticleOps {
         float g = ((rgb >> 8) & 0xFF) / 255.0F;
         float b = (rgb & 0xFF) / 255.0F;
         float scale = spec.scale() == null ? 1.0F : spec.scale().floatValue();
-        return new net.minecraft.core.particles.DustParticleOptions(
-                new org.joml.Vector3f(r, g, b), scale);
+        return new DustParticleOptions(
+                new Vector3f(r, g, b), scale);
     }
 
-    private static net.minecraft.core.particles.ParticleOptions block(
+    private static ParticleOptions block(
             ParticleOptionsSpec spec, String particleId,
-            net.minecraft.core.particles.ParticleType<?> type) {
+            ParticleType<?> type) {
         var block = BuiltInRegistries.BLOCK.getOptional(
                 ParticleIds.resource(spec.blockId(), "particle block"));
         if (block.isEmpty()) {
             throw new IllegalArgumentException("Unknown particle block: '" + spec.blockId() + "'");
         }
         var state = block.get().defaultBlockState();
-        if (type == net.minecraft.core.particles.ParticleTypes.BLOCK) {
-            return new net.minecraft.core.particles.BlockParticleOption(
-                    net.minecraft.core.particles.ParticleTypes.BLOCK, state);
+        if (type == ParticleTypes.BLOCK) {
+            return new BlockParticleOption(
+                    ParticleTypes.BLOCK, state);
         }
-        if (type == net.minecraft.core.particles.ParticleTypes.FALLING_DUST) {
-            return new net.minecraft.core.particles.BlockParticleOption(
-                    net.minecraft.core.particles.ParticleTypes.FALLING_DUST, state);
+        if (type == ParticleTypes.FALLING_DUST) {
+            return new BlockParticleOption(
+                    ParticleTypes.FALLING_DUST, state);
         }
         throw new IllegalArgumentException(
                 PARTICLE_QUOTE + particleId + "' does not accept a Block option");
     }
 
-    private static net.minecraft.core.particles.ParticleOptions item(
+    private static ParticleOptions item(
             ParticleOptionsSpec spec, String particleId,
-            net.minecraft.core.particles.ParticleType<?> type) {
-        if (type != net.minecraft.core.particles.ParticleTypes.ITEM) {
+            ParticleType<?> type) {
+        if (type != ParticleTypes.ITEM) {
             throw new IllegalArgumentException(
                     PARTICLE_QUOTE + particleId + "' does not accept an Item option");
         }
@@ -116,8 +124,8 @@ final class WorldParticleOps {
         if (item.isEmpty()) {
             throw new IllegalArgumentException("Unknown particle item: '" + spec.itemId() + "'");
         }
-        return new net.minecraft.core.particles.ItemParticleOption(
-                net.minecraft.core.particles.ParticleTypes.ITEM,
-                new net.minecraft.world.item.ItemStack(item.get()));
+        return new ItemParticleOption(
+                ParticleTypes.ITEM,
+                new ItemStack(item.get()));
     }
 }

@@ -2,12 +2,15 @@ package com.luatweaker.dimension;
 
 import com.luatweaker.api.dimension.IDimensionService;
 import com.luatweaker.api.entity.IEntity;
-import com.luatweaker.api.log.LuaTweakerLog;
 import com.luatweaker.api.log.LogStage;
+import com.luatweaker.api.log.LuaTweakerLog;
 import com.luatweaker.api.pal.Platform;
 import com.luatweaker.api.vm.ILuaEngine;
 import com.luatweaker.api.vm.ILuaTable;
 import com.luatweaker.api.vm.ILuaValue;
+import com.luatweaker.core.service.AppliedEventHelper;
+import com.luatweaker.core.service.LuaServiceRegistry;
+import com.luatweaker.noise.NoiseServiceImpl;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -16,6 +19,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.regex.Pattern;
 
 /**
  * Stores parsed dimension configs, Lua terrain/biome callbacks and portal
@@ -34,7 +38,7 @@ import java.util.concurrent.atomic.AtomicLong;
 public class DimensionServiceImpl implements IDimensionService {
 
     /** Minecraft resource-location charset: [a-z0-9_.-] for path, optional [a-z0-9_.-] namespace. */
-    private static final java.util.regex.Pattern RESOURCE_LOCATION = LuaTableValues.RESOURCE_LOCATION;
+    private static final Pattern RESOURCE_LOCATION = LuaTableValues.RESOURCE_LOCATION;
 
     private final ILuaEngine engine;
     private final DimensionColumnSampler columnSampler;
@@ -244,7 +248,7 @@ public class DimensionServiceImpl implements IDimensionService {
             return false;
         }
         teleportTo(player, target);
-        com.luatweaker.core.service.AppliedEventHelper.fire("PortalUsed", Map.of(
+        AppliedEventHelper.fire("PortalUsed", Map.of(
             PARAM_BLOCK_ID, blockId,
             "targetDimension", target,
             "playerName", player.getName()));
@@ -813,8 +817,8 @@ public class DimensionServiceImpl implements IDimensionService {
         if (config == null) {
             throw new IllegalStateException(DIMENSION_PREFIX + dimensionId + "' has a " + what + " but no config");
         }
-        Object noiseService = com.luatweaker.core.service.LuaServiceRegistry.get("NoiseServiceImpl");
-        if (!(noiseService instanceof com.luatweaker.noise.NoiseServiceImpl noise)) {
+        Object noiseService = LuaServiceRegistry.get("NoiseServiceImpl");
+        if (!(noiseService instanceof NoiseServiceImpl noise)) {
             throw new IllegalStateException("The " + what + " for '" + dimensionId
                     + "' needs the Noise module; NoiseServiceImpl is not registered");
         }

@@ -3,6 +3,8 @@ package com.luatweaker.api.interaction;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.List;
+
 public interface IInteractableItem extends IEnchantableItem, IGeoAnimatable {
     @NotNull
     String getId();
@@ -38,8 +40,8 @@ public interface IInteractableItem extends IEnchantableItem, IGeoAnimatable {
     default @Nullable Object getCustomData(@NotNull String key) { return null; }
     default void setCustomData(@NotNull String key, @Nullable Object value) {}
 
-    default @NotNull java.util.List<String> getLore() { return java.util.List.of(); }
-    default void setLore(@NotNull java.util.List<String> lore) {}
+    default @NotNull List<String> getLore() { return List.of(); }
+    default void setLore(@NotNull List<String> lore) {}
     default void addLore(@NotNull String line) {}
     default @NotNull String getRarity() { return "COMMON"; }
     default boolean hasGlint() { return false; }

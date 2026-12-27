@@ -2,6 +2,7 @@ package com.luatweaker.common.interaction;
 
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -17,7 +18,7 @@ class MinecraftInteractableItemEnchantTest {
     void emptyStackHasNoEnchantments() {
         MinecraftInteractableItem item = new MinecraftInteractableItem(ItemStack.EMPTY);
 
-        org.junit.jupiter.api.Assertions.assertAll(
+        Assertions.assertAll(
                 () -> assertTrue(item.getEnchantments().isEmpty(), "an empty stack must report no enchantments"),
                 () -> assertEquals(0, item.getEnchantmentLevel(SHARPNESS), "an empty stack must report level 0")
         );
@@ -28,7 +29,7 @@ class MinecraftInteractableItemEnchantTest {
         MinecraftInteractableItem item =
                 new MinecraftInteractableItem(new ItemStack(Items.DIAMOND_SWORD));
 
-        org.junit.jupiter.api.Assertions.assertAll(
+        Assertions.assertAll(
                 () -> assertThrows(IllegalArgumentException.class,
                         () -> item.applyEnchantment(SHARPNESS, 256),
                         "a level above the vanilla cap must fail loudly"),

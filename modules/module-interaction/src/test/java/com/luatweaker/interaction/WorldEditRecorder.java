@@ -1,6 +1,7 @@
 package com.luatweaker.interaction;
 
 import com.luatweaker.api.particle.ParticleOptionsSpec;
+import com.luatweaker.api.particle.ParticleSpawn;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -54,7 +55,7 @@ final class WorldEditRecorder implements MockPlatformInteraction {
 
     @Override
     public void spawnParticleOptions(String dimension, String particleId,
-                                     com.luatweaker.api.particle.ParticleSpawn spawn,
+                                     ParticleSpawn spawn,
                                      ParticleOptionsSpec options) {
         particleOptionCalls.add(new ParticleOptionsCall(dimension, particleId, spawn, options));
     }
@@ -86,7 +87,7 @@ final class WorldEditRecorder implements MockPlatformInteraction {
     }
 
     record ParticleOptionsCall(String dimension, String particleId,
-                               com.luatweaker.api.particle.ParticleSpawn spawn,
+                               ParticleSpawn spawn,
                                ParticleOptionsSpec options) {
     }
 

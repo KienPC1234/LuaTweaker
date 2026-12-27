@@ -2,10 +2,12 @@ package com.luatweaker.common.interaction;
 
 import com.luatweaker.api.log.LogStage;
 import com.luatweaker.api.log.LuaTweakerLog;
+import com.luatweaker.common.CommonServerHolder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
 import org.jetbrains.annotations.NotNull;
@@ -32,11 +34,11 @@ public final class ServerLevels {
     }
 
     public static @Nullable ServerLevel resolve(@Nullable String dimension) {
-        return resolveOn(com.luatweaker.common.CommonServerHolder.getServer(), dimension);
+        return resolveOn(CommonServerHolder.getServer(), dimension);
     }
 
     private static @Nullable ServerLevel resolveOn(
-            @Nullable net.minecraft.server.MinecraftServer server, @Nullable String dimension) {
+            @Nullable MinecraftServer server, @Nullable String dimension) {
         if (server == null) {
             return null;
         }

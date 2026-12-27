@@ -1,5 +1,7 @@
 package com.luatweaker.client;
 
+import com.luatweaker.api.pal.IPlatformContent;
+import com.luatweaker.api.pal.Platform;
 import com.luatweaker.api.vm.ILuaEngine;
 import com.luatweaker.api.vm.ILuaTable;
 import com.luatweaker.api.vm.ILuaValue;
@@ -53,8 +55,8 @@ final class ClientRunServiceBinding {
 
         /** True on a client process (integrated or remote); false on a dedicated server. */
         static boolean isClient() {
-            return com.luatweaker.api.pal.Platform.isInitialized()
-                    && com.luatweaker.api.pal.Platform.getContent().isClient();
+            return Platform.isInitialized()
+                    && Platform.getContent().isClient();
         }
 
         /**
@@ -62,12 +64,12 @@ final class ClientRunServiceBinding {
          * an integrated server. A client joined to a remote server reports false.
          */
         static boolean isServer() {
-            if (!com.luatweaker.api.pal.Platform.isInitialized()) {
+            if (!Platform.isInitialized()) {
                 // Engine-neutral test doubles keep the historical server-side defaults.
                 return true;
             }
-            com.luatweaker.api.pal.IPlatformContent content =
-                    com.luatweaker.api.pal.Platform.getContent();
+            IPlatformContent content =
+                    Platform.getContent();
             return content.isDedicatedServer() || content.hasLocalServer();
         }
     }

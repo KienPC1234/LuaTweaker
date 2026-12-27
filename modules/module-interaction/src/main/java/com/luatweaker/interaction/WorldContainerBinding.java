@@ -10,6 +10,9 @@ import com.luatweaker.api.vm.ILuaTable;
 import com.luatweaker.api.vm.ILuaValue;
 import com.luatweaker.core.bind.LuaBinder;
 
+import java.util.List;
+import java.util.Map;
+
 /**
  * Lua-facing container handle for {@code World:GetContainer(pos)}.
  * Exposes slot reads, extraction and insertion through the same block
@@ -62,7 +65,7 @@ final class WorldContainerBinding {
         int off = LuaBinder.getOffset(args);
         String side = InteractionBindingSupport.hasMinArgs(args, off, 1) && args[off].isString()
                 ? args[off].asString() : null;
-        java.util.List<java.util.Map<String, Object>> slots = block.getItemSlots(side);
+        List<Map<String, Object>> slots = block.getItemSlots(side);
         return slots != null ? InteractionLuaBinding.wrapValue(engine, slots) : engine.nilValue();
     }
 
@@ -73,7 +76,7 @@ final class WorldContainerBinding {
         }
         int slot = args[off].asInt();
         int count = InteractionBindingSupport.hasMinArgs(args, off, 2) ? args[off + 1].asInt() : 1;
-        java.util.Map<String, Object> result = block.extractItem(slot, count, null);
+        Map<String, Object> result = block.extractItem(slot, count, null);
         return result != null ? InteractionLuaBinding.wrapValue(engine, result) : engine.nilValue();
     }
 

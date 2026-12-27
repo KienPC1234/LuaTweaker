@@ -2,10 +2,14 @@ package com.luatweaker.interaction;
 
 import com.luatweaker.api.entity.IEntity;
 import com.luatweaker.api.interaction.*;
+import com.luatweaker.api.spatial.RaycastResult;
 import com.luatweaker.api.vm.*;
+import com.luatweaker.core.bind.LuaBinder;
 import com.luatweaker.entities.EntitiesLuaBinding;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+
+import java.util.Map;
 
 public final class InteractionLuaBinding {
 
@@ -17,9 +21,9 @@ public final class InteractionLuaBinding {
 
         // One Lua shape for every raycast source: World:Raycast and IEntity:Raycast both
         // return this table (the raw record would otherwise arrive as opaque userdata).
-        com.luatweaker.core.bind.LuaBinder.registerReturnConverter(
-                com.luatweaker.api.spatial.RaycastResult.class,
-                (returnEngine, value) -> value instanceof com.luatweaker.api.spatial.RaycastResult result
+        LuaBinder.registerReturnConverter(
+                RaycastResult.class,
+                (returnEngine, value) -> value instanceof RaycastResult result
                         ? WorldRaycastBinding.wrapRaycastResult(returnEngine, service, null, result)
                         : returnEngine.nilValue());
 
@@ -75,7 +79,7 @@ public final class InteractionLuaBinding {
         final ILuaValue finalAttrSignal = attrSignal;
 
         ILuaTable meta = engine.createTable();
-        ILuaTable methods = com.luatweaker.core.bind.LuaBinder.bindTable(engine, block, IInteractableBlock.class);
+        ILuaTable methods = LuaBinder.bindTable(engine, block, IInteractableBlock.class);
 
         BlockTableBinding.bindBlockCore(methods, engine, block, finalAttrSignal);
         BlockTableBinding.bindBlockGeo(methods, engine, block);
@@ -104,7 +108,7 @@ public final class InteractionLuaBinding {
         final ILuaValue finalAttrSignal = attrSignal;
 
         ILuaTable meta = engine.createTable();
-        ILuaTable methods = com.luatweaker.core.bind.LuaBinder.bindTable(engine, item, IInteractableItem.class);
+        ILuaTable methods = LuaBinder.bindTable(engine, item, IInteractableItem.class);
 
         ItemTableBinding.bindItemCore(methods, engine, item, finalAttrSignal);
         ItemTableBinding.bindItemData(methods, engine, item);
@@ -138,7 +142,7 @@ public final class InteractionLuaBinding {
 
     /** Recursively converts a Lua table/value to a Java Map (NbtCodec shape). */
     @NotNull
-    public static java.util.Map<String, Object> toJavaMap(@NotNull ILuaTable table) {
+    public static Map<String, Object> toJavaMap(@NotNull ILuaTable table) {
         return InteractionConvert.toJavaMap(table);
     }
 }

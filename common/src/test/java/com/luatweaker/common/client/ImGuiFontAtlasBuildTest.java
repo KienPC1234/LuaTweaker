@@ -1,6 +1,7 @@
 package com.luatweaker.common.client;
 
 import imgui.ImFontAtlas;
+import imgui.ImFontConfig;
 import imgui.ImGui;
 import imgui.ImGuiIO;
 import org.junit.jupiter.api.Test;
@@ -66,7 +67,7 @@ class ImGuiFontAtlasBuildTest {
         try {
             ImGuiIO io = ImGui.getIO();
             ImFontAtlas fonts = io.getFonts();
-            fonts.addFontFromMemoryTTF(bytes, ImGuiFontLoader.FONT_SIZE_PX, new imgui.ImFontConfig(),
+            fonts.addFontFromMemoryTTF(bytes, ImGuiFontLoader.FONT_SIZE_PX, new ImFontConfig(),
                     fonts.getGlyphRangesVietnamese());
 
             assertTrue(fonts.build(),
@@ -85,7 +86,7 @@ class ImGuiFontAtlasBuildTest {
         try {
             ImGuiIO io = ImGui.getIO();
             ImFontAtlas fonts = io.getFonts();
-            fonts.addFontFromMemoryTTF(bytes, ImGuiFontLoader.FONT_SIZE_PX, new imgui.ImFontConfig(),
+            fonts.addFontFromMemoryTTF(bytes, ImGuiFontLoader.FONT_SIZE_PX, new ImFontConfig(),
                     fonts.getGlyphRangesVietnamese());
             fonts.build();
 

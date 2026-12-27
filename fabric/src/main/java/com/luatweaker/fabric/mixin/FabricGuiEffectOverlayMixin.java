@@ -2,6 +2,7 @@ package com.luatweaker.fabric.mixin;
 
 import com.google.common.collect.Ordering;
 import com.luatweaker.common.content.registrar.MobEffectRegistrar;
+import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.GuiGraphics;
@@ -17,6 +18,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Objects;
 
 /** Draws custom Lua effect icon textures over the vanilla HUD effect icons on Fabric. */
 @Mixin(Gui.class)
@@ -37,10 +39,10 @@ public class FabricGuiEffectOverlayMixin {
 
     @Inject(method = "renderEffects(Lnet/minecraft/client/gui/GuiGraphics;Lnet/minecraft/client/DeltaTracker;)V",
             at = @At("RETURN"))
-    void customEffectIcons(GuiGraphics graphics, net.minecraft.client.DeltaTracker deltaTracker,
+    void customEffectIcons(GuiGraphics graphics, DeltaTracker deltaTracker,
                            CallbackInfo ci) {
-        java.util.Objects.requireNonNull(deltaTracker, "deltaTracker");
-        java.util.Objects.requireNonNull(ci, "callbackInfo");
+        Objects.requireNonNull(deltaTracker, "deltaTracker");
+        Objects.requireNonNull(ci, "callbackInfo");
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.player == null) {
             return;

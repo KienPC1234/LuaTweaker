@@ -2,6 +2,9 @@ package com.luatweaker.common.command.core;
 
 import com.luatweaker.api.command.ICommandSender;
 import com.luatweaker.api.command.ILuaTweakerCommand;
+import com.luatweaker.command.CommandDefinition;
+import com.luatweaker.command.CommandRejectionRegistry;
+import com.luatweaker.command.CommandServiceImpl;
 
 import java.util.List;
 
@@ -39,8 +42,8 @@ public class HelpCommand implements ILuaTweakerCommand {
         // Lua mod commands are top-level (no /lt prefix); resolved live so
         // /lt reload changes appear here too. Commands rejected by the Brigadier
         // tree (vanilla/foreign collision) have no live path and stay hidden.
-        for (com.luatweaker.command.CommandDefinition def : com.luatweaker.command.CommandServiceImpl.getSnapshot()) {
-            List<String> livePaths = com.luatweaker.command.CommandRejectionRegistry.livePaths(def);
+        for (CommandDefinition def : CommandServiceImpl.getSnapshot()) {
+            List<String> livePaths = CommandRejectionRegistry.livePaths(def);
             if (livePaths.isEmpty()) {
                 continue;
             }

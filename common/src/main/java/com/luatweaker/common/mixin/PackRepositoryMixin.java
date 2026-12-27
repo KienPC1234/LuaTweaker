@@ -1,7 +1,5 @@
 package com.luatweaker.common.mixin;
 
-import com.luatweaker.common.util.LoaderCheck;
-
 import com.luatweaker.common.content.VirtualPackSource;
 import dev.architectury.hooks.PackRepositoryHooks;
 import net.minecraft.server.packs.repository.PackRepository;
@@ -30,7 +28,7 @@ public class PackRepositoryMixin {
         boolean isServerRepo = this.sources.stream().anyMatch(source -> source instanceof ServerPacksSource);
         if (isServerRepo) {
             PackRepositoryHooks.addSource(self, VirtualPackSource.getInstance());
-        } else if (LoaderCheck.isFabric()) {
+        } else {
             PackRepositoryHooks.addSource(self, VirtualPackSource.clientResources());
         }
     }

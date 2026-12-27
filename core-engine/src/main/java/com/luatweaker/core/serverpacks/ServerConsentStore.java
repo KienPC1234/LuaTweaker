@@ -2,6 +2,7 @@ package com.luatweaker.core.serverpacks;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.google.gson.JsonSyntaxException;
 import com.luatweaker.api.log.LogStage;
 import com.luatweaker.api.log.LuaTweakerLog;
 import org.jetbrains.annotations.NotNull;
@@ -12,6 +13,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
+import java.util.Locale;
 
 /**
  * Per-bundle download consent: {@code <gameDir>/luatweaker/servers/<bundleId>/consent.json}.
@@ -75,7 +77,7 @@ public final class ServerConsentStore {
                 return Decision.DENY;
             }
             return Decision.ASK;
-        } catch (IllegalStateException | com.google.gson.JsonSyntaxException e) {
+        } catch (IllegalStateException | JsonSyntaxException e) {
             LuaTweakerLog.get().warn(LogStage.SYSTEM,
                     LOG_PREFIX + "Ignoring corrupt consent file: " + file);
             return Decision.ASK;
@@ -93,7 +95,7 @@ public final class ServerConsentStore {
     public static void write(@NotNull Path serverDir, @NotNull Decision decision,
             @NotNull String label) throws IOException {
         Files.createDirectories(serverDir);
-        String json = "{\"decision\":\"" + decision.name().toLowerCase(java.util.Locale.ROOT)
+        String json = "{\"decision\":\"" + decision.name().toLowerCase(Locale.ROOT)
                 + "\",\"label\":\"" + escape(label) + "\"}";
         Path tmp = serverDir.resolve(CONSENT_FILENAME + ".tmp");
         Files.writeString(tmp, json, StandardCharsets.UTF_8,

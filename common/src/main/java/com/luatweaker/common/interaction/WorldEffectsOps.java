@@ -1,7 +1,9 @@
 package com.luatweaker.common.interaction;
 
+import com.luatweaker.common.sound.SoundHelper;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.network.protocol.game.ClientboundStopSoundPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
@@ -27,17 +29,17 @@ final class WorldEffectsOps {
     private static void playIn(ServerLevel level, String dimension, String soundId,
                                double x, double y, double z, float volume, float pitch,
                                String source) {
-        var rl = com.luatweaker.common.sound.SoundHelper.parseId(soundId);
-        SoundEvent event = com.luatweaker.common.sound.SoundHelper.registered(rl,
+        var rl = SoundHelper.parseId(soundId);
+        SoundEvent event = SoundHelper.registered(rl,
                 "dimension " + dimension);
         if (event == null) {
             return;
         }
         SoundSource category =
-                com.luatweaker.common.sound.SoundHelper.parseSource(source, SoundSource.PLAYERS);
+                SoundHelper.parseSource(source, SoundSource.PLAYERS);
         level.playSound(null, x, y, z, event, category,
-                com.luatweaker.common.sound.SoundHelper.volume(volume),
-                com.luatweaker.common.sound.SoundHelper.pitch(pitch));
+                SoundHelper.volume(volume),
+                SoundHelper.pitch(pitch));
     }
 
     static boolean stopSound(@NotNull String dimension, @NotNull String soundId,
@@ -47,16 +49,16 @@ final class WorldEffectsOps {
     }
 
     private static boolean stopIn(ServerLevel level, String soundId, String source) {
-        var rl = com.luatweaker.common.sound.SoundHelper.parseId(soundId);
+        var rl = SoundHelper.parseId(soundId);
         if (rl == null) {
             return false;
         }
         SoundSource category =
-                com.luatweaker.common.sound.SoundHelper.parseSource(source, SoundSource.PLAYERS);
+                SoundHelper.parseSource(source, SoundSource.PLAYERS);
         if (level.players().isEmpty()) {
             return false;
         }
-        var packet = new net.minecraft.network.protocol.game.ClientboundStopSoundPacket(rl, category);
+        var packet = new ClientboundStopSoundPacket(rl, category);
         for (ServerPlayer player : level.players()) {
             player.connection.send(packet);
         }

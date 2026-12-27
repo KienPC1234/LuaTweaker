@@ -1,5 +1,6 @@
 package com.luatweaker.interaction;
 
+import com.luatweaker.api.pal.Platform;
 import com.luatweaker.api.vm.ILuaEngine;
 import com.luatweaker.api.vm.ILuaTable;
 import com.luatweaker.api.vm.ILuaValue;
@@ -31,7 +32,7 @@ final class WorldUtilityBinding {
             }
             String fluidId = args[pos.cursor()].isNil() ? "" : args[pos.cursor()].asString();
             int amount = args[pos.cursor() + 1].asInt();
-            return engine.wrapBoolean(com.luatweaker.api.pal.Platform.getInteraction()
+            return engine.wrapBoolean(Platform.getInteraction()
                     .setFluid(pos.dimension(), pos.x(), pos.y(), pos.z(), fluidId, amount));
         });
         workspaceTable.rawset("setFluid", workspaceTable.rawget("SetFluid"));
@@ -53,7 +54,7 @@ final class WorldUtilityBinding {
             if (pos == null || amount == null) {
                 return engine.wrapBoolean(false);
             }
-            return engine.wrapBoolean(com.luatweaker.api.pal.Platform.getInteraction()
+            return engine.wrapBoolean(Platform.getInteraction()
                     .setEnergy(pos.dimension(), pos.x(), pos.y(), pos.z(), amount));
         });
         workspaceTable.rawset("setEnergy", workspaceTable.rawget("SetEnergy"));
@@ -68,7 +69,7 @@ final class WorldUtilityBinding {
             if (pos == null || amount == null) {
                 return engine.wrapNumber(0);
             }
-            return engine.wrapNumber(com.luatweaker.api.pal.Platform.getInteraction()
+            return engine.wrapNumber(Platform.getInteraction()
                     .produceEnergy(pos.dimension(), pos.x(), pos.y(), pos.z(), amount));
         });
         workspaceTable.rawset("produceEnergy", workspaceTable.rawget("ProduceEnergy"));
@@ -83,7 +84,7 @@ final class WorldUtilityBinding {
                 return engine.wrapBoolean(false);
             }
             float progress = (float) args[pos.cursor()].asDouble();
-            return engine.wrapBoolean(com.luatweaker.api.pal.Platform.getInteraction()
+            return engine.wrapBoolean(Platform.getInteraction()
                     .setProgress(pos.dimension(), pos.x(), pos.y(), pos.z(), progress));
         });
         workspaceTable.rawset("setProgress", workspaceTable.rawget("SetProgress"));
@@ -97,7 +98,7 @@ final class WorldUtilityBinding {
             if (pos == null) {
                 return engine.wrapNumber(0.0);
             }
-            return engine.wrapNumber(com.luatweaker.api.pal.Platform.getInteraction()
+            return engine.wrapNumber(Platform.getInteraction()
                     .getProgress(pos.dimension(), pos.x(), pos.y(), pos.z()));
         });
         workspaceTable.rawset("getProgress", workspaceTable.rawget("GetProgress"));
@@ -113,7 +114,7 @@ final class WorldUtilityBinding {
             }
             String dir = pos.cursor() < args.length && !args[pos.cursor()].isNil()
                     ? args[pos.cursor()].asString() : null;
-            return engine.wrapNumber(com.luatweaker.api.pal.Platform.getInteraction().getRedstoneSignal(
+            return engine.wrapNumber(Platform.getInteraction().getRedstoneSignal(
                     pos.dimension(), pos.x(), pos.y(), pos.z(), dir));
         });
         workspaceTable.rawset("getRedstoneSignal", workspaceTable.rawget("GetRedstoneSignal"));

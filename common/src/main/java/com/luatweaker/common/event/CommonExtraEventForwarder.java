@@ -2,6 +2,7 @@ package com.luatweaker.common.event;
 
 import com.luatweaker.api.vm.ILuaEngine;
 import com.luatweaker.common.LuaTweakerCommon;
+import com.luatweaker.common.entity.EntityDataCopier;
 import com.luatweaker.common.event.payload.ExtraEventPayloads;
 import com.luatweaker.common.event.payload.LevelPayloads;
 import com.luatweaker.common.event.payload.PlayerActionPayloads;
@@ -196,6 +197,7 @@ final class CommonExtraEventForwarder {
         });
 
         PlayerEvent.PLAYER_CLONE.register((oldPlayer, newPlayer, wonGame) -> {
+            EntityDataCopier.copyPersistentData(oldPlayer, newPlayer);
             ILuaEngine engine = LuaTweakerCommon.getActiveEngine();
             if (engine != null && oldPlayer != null && newPlayer != null) {
                 EventDispatcher.postLazy("PlayerClone",

@@ -5,6 +5,41 @@ import com.luatweaker.api.log.LuaTweakerLog;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
+import net.minecraft.world.entity.animal.Bee;
+import net.minecraft.world.entity.animal.Cat;
+import net.minecraft.world.entity.animal.Chicken;
+import net.minecraft.world.entity.animal.Cow;
+import net.minecraft.world.entity.animal.Fox;
+import net.minecraft.world.entity.animal.IronGolem;
+import net.minecraft.world.entity.animal.Pig;
+import net.minecraft.world.entity.animal.Sheep;
+import net.minecraft.world.entity.animal.SnowGolem;
+import net.minecraft.world.entity.animal.Wolf;
+import net.minecraft.world.entity.animal.frog.Frog;
+import net.minecraft.world.entity.animal.goat.Goat;
+import net.minecraft.world.entity.monster.Blaze;
+import net.minecraft.world.entity.monster.Bogged;
+import net.minecraft.world.entity.monster.Creeper;
+import net.minecraft.world.entity.monster.Drowned;
+import net.minecraft.world.entity.monster.EnderMan;
+import net.minecraft.world.entity.monster.Ghast;
+import net.minecraft.world.entity.monster.Husk;
+import net.minecraft.world.entity.monster.Monster;
+import net.minecraft.world.entity.monster.Phantom;
+import net.minecraft.world.entity.monster.Silverfish;
+import net.minecraft.world.entity.monster.Skeleton;
+import net.minecraft.world.entity.monster.Slime;
+import net.minecraft.world.entity.monster.Spider;
+import net.minecraft.world.entity.monster.Stray;
+import net.minecraft.world.entity.monster.Witch;
+import net.minecraft.world.entity.monster.WitherSkeleton;
+import net.minecraft.world.entity.monster.Zombie;
+import net.minecraft.world.entity.monster.ZombifiedPiglin;
+import net.minecraft.world.entity.monster.piglin.Piglin;
+import net.minecraft.world.entity.monster.warden.Warden;
+import net.minecraft.world.entity.npc.Villager;
+import net.minecraft.world.entity.npc.WanderingTrader;
+import net.minecraft.world.level.Level;
 
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
@@ -16,7 +51,7 @@ public final class MobParentRegistry {
     }
     @FunctionalInterface
     public interface EntityFactory {
-        Mob create(EntityType<?> type, net.minecraft.world.level.Level level);
+        Mob create(EntityType<?> type, Level level);
     }
     public record MobParentAdapter(
             String id,
@@ -35,201 +70,201 @@ public final class MobParentRegistry {
     private static void registerDefaults() {
         // Zombie (Default Fallback)
         register("zombie",
-                (type, level) -> new net.minecraft.world.entity.monster.Zombie((EntityType) type, level),
-                net.minecraft.world.entity.monster.Zombie::createAttributes
+                (type, level) -> new Zombie((EntityType) type, level),
+                Zombie::createAttributes
         );
 
         // Creeper
         register("creeper",
-                (type, level) -> new net.minecraft.world.entity.monster.Creeper((EntityType) type, level),
-                net.minecraft.world.entity.monster.Creeper::createAttributes
+                (type, level) -> new Creeper((EntityType) type, level),
+                Creeper::createAttributes
         );
 
         // Skeleton
         register("skeleton",
-                (type, level) -> new net.minecraft.world.entity.monster.Skeleton((EntityType) type, level),
-                net.minecraft.world.entity.monster.Skeleton::createAttributes
+                (type, level) -> new Skeleton((EntityType) type, level),
+                Skeleton::createAttributes
         );
 
         // Stray
         register("stray",
-                (type, level) -> new net.minecraft.world.entity.monster.Stray((EntityType) type, level),
-                net.minecraft.world.entity.monster.Skeleton::createAttributes
+                (type, level) -> new Stray((EntityType) type, level),
+                Skeleton::createAttributes
         );
 
         // Wither Skeleton
         register("wither_skeleton",
-                (type, level) -> new net.minecraft.world.entity.monster.WitherSkeleton((EntityType) type, level),
-                net.minecraft.world.entity.monster.WitherSkeleton::createAttributes
+                (type, level) -> new WitherSkeleton((EntityType) type, level),
+                WitherSkeleton::createAttributes
         );
 
         // Bogged
         register("bogged",
-                (type, level) -> new net.minecraft.world.entity.monster.Bogged((EntityType) type, level),
-                net.minecraft.world.entity.monster.Bogged::createAttributes
+                (type, level) -> new Bogged((EntityType) type, level),
+                Bogged::createAttributes
         );
 
         // Iron Golem
         register("iron_golem",
-                (type, level) -> new net.minecraft.world.entity.animal.IronGolem((EntityType) type, level),
-                net.minecraft.world.entity.animal.IronGolem::createAttributes
+                (type, level) -> new IronGolem((EntityType) type, level),
+                IronGolem::createAttributes
         );
         registerAlias("golem", "iron_golem");
 
         // Snow Golem
         register("snow_golem",
-                (type, level) -> new net.minecraft.world.entity.animal.SnowGolem((EntityType) type, level),
-                net.minecraft.world.entity.animal.SnowGolem::createAttributes
+                (type, level) -> new SnowGolem((EntityType) type, level),
+                SnowGolem::createAttributes
         );
 
         // Spider
         register("spider",
-                (type, level) -> new net.minecraft.world.entity.monster.Spider((EntityType) type, level),
-                net.minecraft.world.entity.monster.Spider::createAttributes
+                (type, level) -> new Spider((EntityType) type, level),
+                Spider::createAttributes
         );
 
         // Pig
         register("pig",
-                (type, level) -> new net.minecraft.world.entity.animal.Pig((EntityType) type, level),
-                net.minecraft.world.entity.animal.Pig::createAttributes
+                (type, level) -> new Pig((EntityType) type, level),
+                Pig::createAttributes
         );
 
         // Cow
         register("cow",
-                (type, level) -> new net.minecraft.world.entity.animal.Cow((EntityType) type, level),
-                net.minecraft.world.entity.animal.Cow::createAttributes
+                (type, level) -> new Cow((EntityType) type, level),
+                Cow::createAttributes
         );
 
         // Sheep
         register("sheep",
-                (type, level) -> new net.minecraft.world.entity.animal.Sheep((EntityType) type, level),
-                net.minecraft.world.entity.animal.Sheep::createAttributes
+                (type, level) -> new Sheep((EntityType) type, level),
+                Sheep::createAttributes
         );
 
         // Chicken
         register("chicken",
-                (type, level) -> new net.minecraft.world.entity.animal.Chicken((EntityType) type, level),
-                net.minecraft.world.entity.animal.Chicken::createAttributes
+                (type, level) -> new Chicken((EntityType) type, level),
+                Chicken::createAttributes
         );
 
         // Villager
         register("villager",
-                (type, level) -> new net.minecraft.world.entity.npc.Villager((EntityType) type, level),
-                net.minecraft.world.entity.npc.Villager::createAttributes
+                (type, level) -> new Villager((EntityType) type, level),
+                Villager::createAttributes
         );
 
         // Wandering Trader
         register("wandering_trader",
-                (type, level) -> new net.minecraft.world.entity.npc.WanderingTrader((EntityType) type, level),
-                net.minecraft.world.entity.npc.Villager::createAttributes
+                (type, level) -> new WanderingTrader((EntityType) type, level),
+                Villager::createAttributes
         );
 
         // Slime
         register("slime",
-                (type, level) -> new net.minecraft.world.entity.monster.Slime((EntityType) type, level),
-                net.minecraft.world.entity.monster.Monster::createMonsterAttributes
+                (type, level) -> new Slime((EntityType) type, level),
+                Monster::createMonsterAttributes
         );
 
         // Witch
         register("witch",
-                (type, level) -> new net.minecraft.world.entity.monster.Witch((EntityType) type, level),
-                net.minecraft.world.entity.monster.Witch::createAttributes
+                (type, level) -> new Witch((EntityType) type, level),
+                Witch::createAttributes
         );
 
         // Blaze
         register("blaze",
-                (type, level) -> new net.minecraft.world.entity.monster.Blaze((EntityType) type, level),
-                net.minecraft.world.entity.monster.Blaze::createAttributes
+                (type, level) -> new Blaze((EntityType) type, level),
+                Blaze::createAttributes
         );
 
         // Enderman
         register("enderman",
-                (type, level) -> new net.minecraft.world.entity.monster.EnderMan((EntityType) type, level),
-                net.minecraft.world.entity.monster.EnderMan::createAttributes
+                (type, level) -> new EnderMan((EntityType) type, level),
+                EnderMan::createAttributes
         );
 
         // Wolf
         register("wolf",
-                (type, level) -> new net.minecraft.world.entity.animal.Wolf((EntityType) type, level),
-                net.minecraft.world.entity.animal.Wolf::createAttributes
+                (type, level) -> new Wolf((EntityType) type, level),
+                Wolf::createAttributes
         );
 
         // Fox
         register("fox",
-                (type, level) -> new net.minecraft.world.entity.animal.Fox((EntityType) type, level),
-                net.minecraft.world.entity.animal.Fox::createAttributes
+                (type, level) -> new Fox((EntityType) type, level),
+                Fox::createAttributes
         );
 
         // Cat
         register("cat",
-                (type, level) -> new net.minecraft.world.entity.animal.Cat((EntityType) type, level),
-                net.minecraft.world.entity.animal.Cat::createAttributes
+                (type, level) -> new Cat((EntityType) type, level),
+                Cat::createAttributes
         );
 
         // Frog
         register("frog",
-                (type, level) -> new net.minecraft.world.entity.animal.frog.Frog((EntityType) type, level),
-                net.minecraft.world.entity.animal.frog.Frog::createAttributes
+                (type, level) -> new Frog((EntityType) type, level),
+                Frog::createAttributes
         );
 
         // Bee
         register("bee",
-                (type, level) -> new net.minecraft.world.entity.animal.Bee((EntityType) type, level),
-                net.minecraft.world.entity.animal.Bee::createAttributes
+                (type, level) -> new Bee((EntityType) type, level),
+                Bee::createAttributes
         );
 
         // Goat
         register("goat",
-                (type, level) -> new net.minecraft.world.entity.animal.goat.Goat((EntityType) type, level),
-                net.minecraft.world.entity.animal.goat.Goat::createAttributes
+                (type, level) -> new Goat((EntityType) type, level),
+                Goat::createAttributes
         );
 
         // Drowned
         register("drowned",
-                (type, level) -> new net.minecraft.world.entity.monster.Drowned((EntityType) type, level),
-                net.minecraft.world.entity.monster.Drowned::createAttributes
+                (type, level) -> new Drowned((EntityType) type, level),
+                Drowned::createAttributes
         );
 
         // Husk
         register("husk",
-                (type, level) -> new net.minecraft.world.entity.monster.Husk((EntityType) type, level),
-                net.minecraft.world.entity.monster.Husk::createAttributes
+                (type, level) -> new Husk((EntityType) type, level),
+                Husk::createAttributes
         );
 
         // Piglin
         register("piglin",
-                (type, level) -> new net.minecraft.world.entity.monster.piglin.Piglin((EntityType) type, level),
-                net.minecraft.world.entity.monster.piglin.Piglin::createAttributes
+                (type, level) -> new Piglin((EntityType) type, level),
+                Piglin::createAttributes
         );
 
         // Zombified Piglin
         register("zombified_piglin",
-                (type, level) -> new net.minecraft.world.entity.monster.ZombifiedPiglin((EntityType) type, level),
-                net.minecraft.world.entity.monster.ZombifiedPiglin::createAttributes
+                (type, level) -> new ZombifiedPiglin((EntityType) type, level),
+                ZombifiedPiglin::createAttributes
         );
 
         // Phantom
         register("phantom",
-                (type, level) -> new net.minecraft.world.entity.monster.Phantom((EntityType) type, level),
-                net.minecraft.world.entity.monster.Monster::createMonsterAttributes
+                (type, level) -> new Phantom((EntityType) type, level),
+                Monster::createMonsterAttributes
         );
 
         // Ghast
         register("ghast",
-                (type, level) -> new net.minecraft.world.entity.monster.Ghast((EntityType) type, level),
-                net.minecraft.world.entity.monster.Ghast::createAttributes
+                (type, level) -> new Ghast((EntityType) type, level),
+                Ghast::createAttributes
         );
 
         // Silverfish
         register("silverfish",
-                (type, level) -> new net.minecraft.world.entity.monster.Silverfish((EntityType) type, level),
-                net.minecraft.world.entity.monster.Silverfish::createAttributes
+                (type, level) -> new Silverfish((EntityType) type, level),
+                Silverfish::createAttributes
         );
 
         // Warden
         register("warden",
-                (type, level) -> new net.minecraft.world.entity.monster.warden.Warden((EntityType) type, level),
-                net.minecraft.world.entity.monster.warden.Warden::createAttributes
+                (type, level) -> new Warden((EntityType) type, level),
+                Warden::createAttributes
         );
     }
 

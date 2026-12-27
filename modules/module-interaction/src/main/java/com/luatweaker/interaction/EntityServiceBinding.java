@@ -1,5 +1,6 @@
 package com.luatweaker.interaction;
 
+import com.luatweaker.api.pal.Platform;
 import com.luatweaker.api.vm.ILuaEngine;
 import com.luatweaker.api.vm.ILuaFunction;
 import com.luatweaker.api.vm.ILuaTable;
@@ -47,7 +48,7 @@ final class EntityServiceBinding {
             double x = args[off + 1].asDouble();
             double y = args[off + 2].asDouble();
             double z = args[off + 3].asDouble();
-            Object spawned = com.luatweaker.api.pal.Platform.getEntity().spawnEntity(type, x, y, z);
+            Object spawned = Platform.getEntity().spawnEntity(type, x, y, z);
             return wrapAndFire(engine, spawned, spawnedSignal);
         };
         entityServiceTable.rawset(SPAWN_ENTITY, spawnEntityFn);
@@ -65,7 +66,7 @@ final class EntityServiceBinding {
             double y = args[off + 2].asDouble();
             double z = args[off + 3].asDouble();
             String nbtJson = args[off + 4].asString();
-            Object spawned = com.luatweaker.api.pal.Platform.getEntity()
+            Object spawned = Platform.getEntity()
                     .spawnEntityFromNbt(dimension, x, y, z, nbtJson);
             return wrapAndFire(engine, spawned, spawnedSignal);
         });
@@ -78,7 +79,7 @@ final class EntityServiceBinding {
     private static ILuaValue spawnMob(ILuaEngine engine, ILuaValue[] args,
                                       @Nullable ILuaValue signal) {
         SpawnMobRequest request = readSpawnMobRequest(args);
-        Object spawned = com.luatweaker.api.pal.Platform.getEntity().spawnEntity(
+        Object spawned = Platform.getEntity().spawnEntity(
                 request.entityId(), request.x(), request.y(), request.z());
         if (spawned == null) {
             return engine.nilValue();

@@ -1,6 +1,7 @@
 package com.luatweaker.api.interaction;
 
 import com.luatweaker.api.annotation.LuaDefault;
+import com.luatweaker.api.pal.Platform;
 import org.jetbrains.annotations.NotNull;
 
 /** Shared GeckoLib animation trigger/stop surface for blocks, items and entities. */
@@ -24,7 +25,7 @@ public interface IGeoAnimatable {
             @LuaDefault("1.0") double speed,
             @LuaDefault("false") boolean loop,
             @LuaDefault("-1.0") double transitionTicks) {
-        return com.luatweaker.api.pal.Platform.getInteraction()
+        return Platform.getInteraction()
                 .triggerGeoAnimation(this, controllerName, animName, speed, loop, transitionTicks);
     }
 
@@ -42,7 +43,7 @@ public interface IGeoAnimatable {
     /** Stops a previously triggered animation on the named controller. */
     default boolean stopAnimation(@NotNull String animName,
             @LuaDefault(DEFAULT_CONTROLLER) @NotNull String controllerName) {
-        return com.luatweaker.api.pal.Platform.getInteraction()
+        return Platform.getInteraction()
                 .stopGeoAnimation(this, controllerName, animName);
     }
 }

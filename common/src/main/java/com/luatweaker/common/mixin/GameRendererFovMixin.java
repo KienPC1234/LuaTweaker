@@ -15,12 +15,12 @@ import java.util.Objects;
 @Mixin(GameRenderer.class)
 public class GameRendererFovMixin {
 
-    @Inject(method = "getFov", at = @At("RETURN"), cancellable = true)
+    @Inject(method = "getFov", at = @At(value = "RETURN", ordinal = 1), cancellable = true)
     void applyLuaFovDelta(Camera activeRenderInfo, float partialTicks, boolean useFOVSetting,
                           CallbackInfoReturnable<Double> cir) {
         Objects.requireNonNull(activeRenderInfo);
         Objects.requireNonNull(cir);
-        if (!useFOVSetting && partialTicks < 0.0f) {
+        if (!useFOVSetting || partialTicks < 0.0f) {
             return;
         }
         if (!LoaderCheck.isFabric()) {

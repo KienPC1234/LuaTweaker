@@ -2,12 +2,16 @@ package com.luatweaker.dimension;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import com.google.gson.JsonSyntaxException;
 import com.luatweaker.api.biome.IBiomesService;
 import com.luatweaker.api.content.IDatapackService;
+import com.luatweaker.api.log.LogStage;
+import com.luatweaker.api.log.LuaTweakerLog;
 import com.luatweaker.api.vm.ILuaEngine;
 import com.luatweaker.api.vm.ILuaTable;
 import com.luatweaker.api.vm.ILuaValue;
+import com.luatweaker.core.service.LuaServiceRegistry;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -141,7 +145,7 @@ public class BiomesServiceImpl implements IBiomesService {
             json.add(BiomeJson.KEY_FEATURES, features);
         }
         writeBiomeJson(BiomeJson.biomePath(biomeId), json);
-        com.luatweaker.api.log.LuaTweakerLog.get().info(com.luatweaker.api.log.LogStage.SYSTEM,
+        LuaTweakerLog.get().info(LogStage.SYSTEM,
                 "[Biomes] Defined biome '" + biomeId + "'.");
     }
 
@@ -160,9 +164,9 @@ public class BiomesServiceImpl implements IBiomesService {
         }
         try {
             BiomeSpawnParser.copySpawnsView(engine,
-                    com.google.gson.JsonParser.parseString(existing).getAsJsonObject(), result);
+                    JsonParser.parseString(existing).getAsJsonObject(), result);
         } catch (JsonSyntaxException | IllegalStateException e) {
-            com.luatweaker.api.log.LuaTweakerLog.get().warn(com.luatweaker.api.log.LogStage.SYSTEM,
+            LuaTweakerLog.get().warn(LogStage.SYSTEM,
                     "[Biomes] Ignoring malformed biome JSON for '" + biomeId + "': " + e.getMessage());
         }
         return result;
@@ -184,7 +188,7 @@ public class BiomesServiceImpl implements IBiomesService {
             String existing = datapack.getVirtualFiles().get(path);
             if (existing != null) {
                 try {
-                    return com.google.gson.JsonParser.parseString(existing).getAsJsonObject();
+                    return JsonParser.parseString(existing).getAsJsonObject();
                 } catch (JsonSyntaxException | IllegalStateException e) {
                     throw new IllegalArgumentException(
                             "Biome '" + biomeId + "' has malformed JSON in the virtual datapack: " + e.getMessage(),
@@ -207,7 +211,7 @@ public class BiomesServiceImpl implements IBiomesService {
 
     @Nullable
     private IDatapackService currentDatapack() {
-        Object service = com.luatweaker.core.service.LuaServiceRegistry.get("Datapack");
+        Object service = LuaServiceRegistry.get("Datapack");
         if (service instanceof IDatapackService datapack) {
             return datapack;
         }

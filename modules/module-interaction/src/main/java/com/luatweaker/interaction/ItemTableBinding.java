@@ -6,6 +6,8 @@ import com.luatweaker.api.vm.ILuaTable;
 import com.luatweaker.api.vm.ILuaValue;
 import com.luatweaker.core.bind.LuaBinder;
 
+import java.util.Locale;
+
 /** Binds item methods, properties and dynamic fallbacks. */
 final class ItemTableBinding {
 
@@ -152,7 +154,7 @@ final class ItemTableBinding {
             IInteractableItem item) {
         meta.rawset("__index", args -> {
             String key = args[1].asString();
-            switch (key.toLowerCase(java.util.Locale.ROOT)) {
+            switch (key.toLowerCase(Locale.ROOT)) {
                 case "id":
                     return engine.wrapString(item.getId());
                 case "nbt":
@@ -201,7 +203,7 @@ final class ItemTableBinding {
 
     static void bindItemNewIndex(ILuaEngine engine, ILuaTable meta, IInteractableItem item) {
         meta.rawset("__newindex", args -> {
-            String key = args[1].asString().toLowerCase(java.util.Locale.ROOT);
+            String key = args[1].asString().toLowerCase(Locale.ROOT);
             ILuaValue val = args[2];
             switch (key) {
                 case "count":

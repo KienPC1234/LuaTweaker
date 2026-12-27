@@ -1,6 +1,9 @@
 package com.luatweaker.content;
 
 import com.luatweaker.api.content.IFluidBuilder;
+import com.luatweaker.api.entity.IPlayer;
+
+import java.util.function.Consumer;
 
 public class FluidBuilderImpl implements IFluidBuilder {
     private final String id;
@@ -16,7 +19,7 @@ public class FluidBuilderImpl implements IFluidBuilder {
     private int tickRateValue = 5;
     private float explosionResistanceValue = 100.0f;
     private String rarityName = "COMMON";
-    private java.util.function.Consumer<com.luatweaker.api.entity.IPlayer> touchHandler;
+    private Consumer<IPlayer> touchHandler;
     private String creativeTabId;
     private String displayNameText;
 
@@ -108,7 +111,7 @@ public class FluidBuilderImpl implements IFluidBuilder {
     }
 
     @Override
-    public IFluidBuilder onTouch(java.util.function.Consumer<com.luatweaker.api.entity.IPlayer> handler) {
+    public IFluidBuilder onTouch(Consumer<IPlayer> handler) {
         this.touchHandler = handler;
         return this;
     }
@@ -132,6 +135,6 @@ public class FluidBuilderImpl implements IFluidBuilder {
     @Override public int getTickRate() { return tickRateValue; }
     @Override public float getExplosionResistance() { return explosionResistanceValue; }
     @Override public String getRarity() { return rarityName; }
-    @Override public java.util.function.Consumer<com.luatweaker.api.entity.IPlayer> getTouchHandler() { return touchHandler; }
+    @Override public Consumer<IPlayer> getTouchHandler() { return touchHandler; }
     @Override public String getCreativeTab() { return creativeTabId; }
 }

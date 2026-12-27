@@ -1,10 +1,14 @@
 package com.luatweaker.content;
 
 import com.luatweaker.api.content.IItemBuilder;
+import com.luatweaker.api.log.LogStage;
+import com.luatweaker.api.log.LuaTweakerLog;
 import com.luatweaker.api.vm.ILuaEngine;
 import com.luatweaker.api.vm.ILuaTable;
 import com.luatweaker.api.vm.ILuaValue;
 import com.luatweaker.core.bind.LuaBinder;
+
+import java.util.Map;
 
 /** Binds item use/combat callback builder methods. */
 final class ContentItemHandlersBinding {
@@ -121,16 +125,16 @@ final class ContentItemHandlersBinding {
                         ILuaValue playerVal = ContentBindingSupport.wrapActor(engine, player);
                         ILuaTable hitTable = buildHitTable(engine, hit);
                         if (hitTable == null) {
-                            com.luatweaker.api.log.LuaTweakerLog.get().error(
-                                    com.luatweaker.api.log.LogStage.SYSTEM,
+                            LuaTweakerLog.get().error(
+                                    LogStage.SYSTEM,
                                     "Error executing item onUseOnBlock callback: malformed hit data");
                             return false;
                         }
                         ILuaValue consumed = engine.callFunction(func, playerVal, hitTable);
                         return consumed.isNil() || consumed.asBoolean();
                     } catch (IllegalStateException e) {
-                        com.luatweaker.api.log.LuaTweakerLog.get().error(
-                                com.luatweaker.api.log.LogStage.SYSTEM,
+                        LuaTweakerLog.get().error(
+                                LogStage.SYSTEM,
                                 "Error executing item onUseOnBlock callback: " + e.getMessage());
                         return false;
                     }
@@ -141,7 +145,7 @@ final class ContentItemHandlersBinding {
     }
 
     private static ILuaTable buildHitTable(ILuaEngine engine, Object hit) {
-        if (hit instanceof java.util.Map<?, ?> hitMap) {
+        if (hit instanceof Map<?, ?> hitMap) {
             if (!hasHitNumbers(hitMap)) {
                 return null;
             }
@@ -156,13 +160,13 @@ final class ContentItemHandlersBinding {
         return engine.createTable();
     }
 
-    private static boolean hasHitNumbers(java.util.Map<?, ?> hitMap) {
+    private static boolean hasHitNumbers(Map<?, ?> hitMap) {
         return hitMap.get("X") instanceof Number
                 && hitMap.get("Y") instanceof Number
                 && hitMap.get("Z") instanceof Number;
     }
 
-    private static int intOf(java.util.Map<?, ?> hitMap, String key) {
+    private static int intOf(Map<?, ?> hitMap, String key) {
         return ((Number) hitMap.get(key)).intValue();
     }
 

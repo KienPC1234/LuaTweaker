@@ -2,13 +2,16 @@ package com.luatweaker.common.dimension;
 
 import com.luatweaker.api.log.LogStage;
 import com.luatweaker.api.log.LuaTweakerLog;
+import com.luatweaker.core.service.LuaServiceRegistry;
 import com.luatweaker.dimension.BiomeWeightPicker;
 import com.luatweaker.dimension.DimensionConfig;
 import com.luatweaker.dimension.DimensionServiceImpl;
 import com.mojang.serialization.Codec;
+import com.mojang.serialization.DataResult;
 import com.mojang.serialization.DynamicOps;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.MapLike;
+import com.mojang.serialization.RecordBuilder;
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderGetter;
 import net.minecraft.core.registries.Registries;
@@ -22,7 +25,11 @@ import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.stream.Stream;
 
 /**
  * Biome source for Lua-generated dimensions.
@@ -36,33 +43,33 @@ public final class LuaBiomeSource extends BiomeSource {
 
     public static final MapCodec<LuaBiomeSource> MAP_CODEC = new MapCodec<>() {
         @Override
-        public <T> com.mojang.serialization.DataResult<LuaBiomeSource> decode(
+        public <T> DataResult<LuaBiomeSource> decode(
                 DynamicOps<T> ops, MapLike<T> input) {
             return Codec.STRING.parse(ops, input.get("dimension_id"))
                     .map(dimensionId -> LuaBiomeSource.decode(dimensionId, ops));
         }
 
         @Override
-        public <T> com.mojang.serialization.RecordBuilder<T> encode(
-                LuaBiomeSource input, DynamicOps<T> ops, com.mojang.serialization.RecordBuilder<T> prefix) {
+        public <T> RecordBuilder<T> encode(
+                LuaBiomeSource input, DynamicOps<T> ops, RecordBuilder<T> prefix) {
             return prefix.add("dimension_id", Codec.STRING.encodeStart(ops, input.dimensionId));
         }
 
         @Override
-        public <T> java.util.stream.Stream<T> keys(DynamicOps<T> ops) {
-            return java.util.stream.Stream.of(ops.createString("dimension_id"));
+        public <T> Stream<T> keys(DynamicOps<T> ops) {
+            return Stream.of(ops.createString("dimension_id"));
         }
     };
 
     private final String dimensionId;
     private final List<BiomeHolderEntry> biomes;
     /** Per-chunk batch biome results, invalidated when the dimension's generation version changes. */
-    private final java.util.Map<Long, String[]> chunkBiomeCache = new java.util.concurrent.ConcurrentHashMap<>();
+    private final Map<Long, String[]> chunkBiomeCache = new ConcurrentHashMap<>();
     /** Cache identity: which service instance produced the cached chunk batch, and its version. */
     private record CacheKey(@NotNull DimensionServiceImpl service, long version) { }
 
-    private final java.util.concurrent.atomic.AtomicReference<CacheKey> cacheKey =
-            new java.util.concurrent.atomic.AtomicReference<>();
+    private final AtomicReference<CacheKey> cacheKey =
+            new AtomicReference<>();
 
     private static final int MAX_CACHED_BIOME_CHUNKS = 4096;
     private static final String[] EMPTY_BIOME_CHUNK = new String[0];
@@ -83,7 +90,7 @@ public final class LuaBiomeSource extends BiomeSource {
     }
 
     @Override
-    protected java.util.stream.Stream<Holder<Biome>> collectPossibleBiomes() {
+    protected Stream<Holder<Biome>> collectPossibleBiomes() {
         return biomes.stream().map(BiomeHolderEntry::holder);
     }
 
@@ -104,7 +111,7 @@ public final class LuaBiomeSource extends BiomeSource {
     }
 
     private static List<BiomeHolderEntry> resolveBiomes(String dimensionId, HolderGetter<Biome> getter) {
-        Object serviceObj = com.luatweaker.core.service.LuaServiceRegistry.get("DimensionServiceImpl");
+        Object serviceObj = LuaServiceRegistry.get("DimensionServiceImpl");
         if (!(serviceObj instanceof DimensionServiceImpl service)) {
             throw new IllegalStateException("Dimension service is not registered; dimensions cannot be generated");
         }
@@ -224,7 +231,7 @@ public final class LuaBiomeSource extends BiomeSource {
     }
 
     private static DimensionServiceImpl currentService() {
-        Object service = com.luatweaker.core.service.LuaServiceRegistry.get("DimensionServiceImpl");
+        Object service = LuaServiceRegistry.get("DimensionServiceImpl");
         return service instanceof DimensionServiceImpl dim ? dim : null;
     }
 

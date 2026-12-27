@@ -3,6 +3,7 @@ package com.luatweaker.common.worldgen;
 import com.luatweaker.api.content.IDatapackService;
 import com.luatweaker.api.log.LogStage;
 import com.luatweaker.api.log.LuaTweakerLog;
+import com.luatweaker.core.service.AppliedEventHelper;
 import com.luatweaker.worldgen.WorldgenServiceImpl;
 import org.jetbrains.annotations.NotNull;
 
@@ -41,7 +42,7 @@ public class MinecraftWorldgenProvider {
             + biomeModifierFiles + " biome-modifier/custom-feature files, "
             + rawFiles + " raw passthrough files, "
             + mixedVeins + " mixed veins");
-        com.luatweaker.core.service.AppliedEventHelper.fire("WorldgenApplied", Map.of(
+        AppliedEventHelper.fire("WorldgenApplied", Map.of(
             "ores", ores,
             "vegetation", vegetation,
             "removals", removals,

@@ -1,5 +1,6 @@
 package com.luatweaker.common.content;
 
+import com.google.gson.JsonParser;
 import com.luatweaker.api.content.BooleanStateSpec;
 import com.luatweaker.content.DatapackServiceImpl;
 
@@ -31,7 +32,7 @@ final class MachineAssetFixtures {
     static void assertValidJson(Map<String, String> files) {
         assertFalse(files.isEmpty(), "generated assets expected");
         for (Map.Entry<String, String> entry : files.entrySet()) {
-            assertDoesNotThrow(() -> com.google.gson.JsonParser.parseString(entry.getValue()),
+            assertDoesNotThrow(() -> JsonParser.parseString(entry.getValue()),
                     "generated JSON must parse: " + entry.getKey() + " = " + entry.getValue());
         }
     }

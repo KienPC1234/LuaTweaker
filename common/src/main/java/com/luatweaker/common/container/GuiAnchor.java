@@ -4,6 +4,7 @@ import org.jetbrains.annotations.NotNull;
 
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -78,7 +79,7 @@ public final class GuiAnchor {
      * @param x      author offset (added for left/center, margin for right)
      */
     public static int labelX(@NotNull String align, int panelW, int textW, int x) {
-        String mode = align.trim().toLowerCase(java.util.Locale.ROOT);
+        String mode = align.trim().toLowerCase(Locale.ROOT);
         if (ALIGN_CENTER.equals(mode)) {
             return (panelW - textW) / 2 + x;
         }
@@ -111,7 +112,7 @@ public final class GuiAnchor {
     }
 
     private static @NotNull String normalized(@NotNull String anchor) {
-        String place = anchor.trim().toLowerCase(java.util.Locale.ROOT);
+        String place = anchor.trim().toLowerCase(Locale.ROOT);
         return place.isEmpty() ? "topleft" : place;
     }
 

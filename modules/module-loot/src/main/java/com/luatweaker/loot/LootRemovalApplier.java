@@ -1,5 +1,7 @@
 package com.luatweaker.loot;
 
+import com.luatweaker.api.loot.ILootService;
+
 import java.util.List;
 import java.util.Map;
 
@@ -33,40 +35,40 @@ final class LootRemovalApplier {
     }
 
     private static boolean matches(LootServiceImpl.RemovalEntry removal, String itemId) {
-        return com.luatweaker.api.loot.ILootService.WILDCARD_ITEM.equals(removal.itemId())
-                || itemId.equals(removal.itemId());
+        String removedItem = LootServiceImpl.normalizeId(removal.itemId());
+        return ILootService.WILDCARD_ITEM.equals(removedItem)
+                || LootServiceImpl.normalizeId(itemId).equals(removedItem);
     }
 
     private static void removeMobEntries(LootServiceImpl.RemovalEntry removal,
                                          Map<String, List<LootServiceImpl.MobDropEntry>> mobDrops) {
-        String entityId = removal.targetId().substring(MOB_PREFIX.length());
-        List<LootServiceImpl.MobDropEntry> drops = mobDrops.get(entityId);
-        if (drops != null) {
-            drops.removeIf(drop -> matches(removal, drop.itemId()));
-            if (drops.isEmpty()) {
-                mobDrops.remove(entityId, drops);
+        String entityId = LootServiceImpl.normalizeId(removal.targetId().substring(MOB_PREFIX.length()));
+        mobDrops.entrySet().removeIf(entry -> {
+            if (!LootServiceImpl.normalizeId(entry.getKey()).equals(entityId)) {
+                return false;
             }
-        }
+            entry.getValue().removeIf(drop -> matches(removal, drop.itemId()));
+            return entry.getValue().isEmpty();
+        });
     }
 
     private static void removeChestEntries(LootServiceImpl.RemovalEntry removal,
                                            Map<String, List<LootServiceImpl.ChestLootEntry>> chestLoot) {
-        String tableId = removal.targetId().substring(CHEST_PREFIX.length());
-        List<LootServiceImpl.ChestLootEntry> entries = chestLoot.get(tableId);
-        if (entries != null) {
-            entries.removeIf(entry -> matches(removal, entry.itemId()));
-            if (entries.isEmpty()) {
-                chestLoot.remove(tableId, entries);
+        String tableId = LootServiceImpl.normalizeId(removal.targetId().substring(CHEST_PREFIX.length()));
+        chestLoot.entrySet().removeIf(entry -> {
+            if (!LootServiceImpl.normalizeId(entry.getKey()).equals(tableId)) {
+                return false;
             }
-        }
+            entry.getValue().removeIf(loot -> matches(removal, loot.itemId()));
+            return entry.getValue().isEmpty();
+        });
     }
 
     private static void removeBlockEntry(LootServiceImpl.RemovalEntry removal,
                                          Map<String, LootServiceImpl.BlockDropEntry> blockDrops) {
-        String blockId = removal.targetId().substring(BLOCK_PREFIX.length());
-        LootServiceImpl.BlockDropEntry entry = blockDrops.get(blockId);
-        if (entry != null && matches(removal, entry.itemId())) {
-            blockDrops.remove(blockId);
-        }
+        String blockId = LootServiceImpl.normalizeId(removal.targetId().substring(BLOCK_PREFIX.length()));
+        blockDrops.entrySet().removeIf(entry ->
+                LootServiceImpl.normalizeId(entry.getKey()).equals(blockId)
+                        && matches(removal, entry.getValue().itemId()));
     }
 }

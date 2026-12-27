@@ -6,14 +6,19 @@ import com.luatweaker.common.entity.MinecraftEntityWrapper;
 import com.luatweaker.common.entity.MinecraftPlayerWrapper;
 import com.luatweaker.common.interaction.MinecraftInteractableItem;
 import com.luatweaker.common.util.CallbackFirewall;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
 
 import java.util.Map;
+import java.util.Objects;
 
 /**
  * Lua item callbacks shared by every item type.
@@ -28,7 +33,7 @@ public final class ItemHooks {
     }
 
     /** Returns {@code null} when the item has no handler (caller falls back to vanilla behavior). */
-    static InteractionResult handleUseOnBlock(net.minecraft.world.item.context.UseOnContext context,
+    static InteractionResult handleUseOnBlock(UseOnContext context,
                                               IItemBuilder builder) {
         if (context.getLevel().isClientSide() || builder.getOnUseOnBlockHandler() == null) {
             return null;
@@ -45,7 +50,7 @@ public final class ItemHooks {
     }
 
     static InteractionResultHolder<ItemStack> handleItemUse(Level level, Player player,
-                                                             net.minecraft.world.InteractionHand hand,
+                                                             InteractionHand hand,
                                                              IItemBuilder builder) {
         ItemStack stack = player.getItemInHand(hand);
         if (!level.isClientSide() && builder.getRightClickHandler() != null) {
@@ -122,8 +127,8 @@ public final class ItemHooks {
     }
 
     static void handleMineBlock(ItemStack stack, Level level,
-                                net.minecraft.world.level.block.state.BlockState state,
-                                net.minecraft.core.BlockPos pos, LivingEntity entity, IItemBuilder builder) {
+                                BlockState state,
+                                BlockPos pos, LivingEntity entity, IItemBuilder builder) {
         if (level.isClientSide() || builder.getOnMineBlockHandler() == null || !(entity instanceof Player player)) {
             return;
         }
@@ -154,11 +159,11 @@ public final class ItemHooks {
         int slot = -1;
         if (player != null) {
             var inventory = player.getInventory();
-            if (java.util.Objects.equals(player.getMainHandItem(), stack)) {
+            if (Objects.equals(player.getMainHandItem(), stack)) {
                 slot = inventory.selected;
             } else {
                 for (int i = 0; i < inventory.getContainerSize(); i++) {
-                    if (java.util.Objects.equals(inventory.getItem(i), stack)) {
+                    if (Objects.equals(inventory.getItem(i), stack)) {
                         slot = i;
                         break;
                     }

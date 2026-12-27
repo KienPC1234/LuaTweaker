@@ -10,10 +10,10 @@
     "AnvilMenuMixin"
   ],
   "client": [
+    "AbstractContainerScreenAccessor",
     "ItemInHandRendererMixin",
     "GameRendererAccessor",
     "GameRendererFovMixin",
-    "GameRendererRollMixin",
     "CameraMixin",
     "EntityRenderDispatcherMixin",
     "PostChainAccessor",

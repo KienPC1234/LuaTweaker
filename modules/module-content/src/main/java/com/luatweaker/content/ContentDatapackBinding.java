@@ -6,7 +6,12 @@ import com.luatweaker.api.pal.Platform;
 import com.luatweaker.api.vm.ILuaEngine;
 import com.luatweaker.api.vm.ILuaTable;
 import com.luatweaker.api.vm.ILuaValue;
+import com.luatweaker.api.wrapper.IngredientWrapper;
 import com.luatweaker.core.bind.LuaBinder;
+
+import java.util.Base64;
+import java.util.List;
+import java.util.function.Function;
 
 /** Registers the "datapack" table, its PascalCase aliases, and the global "tag" shortcut table. */
 final class ContentDatapackBinding {
@@ -71,7 +76,7 @@ final class ContentDatapackBinding {
             String relPath = args[off].asString();
             byte[] bytes;
             try {
-                bytes = java.util.Base64.getDecoder().decode(args[off + 1].asString());
+                bytes = Base64.getDecoder().decode(args[off + 1].asString());
             } catch (IllegalArgumentException e) {
                 throw new IllegalArgumentException(
                         "datapack:addAssetBase64 received invalid base64 for '" + relPath
@@ -186,13 +191,13 @@ final class ContentDatapackBinding {
         datapackTable.rawset("listLoaded", args -> {
             int off = LuaBinder.getOffset(args);
             String prefix = ContentBindingSupport.hasMinArgs(args, off, 1) ? args[off].asString() : "";
-            return toLuaList(engine, withLoaded(loaded -> loaded.listLoaded(prefix), java.util.List.of()));
+            return toLuaList(engine, withLoaded(loaded -> loaded.listLoaded(prefix), List.of()));
         });
 
         datapackTable.rawset("loadedNamespaces", args -> {
             int off = LuaBinder.getOffset(args);
             String packDir = ContentBindingSupport.hasMinArgs(args, off, 1) ? args[off].asString() : "data";
-            return toLuaList(engine, withLoaded(loaded -> loaded.loadedNamespaces(packDir), java.util.List.of()));
+            return toLuaList(engine, withLoaded(loaded -> loaded.loadedNamespaces(packDir), List.of()));
         });
     }
 
@@ -200,12 +205,12 @@ final class ContentDatapackBinding {
      * Runs a loaded-pack read against the active platform, or returns the fallback
      * when no server is running (unit tests, early startup).
      */
-    private static <T> T withLoaded(java.util.function.Function<IPlatformDatapack, T> action, T fallback) {
+    private static <T> T withLoaded(Function<IPlatformDatapack, T> action, T fallback) {
         IPlatformDatapack loaded = Platform.getDatapackOrNull();
         return loaded == null ? fallback : action.apply(loaded);
     }
 
-    private static ILuaValue toLuaList(ILuaEngine engine, java.util.List<String> values) {
+    private static ILuaValue toLuaList(ILuaEngine engine, List<String> values) {
         ILuaTable out = engine.createTable();
         for (int i = 0; i < values.size(); i++) {
             out.rawset(i + 1, values.get(i));
@@ -273,7 +278,7 @@ final class ContentDatapackBinding {
             if (!tagStr.startsWith("#")) {
                 tagStr = "#" + tagStr;
             }
-            return engine.toLuaValue(new com.luatweaker.api.wrapper.IngredientWrapper(tagStr));
+            return engine.toLuaValue(new IngredientWrapper(tagStr));
         }
 
         return null;

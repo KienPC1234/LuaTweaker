@@ -21,6 +21,7 @@ import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
@@ -139,7 +140,7 @@ final class StorageDiskIO {
                 // Only cache when the map is still current: a concurrent SetAsync replaces
                 // the copy-on-write map and removes the cache entry, so publishing afterwards
                 // would resurrect a stale document.
-                if (java.util.Objects.equals(playerStore.get(uuid), playerMap)) {
+                if (Objects.equals(playerStore.get(uuid), playerMap)) {
                     playerDocCache.put(uuid, pDoc);
                 }
             }

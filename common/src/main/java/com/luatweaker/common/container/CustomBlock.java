@@ -2,7 +2,9 @@ package com.luatweaker.common.container;
 
 import com.luatweaker.api.content.BoxSpec;
 import com.luatweaker.api.log.LogStage;
+import com.luatweaker.common.util.CallbackFirewall;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.context.BlockPlaceContext;
@@ -16,19 +18,21 @@ import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BiConsumer;
 
 public class CustomBlock extends Block {
     protected final String blockId;
     protected final String facingMode;
-    protected final Map<net.minecraft.core.Direction, VoxelShape> shapesByDirection;
+    protected final Map<Direction, VoxelShape> shapesByDirection;
     protected final VoxelShape defaultShape;
     @Nullable
     protected final AtomicReference<BiConsumer<Object, Object>> rightClickHandler;
@@ -78,7 +82,7 @@ public class CustomBlock extends Block {
         if (handler == null) {
             return;
         }
-        com.luatweaker.common.util.CallbackFirewall.run(() -> handler.accept(
+        CallbackFirewall.run(() -> handler.accept(
                         Map.of("X", pos.getX(), "Y", pos.getY(), "Z", pos.getZ()),
                         Map.of("X", neighborPos.getX(), "Y", neighborPos.getY(), "Z", neighborPos.getZ())),
                 LogStage.SYSTEM,
@@ -126,8 +130,8 @@ public class CustomBlock extends Block {
         // buildHorizontalShapes always returns a populated map, so testing !isEmpty()
         // would make every custom block non-occluding. Only a genuinely custom shape
         // (not the full-block default) should let neighbours render their faces.
-        if (!java.util.Objects.equals(defaultShape, net.minecraft.world.phys.shapes.Shapes.block())) {
-            return net.minecraft.world.phys.shapes.Shapes.empty();
+        if (!Objects.equals(defaultShape, Shapes.block())) {
+            return Shapes.empty();
         }
         return super.getOcclusionShape(state, level, pos);
     }

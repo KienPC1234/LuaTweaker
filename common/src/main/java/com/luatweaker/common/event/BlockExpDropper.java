@@ -1,6 +1,7 @@
 package com.luatweaker.common.event;
 
 import com.luatweaker.common.container.CustomContainerRegistry;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.server.level.ServerLevel;
@@ -20,7 +21,7 @@ public final class BlockExpDropper {
     private BlockExpDropper() {
     }
 
-    public static void dropExpIfNeeded(Level level, net.minecraft.core.BlockPos pos, BlockState state, Player player) {
+    public static void dropExpIfNeeded(Level level, BlockPos pos, BlockState state, Player player) {
         if (!(level instanceof ServerLevel serverLevel) || state == null || state.isAir()) {
             return;
         }

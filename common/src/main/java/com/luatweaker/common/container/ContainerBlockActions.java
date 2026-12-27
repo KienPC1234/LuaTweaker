@@ -3,6 +3,7 @@ package com.luatweaker.common.container;
 import com.luatweaker.api.event.EventNames;
 import com.luatweaker.api.log.LogStage;
 import com.luatweaker.common.entity.MinecraftPlayerWrapper;
+import com.luatweaker.common.interaction.MinecraftInteractableBlock;
 import com.luatweaker.common.util.CallbackFirewall;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -10,6 +11,7 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -32,7 +34,7 @@ final class ContainerBlockActions {
         CallbackFirewall.run(() -> {
             String dimension = level.dimension().location().toString();
             Object playerWrapper = new MinecraftPlayerWrapper(player);
-            Object blockWrapper = new com.luatweaker.common.interaction.MinecraftInteractableBlock(
+            Object blockWrapper = new MinecraftInteractableBlock(
                     dimension, pos.getX(), pos.getY(), pos.getZ());
             handler.accept(playerWrapper, blockWrapper);
         }, LogStage.SYSTEM, () -> "Failed right-click handler for " + blockId);
@@ -72,13 +74,13 @@ final class ContainerBlockActions {
             case "packed" -> {
                 ItemStack packed = new ItemStack(block);
                 container.saveToItem(packed, level.registryAccess());
-                net.minecraft.world.level.block.Block.popResource(level, pos, packed);
+                Block.popResource(level, pos, packed);
             }
             case "spill" -> {
                 for (int index = 0; index < container.getContainerSize(); index++) {
                     ItemStack stack = container.getItem(index);
                     if (!stack.isEmpty()) {
-                        net.minecraft.world.level.block.Block.popResource(level, pos, stack);
+                        Block.popResource(level, pos, stack);
                     }
                 }
             }

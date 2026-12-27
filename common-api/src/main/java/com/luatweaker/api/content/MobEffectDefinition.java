@@ -5,6 +5,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
+import java.util.Objects;
 
 /**
  * Declarative definition of a custom {@code MobEffect}.
@@ -29,8 +30,8 @@ public record MobEffectDefinition(@NotNull String id, int color, @NotNull String
                                   boolean curable) {
 
     public MobEffectDefinition {
-        java.util.Objects.requireNonNull(id, "id");
-        java.util.Objects.requireNonNull(category, "category");
+        Objects.requireNonNull(id, "id");
+        Objects.requireNonNull(category, "category");
         attributeModifiers = attributeModifiers == null ? List.of() : List.copyOf(attributeModifiers);
     }
 
@@ -43,8 +44,8 @@ public record MobEffectDefinition(@NotNull String id, int color, @NotNull String
     public record AttributeModifierSpec(@NotNull String attributeId, double amount,
                                         @NotNull String operation) {
         public AttributeModifierSpec {
-            java.util.Objects.requireNonNull(attributeId, "attributeId");
-            java.util.Objects.requireNonNull(operation, "operation");
+            Objects.requireNonNull(attributeId, "attributeId");
+            Objects.requireNonNull(operation, "operation");
         }
     }
 }

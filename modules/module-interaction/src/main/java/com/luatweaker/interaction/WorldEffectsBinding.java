@@ -1,5 +1,6 @@
 package com.luatweaker.interaction;
 
+import com.luatweaker.api.pal.Platform;
 import com.luatweaker.api.vm.ILuaEngine;
 import com.luatweaker.api.vm.ILuaTable;
 import com.luatweaker.api.vm.ILuaValue;
@@ -53,7 +54,7 @@ final class WorldEffectsBinding {
             }
             InteractionBindingSupport.warnExtraArgs("World:SpawnParticle", cursor, args.length);
 
-            com.luatweaker.api.pal.Platform.getInteraction().spawnParticle(
+            Platform.getInteraction().spawnParticle(
                     dimension, particleId,
                     position[0], position[1], position[2],
                     velocity[0], velocity[1], velocity[2], count, speed);
@@ -93,7 +94,7 @@ final class WorldEffectsBinding {
             SoundTail tail = readSoundTail(args, cursor);
             InteractionBindingSupport.warnExtraArgs("World:PlaySound", tail.cursor(), args.length);
 
-            com.luatweaker.api.pal.Platform.getInteraction().playSound(
+            Platform.getInteraction().playSound(
                     dimension, soundId, position[0], position[1], position[2],
                     (float) tail.volume(), (float) tail.pitch(), tail.source());
             return engine.nilValue();
@@ -140,7 +141,7 @@ final class WorldEffectsBinding {
             if (InteractionBindingSupport.hasMinArgs(args, off, 2) && args[off + 1].isString()) {
                 source = args[off + 1].asString();
             }
-            boolean stopped = com.luatweaker.api.pal.Platform.getInteraction()
+            boolean stopped = Platform.getInteraction()
                     .stopSound(dimension, soundId, source);
             return engine.wrapBoolean(stopped);
         });

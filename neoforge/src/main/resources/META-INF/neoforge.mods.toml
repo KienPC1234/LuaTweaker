@@ -15,3 +15,24 @@ LuaTweaker is an ultra-lightweight, near-instantaneous Minecraft scripting engin
 
 [[mixins]]
 config="luatweaker-common.mixins.json"
+
+[[dependencies.luatweaker]]
+modId="neoforge"
+type="required"
+versionRange="[21.1.0,)"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.luatweaker]]
+modId="minecraft"
+type="required"
+versionRange="[1.21.1]"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.luatweaker]]
+modId="architectury"
+type="required"
+versionRange="[13.0.0,)"
+ordering="AFTER"
+side="BOTH"

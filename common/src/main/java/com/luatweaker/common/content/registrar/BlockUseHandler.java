@@ -4,7 +4,10 @@ import com.luatweaker.api.content.IBlockBuilder;
 import com.luatweaker.api.log.LogStage;
 import com.luatweaker.api.log.LuaTweakerLog;
 import com.luatweaker.common.entity.MinecraftPlayerWrapper;
+import com.luatweaker.common.interaction.MinecraftInteractableBlock;
 import com.luatweaker.common.util.CallbackFirewall;
+import com.luatweaker.core.service.LuaServiceRegistry;
+import com.luatweaker.dimension.DimensionServiceImpl;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
@@ -40,7 +43,7 @@ final class BlockUseHandler {
             return null;
         }
         CallbackFirewall.run(() -> builder.getRightClickHandler().accept(new MinecraftPlayerWrapper(player),
-                        new com.luatweaker.common.interaction.MinecraftInteractableBlock(
+                        new MinecraftInteractableBlock(
                                 level.dimension().location().toString(), pos.getX(), pos.getY(), pos.getZ())),
                 LogStage.SYSTEM,
                 () -> "Failed block right-click handler for " + builder.getId());
@@ -58,8 +61,8 @@ final class BlockUseHandler {
         if (player == null || builder == null || builder.getId() == null) {
             return false;
         }
-        Object serviceObject = com.luatweaker.core.service.LuaServiceRegistry.get("DimensionServiceImpl");
-        if (!(serviceObject instanceof com.luatweaker.dimension.DimensionServiceImpl service)) {
+        Object serviceObject = LuaServiceRegistry.get("DimensionServiceImpl");
+        if (!(serviceObject instanceof DimensionServiceImpl service)) {
             return false;
         }
         String rawId = builder.getId();
@@ -77,7 +80,7 @@ final class BlockUseHandler {
      * engine default {@code luatweaker:} namespace, so both forms are tried.
      */
     @Nullable
-    private static String matchPortal(com.luatweaker.dimension.DimensionServiceImpl service, @NotNull String rawId) {
+    private static String matchPortal(DimensionServiceImpl service, @NotNull String rawId) {
         for (String candidate : candidateIds(rawId)) {
             try {
                 if (service.getPortalTarget(candidate) != null) {

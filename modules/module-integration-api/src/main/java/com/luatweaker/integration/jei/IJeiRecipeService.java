@@ -15,7 +15,8 @@ public interface IJeiRecipeService {
     /**
      * Registers a custom JEI recipe category.
      *
-     * @param spec category spec map (id, title, icon, background, size, catalysts, slots)
+     * @param spec category spec map (id, title, icon, bg, bgU, bgV, texWidth, texHeight,
+     *             size, catalysts, slots, arrow/flame position and durations, showMetaText)
      */
     void addJeiCategory(@NotNull Map<String, Object> spec);
 
@@ -23,7 +24,7 @@ public interface IJeiRecipeService {
      * Adds a recipe to a custom JEI recipe category.
      *
      * @param categoryId target category id
-     * @param recipe     recipe map (inputs, outputs, xp, cookTime)
+     * @param recipe     recipe map (inputs, outputs, xp, cookTime, energy, tooltips)
      */
     void addJeiRecipe(@NotNull String categoryId, @NotNull Map<String, Object> recipe);
 }

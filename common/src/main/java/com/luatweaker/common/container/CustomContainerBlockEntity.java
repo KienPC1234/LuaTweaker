@@ -3,24 +3,47 @@ package com.luatweaker.common.container;
 import com.luatweaker.api.event.EventNames;
 import com.luatweaker.api.log.LogStage;
 import com.luatweaker.api.log.LuaTweakerLog;
+import com.luatweaker.api.vm.ILuaTable;
+import com.luatweaker.common.integration.geckolib.GeoControllerSupport;
+import com.luatweaker.common.util.CallbackFirewall;
+import com.luatweaker.integration.geo.GeoModelSpec;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.NonNullList;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ClientGamePacketListener;
+import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.Container;
 import net.minecraft.world.ContainerHelper;
 import net.minecraft.world.MenuProvider;
+import net.minecraft.world.WorldlyContainer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import software.bernie.geckolib.animatable.GeoBlockEntity;
+import software.bernie.geckolib.animatable.instance.AnimatableInstanceCache;
+import software.bernie.geckolib.animation.AnimatableManager.ControllerRegistrar;
+import software.bernie.geckolib.util.GeckoLibUtil;
 
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.function.BiConsumer;
 
 /**
  * Generic Lua-configured container block entity. The slot count is fixed by the
@@ -38,32 +61,32 @@ import java.util.List;
  * reads and writes them with the existing {@code World:GetBlockEntityData} /
  * {@code World:SetBlockEntityData} calls.</p>
  */
-public class CustomContainerBlockEntity extends BlockEntity implements Container, net.minecraft.world.WorldlyContainer, MenuProvider, software.bernie.geckolib.animatable.GeoBlockEntity {
+public class CustomContainerBlockEntity extends BlockEntity implements Container, WorldlyContainer, MenuProvider, GeoBlockEntity {
     private static final float MIN_PROGRESS = 0.0f;
     private static final float MAX_PROGRESS = 1.0f;
 
 
-    private final software.bernie.geckolib.animatable.instance.AnimatableInstanceCache geoCache =
-            software.bernie.geckolib.util.GeckoLibUtil.createInstanceCache(this);
+    private final AnimatableInstanceCache geoCache =
+            GeckoLibUtil.createInstanceCache(this);
     private final CustomContainerBlock containerBlock;
     private final ContainerSpec spec;
     private final String defaultAnimation;
 
     @Override
-    public software.bernie.geckolib.animatable.instance.AnimatableInstanceCache getAnimatableInstanceCache() {
+    public AnimatableInstanceCache getAnimatableInstanceCache() {
         return this.geoCache;
     }
 
     @Override
-    public void registerControllers(software.bernie.geckolib.animation.AnimatableManager.ControllerRegistrar controllers) {
+    public void registerControllers(ControllerRegistrar controllers) {
         ContainerSpec liveSpec = resolveSpec();
-        com.luatweaker.integration.geo.GeoModelSpec geoSpec = liveSpec == null ? null : liveSpec.geoModel();
+        GeoModelSpec geoSpec = liveSpec == null ? null : liveSpec.geoModel();
         if (geoSpec == null) {
-            com.luatweaker.common.integration.geckolib.GeoControllerSupport.registerDefaultController(
+            GeoControllerSupport.registerDefaultController(
                     controllers, this, this.defaultAnimation);
             return;
         }
-        com.luatweaker.common.integration.geckolib.GeoControllerSupport.registerControllers(
+        GeoControllerSupport.registerControllers(
                 controllers, this, geoSpec,
                 () -> {
                     ContainerSpec current = resolveSpec();
@@ -100,7 +123,7 @@ public class CustomContainerBlockEntity extends BlockEntity implements Container
     private int fluidAmount;
     private float progress;
 
-    public CustomContainerBlockEntity(net.minecraft.core.BlockPos pos, BlockState state) {
+    public CustomContainerBlockEntity(BlockPos pos, BlockState state) {
         super(resolveType(state), pos, state);
         this.containerBlock = resolveContainer(state);
         this.spec = resolveInitialSpec(this.containerBlock);
@@ -134,13 +157,13 @@ public class CustomContainerBlockEntity extends BlockEntity implements Container
         return null;
     }
 
-    private static net.minecraft.world.level.block.entity.BlockEntityType<?> resolveType(BlockState state) {
+    private static BlockEntityType<?> resolveType(BlockState state) {
         if (state.getBlock() instanceof CustomContainerBlock container) {
-            net.minecraft.world.level.block.entity.BlockEntityType<CustomContainerBlockEntity> type = CustomContainerRegistry.TYPE_BY_BLOCK.get(container);
+            BlockEntityType<CustomContainerBlockEntity> type = CustomContainerRegistry.TYPE_BY_BLOCK.get(container);
             if (type != null) { return type; }
             LuaTweakerLog.get().warn(LogStage.SYSTEM, "No block entity type registered for container " + container.getContainerId() + " - using fallback");
         }
-        return net.minecraft.world.level.block.entity.BlockEntityType.BARREL;
+        return BlockEntityType.BARREL;
     }
 
     @Override
@@ -179,8 +202,8 @@ public class CustomContainerBlockEntity extends BlockEntity implements Container
     }
 
     @Override
-    public net.minecraft.network.protocol.Packet<net.minecraft.network.protocol.game.ClientGamePacketListener> getUpdatePacket() {
-        return net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket.create(this);
+    public Packet<ClientGamePacketListener> getUpdatePacket() {
+        return ClientboundBlockEntityDataPacket.create(this);
     }
 
     @Override
@@ -305,13 +328,13 @@ public class CustomContainerBlockEntity extends BlockEntity implements Container
 
     public int getCustomNumericValue(@Nullable String key) {
         if (key == null || extraNbt == null) { return 0; }
-        if (extraNbt.contains(key, net.minecraft.nbt.Tag.TAG_INT)) {
+        if (extraNbt.contains(key, Tag.TAG_INT)) {
             return extraNbt.getInt(key);
-        } else if (extraNbt.contains(key, net.minecraft.nbt.Tag.TAG_DOUBLE)) {
+        } else if (extraNbt.contains(key, Tag.TAG_DOUBLE)) {
             return (int) Math.round(extraNbt.getDouble(key));
-        } else if (extraNbt.contains(key, net.minecraft.nbt.Tag.TAG_FLOAT)) {
+        } else if (extraNbt.contains(key, Tag.TAG_FLOAT)) {
             return Math.round(extraNbt.getFloat(key));
-        } else if (extraNbt.contains(key, net.minecraft.nbt.Tag.TAG_LONG)) {
+        } else if (extraNbt.contains(key, Tag.TAG_LONG)) {
             return (int) extraNbt.getLong(key);
         }
         return 0;
@@ -394,13 +417,13 @@ public class CustomContainerBlockEntity extends BlockEntity implements Container
             container = c;
         }
         if (container == null) { return; }
-        String itemId = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
+        String itemId = BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
         final int fx = worldPosition.getX();
         final int fy = worldPosition.getY();
         final int fz = worldPosition.getZ();
         final CustomContainerBlock finalContainer = container;
         ContainerEvents.post(EventNames.CONTAINER_ITEM_REJECTED, engine -> {
-            com.luatweaker.api.vm.ILuaTable payload = ContainerEvents.basePayload(engine, finalContainer, fx, fy, fz);
+            ILuaTable payload = ContainerEvents.basePayload(engine, finalContainer, fx, fy, fz);
             payload.rawset("ItemId", engine.wrapString(itemId));
             payload.rawset("Count", engine.wrapNumber(stack.getCount()));
             payload.rawset("Slot", engine.wrapNumber(slot));
@@ -492,7 +515,7 @@ public class CustomContainerBlockEntity extends BlockEntity implements Container
 
     @Override
     public boolean stillValid(Player player) {
-        if (level == null || !java.util.Objects.equals(level.getBlockEntity(worldPosition), this)) {
+        if (level == null || !Objects.equals(level.getBlockEntity(worldPosition), this)) {
             return false;
         }
         double distance = DEFAULT_USE_DISTANCE;
@@ -589,7 +612,7 @@ public class CustomContainerBlockEntity extends BlockEntity implements Container
     }
 
     @Override
-    public int[] getSlotsForFace(net.minecraft.core.Direction side) {
+    public int[] getSlotsForFace(Direction side) {
         int[] result = new int[items.size()];
         for (int i = 0; i < result.length; i++) {
             result[i] = i;
@@ -603,12 +626,12 @@ public class CustomContainerBlockEntity extends BlockEntity implements Container
     }
 
     @Override
-    public boolean canPlaceItemThroughFace(int index, ItemStack itemStack, @Nullable net.minecraft.core.Direction direction) {
+    public boolean canPlaceItemThroughFace(int index, ItemStack itemStack, @Nullable Direction direction) {
         return canPlaceItem(index, itemStack);
     }
 
     @Override
-    public boolean canTakeItemThroughFace(int index, ItemStack itemStack, net.minecraft.core.Direction direction) {
+    public boolean canTakeItemThroughFace(int index, ItemStack itemStack, Direction direction) {
         return !isSlotLocked(index);
     }
 
@@ -626,15 +649,15 @@ public class CustomContainerBlockEntity extends BlockEntity implements Container
      * APIs. The engine never implements machine/pipe semantics itself - that is
      * Lua/addon territory.
      */
-    java.util.Map<String, Object> machineSnapshot(net.minecraft.core.BlockPos pos) {
-        return java.util.Map.of(
+    Map<String, Object> machineSnapshot(BlockPos pos) {
+        return Map.of(
                 "X", pos.getX(), "Y", pos.getY(), "Z", pos.getZ(),
                 "Energy", energyStored, "EnergyCapacity", getEnergyCapacity(),
                 "FluidId", fluidId, "FluidAmount", fluidAmount, "FluidCapacity", getFluidCapacity(),
                 "Progress", progress);
     }
 
-    public static void machineTick(net.minecraft.world.level.Level level, net.minecraft.core.BlockPos pos,
+    public static void machineTick(Level level, BlockPos pos,
                                    BlockState state, CustomContainerBlockEntity be) {
         if (level.isClientSide() || be.isRemoved()) {
             return;
@@ -643,12 +666,12 @@ public class CustomContainerBlockEntity extends BlockEntity implements Container
         if (interval > 1 && Math.floorMod(level.getGameTime(), interval) != 0) {
             return;
         }
-        java.util.function.BiConsumer<Object, Object> handler = be.resolveSpec().tickHandler();
+        BiConsumer<Object, Object> handler = be.resolveSpec().tickHandler();
         if (handler == null) {
             return;
         }
-        java.util.Map<String, Object> data = be.machineSnapshot(pos);
-        com.luatweaker.common.util.CallbackFirewall.run(() -> handler.accept(data, null),
+        Map<String, Object> data = be.machineSnapshot(pos);
+        CallbackFirewall.run(() -> handler.accept(data, null),
                 LogStage.SYSTEM, () -> "Failed Lua onTick handler at " + pos);
     }
 
@@ -667,11 +690,11 @@ public class CustomContainerBlockEntity extends BlockEntity implements Container
     @Override
     @NotNull
     public AbstractContainerMenu createMenu(int containerId, @NotNull Inventory playerInventory, @NotNull Player player) {
-        net.minecraft.world.inventory.MenuType<CustomContainerMenu> type = null;
+        MenuType<CustomContainerMenu> type = null;
         int rows = DEFAULT_ROWS;
         int cols = DEFAULT_COLS;
-        java.util.Map<Integer, int[]> slotPositions = null;
-        java.util.Set<Integer> lockedSlots = null;
+        Map<Integer, int[]> slotPositions = null;
+        Set<Integer> lockedSlots = null;
         boolean manualSlots = false;
         CustomContainerBlock container = this.containerBlock;
         if (container == null && level != null && level.getBlockState(worldPosition).getBlock() instanceof CustomContainerBlock c) {

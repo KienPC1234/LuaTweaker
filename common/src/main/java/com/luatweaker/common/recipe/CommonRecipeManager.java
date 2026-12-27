@@ -1,8 +1,11 @@
 package com.luatweaker.common.recipe;
 
+import com.luatweaker.api.content.IDatapackService;
 import com.luatweaker.api.recipe.IRecipeManagerService;
 import com.luatweaker.api.wrapper.IngredientWrapper;
 import com.luatweaker.api.wrapper.ItemCount;
+import com.luatweaker.common.integration.jei.CustomJeiRegistry;
+import com.luatweaker.core.service.LuaServiceRegistry;
 import com.luatweaker.integration.jei.IJeiRecipeService;
 
 import java.util.ArrayList;
@@ -46,14 +49,14 @@ public class CommonRecipeManager implements IRecipeManagerService, IJeiRecipeSer
     public record ReplacementData(String target, String replacement) {}
     public record CustomRecipeData(String recipeType, String recipeId, String jsonContent) {}
 
-    private final com.luatweaker.api.content.IDatapackService datapackService;
+    private final IDatapackService datapackService;
     private final List<RecipeModification> modifications = Collections.synchronizedList(new ArrayList<>());
 
     public CommonRecipeManager() {
         this(null);
     }
 
-    public CommonRecipeManager(com.luatweaker.api.content.IDatapackService datapackService) {
+    public CommonRecipeManager(IDatapackService datapackService) {
         this.datapackService = datapackService;
     }
 
@@ -158,22 +161,22 @@ public class CommonRecipeManager implements IRecipeManagerService, IJeiRecipeSer
 
     @Override
     public void addJeiCategory(Map<String, Object> spec) {
-        com.luatweaker.common.integration.jei.CustomJeiRegistry.registerCategoryFromSpec(spec);
+        CustomJeiRegistry.registerCategoryFromSpec(spec);
     }
 
     @Override
     public void addJeiRecipe(String categoryId, Map<String, Object> recipe) {
-        com.luatweaker.common.integration.jei.CustomJeiRegistry.registerRecipeFromSpec(categoryId, recipe);
+        CustomJeiRegistry.registerRecipeFromSpec(categoryId, recipe);
     }
 
     @Override
     public void registerCustom(String recipeType, String recipeId, String recipeDataJson) {
         modifications.add(new RecipeModification(ModificationType.ADD_CUSTOM,
                 new CustomRecipeData(recipeType, recipeId, recipeDataJson)));
-        com.luatweaker.api.content.IDatapackService ds = datapackService;
+        IDatapackService ds = datapackService;
         if (ds == null) {
-            Object obj = com.luatweaker.core.service.LuaServiceRegistry.get("DatapackServiceImpl");
-            if (obj instanceof com.luatweaker.api.content.IDatapackService registered) {
+            Object obj = LuaServiceRegistry.get("DatapackServiceImpl");
+            if (obj instanceof IDatapackService registered) {
                 ds = registered;
             }
         }

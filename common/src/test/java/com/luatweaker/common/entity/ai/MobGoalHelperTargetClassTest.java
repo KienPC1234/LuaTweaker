@@ -1,6 +1,12 @@
 package com.luatweaker.common.entity.ai;
 
 import com.luatweaker.api.entity.IEntity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.animal.Animal;
+import net.minecraft.world.entity.animal.IronGolem;
+import net.minecraft.world.entity.monster.Monster;
+import net.minecraft.world.entity.npc.AbstractVillager;
+import net.minecraft.world.entity.player.Player;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -23,42 +29,42 @@ class MobGoalHelperTargetClassTest {
 
     @Test
     void playerNameResolvesToPlayer() {
-        assertEquals(net.minecraft.world.entity.player.Player.class,
+        assertEquals(Player.class,
                 MobGoalHelper.resolveTargetClass("player", mockEntity()),
                 "the player target name must resolve to the vanilla Player class");
     }
 
     @Test
     void monstersNameResolvesToMonster() {
-        assertEquals(net.minecraft.world.entity.monster.Monster.class,
+        assertEquals(Monster.class,
                 MobGoalHelper.resolveTargetClass("MONSTERS", mockEntity()),
                 "the case-insensitive monsters name must resolve to the vanilla Monster class");
     }
 
     @Test
     void animalNameResolvesToAnimal() {
-        assertEquals(net.minecraft.world.entity.animal.Animal.class,
+        assertEquals(Animal.class,
                 MobGoalHelper.resolveTargetClass("animal", mockEntity()),
                 "the animal target name must resolve to the vanilla Animal class");
     }
 
     @Test
     void villagerNameResolvesToVillager() {
-        assertEquals(net.minecraft.world.entity.npc.AbstractVillager.class,
+        assertEquals(AbstractVillager.class,
                 MobGoalHelper.resolveTargetClass("villager", mockEntity()),
                 "the villager target name must resolve to the vanilla villager class");
     }
 
     @Test
     void golemNameResolvesToIronGolem() {
-        assertEquals(net.minecraft.world.entity.animal.IronGolem.class,
+        assertEquals(IronGolem.class,
                 MobGoalHelper.resolveTargetClass("golem", mockEntity()),
                 "the golem target name must resolve to the vanilla IronGolem class");
     }
 
     @Test
     void livingNameResolvesToLivingEntity() {
-        assertEquals(net.minecraft.world.entity.LivingEntity.class,
+        assertEquals(LivingEntity.class,
                 MobGoalHelper.resolveTargetClass("living", mockEntity()),
                 "the living target name must resolve to the vanilla LivingEntity class");
     }

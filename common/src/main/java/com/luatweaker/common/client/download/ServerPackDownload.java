@@ -4,6 +4,7 @@ import com.luatweaker.core.serverpacks.BundleDownloader;
 import com.luatweaker.core.serverpacks.ServerBundleInfo;
 import org.jetbrains.annotations.NotNull;
 
+import java.io.IOException;
 import java.nio.file.Path;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
@@ -70,7 +71,7 @@ public final class ServerPackDownload {
                 sink.accept("Server mod pack '" + bundle.label() + "' is already downloaded at "
                         + outcome.file() + ".");
             }
-        } catch (java.io.IOException | IllegalStateException e) {
+        } catch (IOException | IllegalStateException e) {
             sink.accept("Download failed for '" + bundle.label() + "': " + e.getMessage());
         } finally {
             release(bundle.bundleId());

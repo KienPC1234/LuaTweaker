@@ -8,6 +8,9 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.luava.runtime.LuaException;
 
+import java.util.ArrayDeque;
+import java.util.Deque;
+
 /**
  * Helper for resolving the owning LuaMod of the currently executing Lua code.
  *
@@ -22,8 +25,8 @@ public final class LuaModContext {
      * {@code mod} global this cannot be spoofed by Lua, so permission checks and command ownership
      * use it whenever it is available.
      */
-    private static final ThreadLocal<java.util.Deque<String>> LOADING_MOD =
-            ThreadLocal.withInitial(java.util.ArrayDeque::new);
+    private static final ThreadLocal<Deque<String>> LOADING_MOD =
+            ThreadLocal.withInitial(ArrayDeque::new);
 
     private LuaModContext() {}
 
@@ -32,7 +35,7 @@ public final class LuaModContext {
     }
 
     public static void popLoadingMod() {
-        java.util.Deque<String> stack = LOADING_MOD.get();
+        Deque<String> stack = LOADING_MOD.get();
         if (!stack.isEmpty()) {
             stack.pop();
         }
@@ -43,7 +46,7 @@ public final class LuaModContext {
 
     /** @return the mod whose entrypoint is executing on this thread, or null outside a load. */
     public static @Nullable String currentLoadingMod() {
-        java.util.Deque<String> stack = LOADING_MOD.get();
+        Deque<String> stack = LOADING_MOD.get();
         return stack.isEmpty() ? null : stack.peek();
     }
 

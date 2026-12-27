@@ -2,6 +2,7 @@ package com.luatweaker.common.client.dimension;
 
 import com.luatweaker.api.log.LogStage;
 import com.luatweaker.api.log.LuaTweakerLog;
+import com.luatweaker.core.service.LuaServiceRegistry;
 import com.luatweaker.dimension.DimensionConfig;
 import com.luatweaker.dimension.DimensionServiceImpl;
 import com.mojang.blaze3d.systems.RenderSystem;
@@ -17,6 +18,8 @@ import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
+
+import java.util.function.BiConsumer;
 
 /**
  * Custom sky for Lua dimensions: renders a colored sky disc using the same
@@ -39,7 +42,7 @@ public class LuaDimensionEffects extends DimensionSpecialEffects {
         super(CLOUD_HEIGHT, true, SkyType.NONE, false, false);
     }
 
-    public static void register(java.util.function.BiConsumer<ResourceLocation, DimensionSpecialEffects> consumer) {
+    public static void register(BiConsumer<ResourceLocation, DimensionSpecialEffects> consumer) {
         consumer.accept(EFFECTS_ID, new LuaDimensionEffects());
         LuaTweakerLog.get().info(LogStage.SYSTEM,
                 "Registered custom dimension sky effects under '" + EFFECTS_ID + "'");
@@ -91,7 +94,7 @@ public class LuaDimensionEffects extends DimensionSpecialEffects {
 
     private static int skyColorFor(ClientLevel level) {
         ResourceLocation dimensionId = level.dimension().location();
-        Object service = com.luatweaker.core.service.LuaServiceRegistry.get("DimensionServiceImpl");
+        Object service = LuaServiceRegistry.get("DimensionServiceImpl");
         if (service instanceof DimensionServiceImpl dim) {
             DimensionConfig config = dim.getConfig(dimensionId.toString());
             if (config != null) {

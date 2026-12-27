@@ -1,5 +1,6 @@
 package com.luatweaker.common.interaction;
 
+import com.luatweaker.common.container.CustomContainerBlockEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import org.jetbrains.annotations.NotNull;
@@ -16,7 +17,7 @@ final class MachineBlockOps {
     }
 
     private static boolean applyEnergy(ServerLevel level, BlockPos pos, int amount) {
-        if (!(level.getBlockEntity(pos) instanceof com.luatweaker.common.container.CustomContainerBlockEntity container)) {
+        if (!(level.getBlockEntity(pos) instanceof CustomContainerBlockEntity container)) {
             return false;
         }
         container.setEnergyStored(amount);
@@ -29,7 +30,7 @@ final class MachineBlockOps {
     }
 
     private static boolean applyFluid(ServerLevel level, BlockPos pos, String fluidId, int amount) {
-        if (!(level.getBlockEntity(pos) instanceof com.luatweaker.common.container.CustomContainerBlockEntity container)) {
+        if (!(level.getBlockEntity(pos) instanceof CustomContainerBlockEntity container)) {
             return false;
         }
         container.setFluid(fluidId, amount);
@@ -45,7 +46,7 @@ final class MachineBlockOps {
     }
 
     private static int addEnergy(ServerLevel level, BlockPos pos, int amount) {
-        if (!(level.getBlockEntity(pos) instanceof com.luatweaker.common.container.CustomContainerBlockEntity container)) {
+        if (!(level.getBlockEntity(pos) instanceof CustomContainerBlockEntity container)) {
             return 0;
         }
         int current = container.getEnergyStored();
@@ -63,7 +64,7 @@ final class MachineBlockOps {
     }
 
     private static boolean storeProgress(ServerLevel level, BlockPos pos, float progress) {
-        if (!(level.getBlockEntity(pos) instanceof com.luatweaker.common.container.CustomContainerBlockEntity container)) {
+        if (!(level.getBlockEntity(pos) instanceof CustomContainerBlockEntity container)) {
             return false;
         }
         container.setProgress(progress);
@@ -76,7 +77,7 @@ final class MachineBlockOps {
     }
 
     private static float readProgress(ServerLevel level, BlockPos pos) {
-        if (!(level.getBlockEntity(pos) instanceof com.luatweaker.common.container.CustomContainerBlockEntity container)) {
+        if (!(level.getBlockEntity(pos) instanceof CustomContainerBlockEntity container)) {
             return 0.0f;
         }
         return container.getProgress();

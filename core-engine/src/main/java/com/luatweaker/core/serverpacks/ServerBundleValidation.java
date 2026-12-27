@@ -5,6 +5,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.net.URI;
 import java.net.URISyntaxException;
+import java.util.Locale;
 
 /**
  * Fails a raw {@link ServerBundleSpec} closed into a {@link ServerBundleInfo}.
@@ -74,7 +75,7 @@ public final class ServerBundleValidation {
         if (sha256 == null) {
             return null;
         }
-        String clean = sha256.trim().toLowerCase(java.util.Locale.ROOT);
+        String clean = sha256.trim().toLowerCase(Locale.ROOT);
         if (!clean.matches("[0-9a-f]{" + ServerBundleInfo.SHA256_HEX_CHARS + "}")) {
             return null;
         }
@@ -118,7 +119,7 @@ public final class ServerBundleValidation {
         if (!allNameChars(clean)) {
             return null;
         }
-        if (!clean.toLowerCase(java.util.Locale.ROOT).endsWith(".zip")) {
+        if (!clean.toLowerCase(Locale.ROOT).endsWith(".zip")) {
             return null;
         }
         return clean;

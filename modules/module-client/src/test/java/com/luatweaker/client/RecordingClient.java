@@ -27,7 +27,16 @@ final class RecordingClient implements IPlatformClient {
     String lastStoppedSounds;
     String lastStoppedSource;
     int stopAllCalls;
+    DrawnItem lastDrawnItem;
     private boolean handleStopped;
+
+    record DrawnItem(String itemId, float x, float y, int sizePx, int count) {
+    }
+
+    @Override
+    public void imguiDrawItemIcon(String itemId, float x, float y, int sizePx, int count) {
+        lastDrawnItem = new DrawnItem(itemId, x, y, sizePx, count);
+    }
 
     List<String> playedSounds() {
         return Collections.unmodifiableList(sounds);

@@ -3,6 +3,7 @@ package com.luatweaker.core.serverpacks;
 import org.jetbrains.annotations.NotNull;
 
 import java.net.URI;
+import java.net.URISyntaxException;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 
@@ -67,7 +68,7 @@ public record ServerBundleInfo(
         try {
             String host = new URI(url).getHost();
             return host == null ? url : host;
-        } catch (IllegalArgumentException | java.net.URISyntaxException e) {
+        } catch (IllegalArgumentException | URISyntaxException e) {
             return url;
         }
     }

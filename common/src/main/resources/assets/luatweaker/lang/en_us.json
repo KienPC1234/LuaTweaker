@@ -1,5 +1,7 @@
 {
   "itemGroup.luatweaker": "LuaTweaker",
+  "key.categories.luatweaker": "LuaTweaker",
+  "key.luatweaker.manager": "Open LuaMod Manager",
   "luatweaker.configuration.title": "LuaTweaker Configs",
   "luatweaker.configuration.debug": "Enable Debug Logging",
   "luatweaker.configuration.autoGenerateStubs": "Auto Generate Stubs",

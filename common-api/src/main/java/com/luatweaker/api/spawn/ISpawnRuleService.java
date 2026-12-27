@@ -5,6 +5,9 @@ import com.luatweaker.api.doc.LuaDocFragments;
 import com.luatweaker.api.vm.ILuaValue;
 import org.jetbrains.annotations.NotNull;
 
+import java.util.List;
+import java.util.Set;
+
 /**
  * Per-dimension custom spawn handler. The engine only provides the timing:
  * it calls your Lua handler periodically so you can spawn exactly what you
@@ -60,7 +63,7 @@ public interface ISpawnRuleService {
     )
     @NotNull
     default Object getRules(@NotNull String dimensionId) {
-        return java.util.List.of();
+        return List.of();
     }
 
     @LuaDoc(
@@ -69,7 +72,7 @@ public interface ISpawnRuleService {
     default void clearSpawnCheck() {}
 
     @NotNull
-    default java.util.Set<String> getRegisteredDimensions() {
-        return java.util.Set.of();
+    default Set<String> getRegisteredDimensions() {
+        return Set.of();
     }
 }

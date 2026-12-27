@@ -7,6 +7,7 @@ import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.network.chat.contents.TranslatableContents;
+import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -26,7 +27,7 @@ class TextComponentConverterTest {
 
         Component component = TextComponentConverter.toComponent(spec);
 
-        org.junit.jupiter.api.Assertions.assertAll(
+        Assertions.assertAll(
                 () -> assertEquals("Hello", component.getString(), "the literal text must survive conversion"),
                 () -> assertEquals(0xFF0000, component.getStyle().getColor().getValue(), "the RGB color must be applied"),
                 () -> assertTrue(component.getStyle().isBold(), "bold must be applied")
@@ -45,7 +46,7 @@ class TextComponentConverterTest {
 
         ClickEvent click = component.getStyle().getClickEvent();
         HoverEvent hover = component.getStyle().getHoverEvent();
-        org.junit.jupiter.api.Assertions.assertAll(
+        Assertions.assertAll(
                 () -> assertEquals(ClickEvent.Action.RUN_COMMAND, click.getAction(), "the click action must be converted"),
                 () -> assertEquals("/say hi", click.getValue(), "the click value must be converted"),
                 () -> assertEquals(HoverEvent.Action.SHOW_TEXT, hover.getAction(), "the hover must become a show_text event"),
@@ -60,7 +61,7 @@ class TextComponentConverterTest {
 
         Component component = TextComponentConverter.toComponent(spec);
 
-        org.junit.jupiter.api.Assertions.assertAll(
+        Assertions.assertAll(
                 () -> assertInstanceOf(TranslatableContents.class, component.getContents(),
                         "a translatable node must produce TranslatableContents"),
                 () -> assertEquals("item.example.name", ((TranslatableContents) component.getContents()).getKey(),
@@ -86,7 +87,7 @@ class TextComponentConverterTest {
                 new TextStyle("red", null, null, null, null, null, null, null, null, null));
         TextSpec badFont = TextSpec.literal("x").withStyle(
                 new TextStyle(null, null, null, null, null, null, "not a resource id", null, null, null));
-        org.junit.jupiter.api.Assertions.assertAll(
+        Assertions.assertAll(
                 () -> assertThrows(IllegalArgumentException.class, () -> TextComponentConverter.toComponent(badColor),
                         "an invalid color must fail instead of silently rendering white"),
                 () -> assertThrows(IllegalArgumentException.class, () -> TextComponentConverter.toComponent(badFont),

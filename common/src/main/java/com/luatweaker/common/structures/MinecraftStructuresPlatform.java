@@ -3,6 +3,7 @@ package com.luatweaker.common.structures;
 import com.luatweaker.api.log.LogStage;
 import com.luatweaker.api.log.LuaTweakerLog;
 import com.luatweaker.api.pal.IPlatformStructures;
+import com.luatweaker.common.CommonServerHolder;
 import com.luatweaker.common.interaction.ServerLevels;
 import com.luatweaker.structures.NbtStructureLoader;
 import net.minecraft.core.BlockPos;
@@ -11,14 +12,15 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Mirror;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
-import com.luatweaker.common.CommonServerHolder;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.Locale;
 import java.util.Optional;
 
 /**
@@ -36,7 +38,7 @@ public class MinecraftStructuresPlatform implements IPlatformStructures {
      * Block-update flags for placement: update neighbors + sync to clients,
      * the same combination {@code /setblock} uses ({@code Block.UPDATE_ALL}).
      */
-    private static final int PLACE_FLAGS = net.minecraft.world.level.block.Block.UPDATE_ALL;
+    private static final int PLACE_FLAGS = Block.UPDATE_ALL;
 
     @Override
     public boolean placeTemplate(@NotNull String templateId, @NotNull String dimensionId,
@@ -101,7 +103,7 @@ public class MinecraftStructuresPlatform implements IPlatformStructures {
     }
 
     private static @NotNull Rotation parseRotation(@NotNull String rotation) {
-        return switch (rotation == null ? "" : rotation.strip().toLowerCase(java.util.Locale.ROOT)) {
+        return switch (rotation == null ? "" : rotation.strip().toLowerCase(Locale.ROOT)) {
             case "none" -> Rotation.NONE;
             case "clockwise_90" -> Rotation.CLOCKWISE_90;
             case "clockwise_180" -> Rotation.CLOCKWISE_180;
@@ -112,7 +114,7 @@ public class MinecraftStructuresPlatform implements IPlatformStructures {
     }
 
     private static @NotNull Mirror parseMirror(@NotNull String mirror) {
-        return switch (mirror == null ? "" : mirror.strip().toLowerCase(java.util.Locale.ROOT)) {
+        return switch (mirror == null ? "" : mirror.strip().toLowerCase(Locale.ROOT)) {
             case "none" -> Mirror.NONE;
             case "left_right" -> Mirror.LEFT_RIGHT;
             case "front_back" -> Mirror.FRONT_BACK;

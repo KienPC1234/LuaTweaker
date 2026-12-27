@@ -5,6 +5,8 @@ import com.luatweaker.core.logger.AsyncFileLogger;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 
+import java.io.ByteArrayOutputStream;
+
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
@@ -47,7 +49,7 @@ class DynamicJavaProxyPackageBlacklistTest {
         // System has no instances, so the adjacent java.io entry proves the same
         // package-prefix code path through a reachable blocked class.
         ILuaEngine engine = DynamicJavaProxyTestSupport.engineWithProbe(
-                PROBE, new java.io.ByteArrayOutputStream());
+                PROBE, new ByteArrayOutputStream());
         engine.executeString(
                 "assert(_probe.write == nil, 'java.io writes must be blocked')",
                 "blacklist_io");

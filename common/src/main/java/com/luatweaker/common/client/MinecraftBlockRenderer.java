@@ -9,6 +9,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import org.joml.Quaternionf;
@@ -66,7 +67,7 @@ public class MinecraftBlockRenderer implements IBlockRenderer {
         ResourceLocation rl = ResourceLocation.tryParse(itemId);
         if (rl == null) { return; }
         var item = BuiltInRegistries.ITEM.get(rl);
-        if (item == null || item == net.minecraft.world.item.Items.AIR) { return; }
+        if (item == null || item == Items.AIR) { return; }
         ItemStack stack = new ItemStack(item, Math.max(1, count));
         int l = light > 0 ? light : packedLight;
         context.getItemRenderer().renderStatic(stack, ItemDisplayContext.FIXED, l, packedOverlay,

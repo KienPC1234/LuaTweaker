@@ -7,13 +7,14 @@ import com.luatweaker.api.vm.ILuaEngine;
 import com.luatweaker.api.vm.ILuaTable;
 import com.luatweaker.api.vm.ILuaValue;
 import com.luatweaker.core.bind.LuaBinder;
+import com.luatweaker.integration.jei.IJeiRecipeService;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
-/** Binds JEI category/recipe integration builders. */
+/** Binds JEI category builders and delegates recipe/runtime bindings to collaborators. */
 final class RecipeJeiBinding {
 
     private RecipeJeiBinding() {
@@ -21,16 +22,16 @@ final class RecipeJeiBinding {
 
     static void bindJeiBindings(ILuaEngine engine, ILuaTable recipeTable, IRecipeManagerService service) {
         bindJeiCategory(engine, recipeTable, service);
-        bindJeiRecipe(recipeTable, service);
+        RecipeJeiRecipeBinding.bindAddRecipe(recipeTable, service);
+        RecipeJeiRuntimeBinding.bindRuntimeAndGui(engine, recipeTable);
     }
 
     private static void bindJeiCategory(ILuaEngine engine, ILuaTable recipeTable, IRecipeManagerService service) {
         recipeTable.rawset("NewJeiCategory", args -> {
             int off = LuaBinder.getOffset(args);
-            String id = args[off].asString();
             ILuaTable builder = engine.createTable();
             Map<String, Object> spec = new ConcurrentHashMap<>();
-            spec.put("id", id);
+            spec.put("id", args[off].asString());
             List<String> catalysts = new ArrayList<>();
             List<Map<String, Object>> slots = new ArrayList<>();
             spec.put("catalysts", catalysts);
@@ -38,14 +39,13 @@ final class RecipeJeiBinding {
             spec.put("width", 150);
             spec.put("height", 60);
 
-            bindJeiCategoryBasics(builder, spec, catalysts);
-            bindJeiCategorySlots(builder, spec, slots, service);
+            bindBasics(builder, spec, catalysts);
+            bindWidgets(builder, spec, slots, service);
             return builder;
         });
     }
 
-    private static void bindJeiCategoryBasics(ILuaTable builder,
-            Map<String, Object> spec, List<String> catalysts) {
+    private static void bindBasics(ILuaTable builder, Map<String, Object> spec, List<String> catalysts) {
         builder.rawset("Title", a -> {
             RecipeBindingSupport.bindFirstString(a, v -> spec.put("title", v));
             return builder;
@@ -55,7 +55,7 @@ final class RecipeJeiBinding {
             return builder;
         });
         builder.rawset("Background", a -> {
-            RecipeBindingSupport.bindFirstString(a, v -> spec.put("bg", v));
+            applyBackground(a, spec);
             return builder;
         });
         builder.rawset("Size", a -> {
@@ -70,40 +70,47 @@ final class RecipeJeiBinding {
             RecipeBindingSupport.bindFirstString(a, catalysts::add);
             return builder;
         });
+        builder.rawset("ShowMetaText", a -> {
+            int aOff = LuaBinder.getOffset(a);
+            if (RecipeBindingSupport.hasMinArgs(a, aOff, 1)) {
+                spec.put("showMetaText", a[aOff].asBoolean());
+            }
+            return builder;
+        });
     }
 
-    private static void bindJeiCategorySlots(ILuaTable builder,
-            Map<String, Object> spec, List<Map<String, Object>> slots, IRecipeManagerService service) {
+    private static void applyBackground(ILuaValue[] args, Map<String, Object> spec) {
+        int off = LuaBinder.getOffset(args);
+        if (!RecipeBindingSupport.hasMinArgs(args, off, 1)) {
+            return;
+        }
+        spec.put("bg", args[off].asString());
+        if (RecipeBindingSupport.hasMinArgs(args, off, 3)) {
+            spec.put("bgU", args[off + 1].asInt());
+            spec.put("bgV", args[off + 2].asInt());
+        }
+        if (RecipeBindingSupport.hasMinArgs(args, off, 5)) {
+            spec.put("texWidth", args[off + 3].asInt());
+            spec.put("texHeight", args[off + 4].asInt());
+        }
+    }
+
+    private static void bindWidgets(ILuaTable builder, Map<String, Object> spec,
+                                    List<Map<String, Object>> slots, IRecipeManagerService service) {
         builder.rawset("Slot", a -> {
-            int aOff = LuaBinder.getOffset(a);
-            if (RecipeBindingSupport.hasMinArgs(a, aOff, 2)) {
-                Map<String, Object> slotMap = new ConcurrentHashMap<>();
-                slotMap.put("x", a[aOff].asInt());
-                slotMap.put("y", a[aOff + 1].asInt());
-                boolean isInput = !RecipeBindingSupport.hasMinArgs(a, aOff, 3) || a[aOff + 2].asBoolean();
-                slotMap.put("isInput", isInput);
-                slots.add(slotMap);
-            }
+            addSlotSpec(a, slots);
             return builder;
         });
         builder.rawset("Arrow", a -> {
-            int aOff = LuaBinder.getOffset(a);
-            if (RecipeBindingSupport.hasMinArgs(a, aOff, 2)) {
-                spec.put("arrowX", a[aOff].asInt());
-                spec.put("arrowY", a[aOff + 1].asInt());
-            }
+            applyWidget(a, spec, "arrowX", "arrowY", "arrowDuration");
             return builder;
         });
         builder.rawset("Flame", a -> {
-            int aOff = LuaBinder.getOffset(a);
-            if (RecipeBindingSupport.hasMinArgs(a, aOff, 2)) {
-                spec.put("flameX", a[aOff].asInt());
-                spec.put("flameY", a[aOff + 1].asInt());
-            }
+            applyWidget(a, spec, "flameX", "flameY", "flameDuration");
             return builder;
         });
         builder.rawset(RecipeBindingSupport.METHOD_REGISTER, a -> {
-            if (service instanceof com.luatweaker.integration.jei.IJeiRecipeService jei) {
+            if (service instanceof IJeiRecipeService jei) {
                 jei.addJeiCategory(spec);
             } else {
                 LuaTweakerLog.get().warn(LogStage.SYSTEM,
@@ -113,61 +120,50 @@ final class RecipeJeiBinding {
         });
     }
 
-    private static void bindJeiRecipe(ILuaTable recipeTable, IRecipeManagerService service) {
-        recipeTable.rawset("AddJeiRecipe", args -> {
-            int off = LuaBinder.getOffset(args);
-            if (RecipeBindingSupport.hasMinArgs(args, off, 2)) {
-                String catId = args[off].asString();
-                ILuaValue recipeVal = args[off + 1];
-                if (recipeVal.isTable()) {
-                    Map<String, Object> recipeMap = buildJeiRecipeMap(recipeVal.asTable());
-                    if (service instanceof com.luatweaker.integration.jei.IJeiRecipeService jei) {
-                        jei.addJeiRecipe(catId, recipeMap);
-                    } else {
-                        LuaTweakerLog.get().warn(LogStage.SYSTEM,
-                                "[Recipes] AddJeiRecipe ignored: recipe service has no JEI integration.");
-                    }
-                }
-            }
-            return null;
-        });
+    private static void addSlotSpec(ILuaValue[] args, List<Map<String, Object>> slots) {
+        int off = LuaBinder.getOffset(args);
+        if (!RecipeBindingSupport.hasMinArgs(args, off, 2)) {
+            return;
+        }
+        Map<String, Object> slotMap = new ConcurrentHashMap<>();
+        slotMap.put("x", args[off].asInt());
+        slotMap.put("y", args[off + 1].asInt());
+        applySlotRole(args, off, slotMap);
+        putOptionalString(args, off + 3, slotMap, "background");
+        putOptionalString(args, off + 4, slotMap, "name");
+        putOptionalString(args, off + 5, slotMap, "tooltip");
+        slots.add(slotMap);
     }
 
-    private static Map<String, Object> buildJeiRecipeMap(ILuaTable tbl) {
-        Map<String, Object> recipeMap = new ConcurrentHashMap<>();
-
-        ILuaValue inVal = tbl.rawget("inputs");
-        if (inVal.isTable()) {
-            recipeMap.put("inputs", readJeiStringList(inVal.asTable()));
+    private static void applySlotRole(ILuaValue[] args, int off, Map<String, Object> slotMap) {
+        if (args.length <= off + 2 || args[off + 2].isNil()) {
+            slotMap.put("isInput", true);
+            return;
         }
-
-        ILuaValue outVal = tbl.rawget("outputs");
-        if (outVal.isTable()) {
-            recipeMap.put("outputs", readJeiStringList(outVal.asTable()));
+        ILuaValue roleOrBool = args[off + 2];
+        if (roleOrBool.isString()) {
+            slotMap.put("role", roleOrBool.asString());
+        } else {
+            slotMap.put("isInput", roleOrBool.asBoolean());
         }
-
-        ILuaValue xpVal = tbl.rawget("xp");
-        if (!xpVal.isNil() && xpVal.toJavaObject() instanceof Number xpNum) {
-            recipeMap.put("xp", xpNum.floatValue());
-        }
-
-        ILuaValue timeVal = tbl.rawget("cookTime");
-        if (timeVal.isNil()) {
-            timeVal = tbl.rawget("time");
-        }
-        if (!timeVal.isNil() && timeVal.toJavaObject() instanceof Number timeNum) {
-            recipeMap.put("cookTime", timeNum.intValue());
-        }
-        return recipeMap;
     }
 
-    private static List<String> readJeiStringList(ILuaTable listTbl) {
-        List<String> list = new ArrayList<>();
-        for (int i = 1; i <= listTbl.length(); i++) {
-            list.add(listTbl.rawget(i).asString());
+    private static void putOptionalString(ILuaValue[] args, int index, Map<String, Object> dst, String key) {
+        if (args.length > index && !args[index].isNil()) {
+            dst.put(key, args[index].asString());
         }
-        return list;
+    }
+
+    private static void applyWidget(ILuaValue[] args, Map<String, Object> spec,
+                                    String xKey, String yKey, String durationKey) {
+        int off = LuaBinder.getOffset(args);
+        if (!RecipeBindingSupport.hasMinArgs(args, off, 2)) {
+            return;
+        }
+        spec.put(xKey, args[off].asInt());
+        spec.put(yKey, args[off + 1].asInt());
+        if (RecipeBindingSupport.hasMinArgs(args, off, 3) && !args[off + 2].isNil()) {
+            spec.put(durationKey, args[off + 2].asInt());
+        }
     }
 }
-
-

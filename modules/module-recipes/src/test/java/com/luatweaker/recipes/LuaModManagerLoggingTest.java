@@ -6,6 +6,7 @@ import java.nio.file.Files;
 
 import com.luatweaker.api.vm.ILuaEngine;
 import com.luatweaker.core.logger.AsyncFileLogger;
+import com.luatweaker.core.mod.LuaModManager;
 import com.luatweaker.core.vm.LuaEngineFactory;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
@@ -51,7 +52,7 @@ class LuaModManagerLoggingTest {
         Files.writeString(mainFile.toPath(), MAIN_LUA);
 
         ILuaEngine engine = LuaEngineFactory.create(true);
-        com.luatweaker.core.mod.LuaModManager.loadLuaMods(luamodsDir, engine, "universal");
+        LuaModManager.loadLuaMods(luamodsDir, engine, "universal");
         return luamodsDir;
     }
 

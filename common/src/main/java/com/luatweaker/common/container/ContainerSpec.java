@@ -4,6 +4,8 @@ import com.luatweaker.api.content.BooleanStateSpec;
 import com.luatweaker.api.content.BoxSpec;
 import com.luatweaker.api.content.IBlockBuilder;
 import com.luatweaker.api.content.MachineBarSpec;
+import com.luatweaker.api.interaction.GeoKeyframeHandler;
+import com.luatweaker.integration.geo.GeoModelSpec;
 
 import java.util.List;
 import java.util.Map;
@@ -39,8 +41,8 @@ public record ContainerSpec(
         String facing,
         List<BoxSpec> boxes,
         BiConsumer<Object, Object> renderHandler,
-        com.luatweaker.integration.geo.GeoModelSpec geoModel,
-        com.luatweaker.api.interaction.GeoKeyframeHandler geoKeyframeHandler,
+        GeoModelSpec geoModel,
+        GeoKeyframeHandler geoKeyframeHandler,
         boolean manualSlots) {
 
     /** Defaults for blocks that have a block entity but no container grid (pipes, simple machines). */

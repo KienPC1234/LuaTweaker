@@ -1,5 +1,6 @@
 package com.luatweaker.network;
 
+import com.luatweaker.api.entity.IPlayer;
 import com.luatweaker.api.log.LogStage;
 import com.luatweaker.api.log.LuaTweakerLog;
 import com.luatweaker.api.pal.Platform;
@@ -8,6 +9,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Predicate;
 
 /** Outbound RemoteEvent delivery with rate limiting. */
 final class RemoteEventSender {
@@ -21,11 +23,11 @@ final class RemoteEventSender {
     private final double channelBurst;
     private final double channelRefillPerSecond;
     private final String localClientBudgetKey;
-    private final java.util.function.Predicate<String> channelKnown;
+    private final Predicate<String> channelKnown;
 
     RemoteEventSender(RateLimiter rateLimiter, double eventBurst, double eventRefillPerSecond,
                       double channelBurst, double channelRefillPerSecond,
-                      String localClientBudgetKey, java.util.function.Predicate<String> channelKnown) {
+                      String localClientBudgetKey, Predicate<String> channelKnown) {
         this.rateLimiter = rateLimiter;
         this.eventBurst = eventBurst;
         this.eventRefillPerSecond = eventRefillPerSecond;
@@ -93,7 +95,7 @@ final class RemoteEventSender {
             return targets;
         }
         try {
-            for (com.luatweaker.api.entity.IPlayer player : Platform.getEntity().getAllPlayers()) {
+            for (IPlayer player : Platform.getEntity().getAllPlayers()) {
                 addTarget(targets, player, excludedPlayerUuid);
             }
         } catch (IllegalStateException e) {
@@ -103,7 +105,7 @@ final class RemoteEventSender {
         return targets;
     }
 
-    private static void addTarget(List<String> targets, @Nullable com.luatweaker.api.entity.IPlayer player,
+    private static void addTarget(List<String> targets, @Nullable IPlayer player,
                                   @Nullable String excludedPlayerUuid) {
         if (player == null) {
             return;

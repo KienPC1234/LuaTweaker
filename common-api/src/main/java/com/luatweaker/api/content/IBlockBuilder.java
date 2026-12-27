@@ -2,9 +2,17 @@ package com.luatweaker.api.content;
 
 import com.luatweaker.api.annotation.LuaDoc;
 import com.luatweaker.api.doc.LuaDocFragments;
+import com.luatweaker.api.interaction.GeoKeyframeHandler;
 import com.luatweaker.integration.geo.GeoModelSpec;
-import java.util.function.BiConsumer;
 import java.util.Locale;
+import java.util.function.BiConsumer;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.BiFunction;
+import java.util.function.Function;
 
 @LuaDoc(description = "Builder interface for defining custom Block properties, models, sounds, mining levels, and action handlers.")
 public interface IBlockBuilder {
@@ -143,7 +151,7 @@ public interface IBlockBuilder {
     IBlockBuilder containerUseDistance(double distance);
 
     @LuaDoc(description = "Registers an item filter for container blocks: handler(itemId: ItemId, count: integer) -> boolean. Return true to allow the item into a slot, false to reject it (item never enters the container, 'ContainerItemRejected' event fires).", params = {"handler: function(itemId, count)"}, returnType = LuaDocFragments.Builder.I_BLOCK_BUILDER)
-    IBlockBuilder itemFilter(java.util.function.BiFunction<Object, Object, Boolean> handler);
+    IBlockBuilder itemFilter(BiFunction<Object, Object, Boolean> handler);
 
     @LuaDoc(description = "Sets a custom GUI background texture for this container block (e.g. 'luatweaker_test:textures/gui/my_crate.png'). The texture is a 176 x (114 + rows*18) panel drawn from its top-left corner, matching the vanilla chest layout; slot cells are drawn on top automatically.", params = {LuaDocFragments.Content.TEXTURE_PATH}, returnType = LuaDocFragments.Builder.I_BLOCK_BUILDER)
     IBlockBuilder containerTexture(String texturePath);
@@ -178,12 +186,12 @@ public interface IBlockBuilder {
     @LuaDoc(description = "Adds a custom proprietary resource bar (e.g. Heat, Pressure, Mana, Radiation) synced from custom BlockEntity data keys.",
             params = {LuaDocFragments.Common.ID_STRING, LuaDocFragments.Geometry.X_INTEGER, LuaDocFragments.Geometry.Y_INTEGER, LuaDocFragments.Geometry.WIDTH_INTEGER, LuaDocFragments.Geometry.HEIGHT_INTEGER, "currentKey: string", "maxKey: string", LuaDocFragments.Geometry.COLOR_INTEGER, "tooltip: string"},
             returnType = LuaDocFragments.Builder.I_BLOCK_BUILDER)
-    IBlockBuilder customBar(String id, int x, int y, int width, int height, String currentKey, String maxKey, int color, @org.jetbrains.annotations.Nullable String tooltip);
+    IBlockBuilder customBar(String id, int x, int y, int width, int height, String currentKey, String maxKey, int color, @Nullable String tooltip);
 
     @LuaDoc(description = "Adds a custom bar pinned to a panel anchor (topleft/top/topright/left/center/right/bottomleft/bottom/bottomright, default topleft); x/y become offsets from the anchor point.",
             params = {LuaDocFragments.Common.ID_STRING, LuaDocFragments.Geometry.X_INTEGER, LuaDocFragments.Geometry.Y_INTEGER, LuaDocFragments.Geometry.WIDTH_INTEGER, LuaDocFragments.Geometry.HEIGHT_INTEGER, "currentKey: string", "maxKey: string", LuaDocFragments.Geometry.COLOR_INTEGER, "tooltip: string", "anchor: string"},
             returnType = LuaDocFragments.Builder.I_BLOCK_BUILDER)
-    IBlockBuilder customBar(String id, int x, int y, int width, int height, String currentKey, String maxKey, int color, @org.jetbrains.annotations.Nullable String tooltip, String anchor);
+    IBlockBuilder customBar(String id, int x, int y, int width, int height, String currentKey, String maxKey, int color, @Nullable String tooltip, String anchor);
 
     @LuaDoc(description = "Adds a boolean block-state pair (e.g. running/off). The blockstate JSON and both cube-all models are generated automatically from the two textures - no JSON files needed. Toggle it from Lua: World:SetBlockState(x, y, z, 'ns:id', { running = true }).", params = {"property: string (e.g. 'running')", "offTexture: string", "onTexture: string"}, returnType = LuaDocFragments.Builder.I_BLOCK_BUILDER)
     IBlockBuilder booleanState(String property, String offTexture, String onTexture);
@@ -237,16 +245,16 @@ public interface IBlockBuilder {
     default IBlockBuilder signalSource(boolean emitsSignal) { return this; }
 
     @LuaDoc(description = "Registers a callback returning weak redstone output (0-15) toward the queried direction.", params = {"handler: function(pos, direction) -> integer"}, returnType = LuaDocFragments.Builder.I_BLOCK_BUILDER)
-    default IBlockBuilder onGetSignal(java.util.function.BiFunction<Object, Object, Integer> handler) { return this; }
+    default IBlockBuilder onGetSignal(BiFunction<Object, Object, Integer> handler) { return this; }
 
     @LuaDoc(description = "Registers a callback returning strong (direct) redstone output (0-15) toward the queried direction.", params = {"handler: function(pos, direction) -> integer"}, returnType = LuaDocFragments.Builder.I_BLOCK_BUILDER)
-    default IBlockBuilder onGetDirectSignal(java.util.function.BiFunction<Object, Object, Integer> handler) { return this; }
+    default IBlockBuilder onGetDirectSignal(BiFunction<Object, Object, Integer> handler) { return this; }
 
     @LuaDoc(description = "Registers a callback returning comparator output (0-15) for this block.", params = {"handler: function(data) -> integer"}, returnType = LuaDocFragments.Builder.I_BLOCK_BUILDER)
-    default IBlockBuilder comparatorOutput(java.util.function.Function<Object, Integer> handler) { return this; }
+    default IBlockBuilder comparatorOutput(Function<Object, Integer> handler) { return this; }
 
     @LuaDoc(description = "Sets the GeckoLib skeletal model and animation specs for this block. Only the model path is required; texture/animation derive from it when omitted.", params = {"modelPath: string", "[texturePath: string]", "[animationPath: string]", "[defaultAnimation: string]"}, returnType = LuaDocFragments.Builder.I_BLOCK_BUILDER)
-    IBlockBuilder geoModel(String modelPath, @org.jetbrains.annotations.Nullable String texturePath, @org.jetbrains.annotations.Nullable String animationPath, @org.jetbrains.annotations.Nullable String defaultAnimation);
+    IBlockBuilder geoModel(String modelPath, @Nullable String texturePath, @Nullable String animationPath, @Nullable String defaultAnimation);
 
     default IBlockBuilder geoModel(String modelPath) {
         return geoModel(modelPath, null, null, null);
@@ -259,9 +267,9 @@ public interface IBlockBuilder {
     @LuaDoc(description = "Adds (or replaces) a GeckoLib animation controller. Use the name in World/Block animation calls.",
             params = {"name: string", "[defaultAnimation: string]", "[transitionTicks: integer]"},
             returnType = LuaDocFragments.Builder.I_BLOCK_BUILDER)
-    IBlockBuilder geoController(String name, @org.jetbrains.annotations.Nullable String defaultAnimation, int transitionTicks);
+    IBlockBuilder geoController(String name, @Nullable String defaultAnimation, int transitionTicks);
 
-    default IBlockBuilder geoController(String name, @org.jetbrains.annotations.Nullable String defaultAnimation) {
+    default IBlockBuilder geoController(String name, @Nullable String defaultAnimation) {
         return geoController(name, defaultAnimation, 0);
     }
 
@@ -287,7 +295,7 @@ public interface IBlockBuilder {
 
     @LuaDoc(description = "Registers a client-side callback for GeckoLib sound/particle/custom keyframe instructions.",
             params = {"handler: function(event)"}, returnType = LuaDocFragments.Builder.I_BLOCK_BUILDER)
-    IBlockBuilder onGeoKeyframe(com.luatweaker.api.interaction.GeoKeyframeHandler handler);
+    IBlockBuilder onGeoKeyframe(GeoKeyframeHandler handler);
 
     String getId();
     float getHardness();
@@ -313,7 +321,7 @@ public interface IBlockBuilder {
     String getBaseBlockId();
     String getModel();
     String getTexture();
-    java.util.List<String> getTags();
+    List<String> getTags();
     String getCreativeTab();
     BiConsumer<Object, Object> getRightClickHandler();
     String getDropItemId();
@@ -326,41 +334,41 @@ public interface IBlockBuilder {
     int getContainerCols();
     String getContainerDropMode();
     double getContainerUseDistance();
-    java.util.function.BiFunction<Object, Object, Boolean> getItemFilter();
+    BiFunction<Object, Object, Boolean> getItemFilter();
     String getContainerTexture();
     String getContainerTitle();
-    java.util.Map<Integer, int[]> getSlotPositions();
-    java.util.Set<Integer> getLockedSlots();
+    Map<Integer, int[]> getSlotPositions();
+    Set<Integer> getLockedSlots();
     String getSlotTexture();
     boolean isManualSlots();
     int getEnergyCapacity();
     int getEnergyMaxReceive();
     int getEnergyMaxExtract();
     int getFluidCapacity();
-    java.util.List<MachineBarSpec> getGuiBars();
+    List<MachineBarSpec> getGuiBars();
     BooleanStateSpec getBooleanState();
     boolean isConnectionState();
     BiConsumer<Object, Object> getTickHandler();
     String getDisplayName();
-    java.util.List<BoxSpec> getBoxes();
+    List<BoxSpec> getBoxes();
     String getFacing();
     BiConsumer<Object, Object> getRenderHandler();
-    java.util.List<MachineButtonSpec> getButtons();
-    java.util.List<MachineLabelSpec> getLabels();
+    List<MachineButtonSpec> getButtons();
+    List<MachineLabelSpec> getLabels();
     BiConsumer<Object, String> getButtonClickHandler();
     BiConsumer<Object, Object> getNeighborChangedHandler();
     default BiConsumer<Object, Object> getOnPlaceHandler() { return null; }
     default BiConsumer<Object, Object> getOnRemoveHandler() { return null; }
     default int getTickInterval() { return 1; }
     default boolean isSignalSource() { return false; }
-    default java.util.function.BiFunction<Object, Object, Integer> getSignalHandler() { return null; }
-    default java.util.function.BiFunction<Object, Object, Integer> getDirectSignalHandler() { return null; }
-    default java.util.function.Function<Object, Integer> getComparatorHandler() { return null; }
-    @org.jetbrains.annotations.Nullable
+    default BiFunction<Object, Object, Integer> getSignalHandler() { return null; }
+    default BiFunction<Object, Object, Integer> getDirectSignalHandler() { return null; }
+    default Function<Object, Integer> getComparatorHandler() { return null; }
+    @Nullable
     GeoModelSpec getGeoModel();
 
-    @org.jetbrains.annotations.Nullable
-    com.luatweaker.api.interaction.GeoKeyframeHandler getGeoKeyframeHandler();
+    @Nullable
+    GeoKeyframeHandler getGeoKeyframeHandler();
 }
 
 

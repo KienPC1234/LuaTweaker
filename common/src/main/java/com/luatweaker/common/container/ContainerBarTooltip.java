@@ -5,6 +5,7 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 
+import java.util.IllegalFormatException;
 import java.util.List;
 
 /**
@@ -57,7 +58,7 @@ final class ContainerBarTooltip {
         if (bar.tooltipFormat() != null && !bar.tooltipFormat().isBlank()) {
             try {
                 return Component.literal(String.format(bar.tooltipFormat(), current, max));
-            } catch (java.util.IllegalFormatException e) {
+            } catch (IllegalFormatException e) {
                 return Component.literal(bar.tooltipFormat());
             }
         }

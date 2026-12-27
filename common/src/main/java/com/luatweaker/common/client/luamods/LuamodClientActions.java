@@ -1,6 +1,11 @@
 package com.luatweaker.common.client.luamods;
 
+import com.luatweaker.common.LuaTweakerCommon;
 import com.luatweaker.core.mod.LuaModManager;
+import com.luatweaker.core.mod.ModSummary;
+import com.luatweaker.update.UpdateServiceImpl;
+import com.luatweaker.update.UpdateStatus;
+import dev.architectury.platform.Platform;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
@@ -12,7 +17,10 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
+import java.util.Set;
 
 /**
  * Client-side actions behind the in-game LuaMod manager screens.
@@ -27,11 +35,11 @@ public final class LuamodClientActions {
 
     /** The luamods directory of the running game. */
     public static @NotNull File luamodsDir() {
-        return new File(dev.architectury.platform.Platform.getGameFolder().toFile(), "luamods");
+        return new File(Platform.getGameFolder().toFile(), "luamods");
     }
 
     /** Fresh management snapshots for the screens; never triggers loading. */
-    public static @NotNull List<com.luatweaker.core.mod.ModSummary> refreshSummaries() {
+    public static @NotNull List<ModSummary> refreshSummaries() {
         return LuaModManager.listModSummaries(luamodsDir());
     }
 
@@ -39,9 +47,9 @@ public final class LuamodClientActions {
      * Ids with a cached available update (declarative checker results).
      * Empty when the update service is absent or nothing is pending.
      */
-    public static @NotNull java.util.Set<String> updateAvailableIds() {
-        java.util.Set<String> ids = new java.util.HashSet<>();
-        for (com.luatweaker.update.UpdateStatus status : com.luatweaker.update.UpdateServiceImpl.getUpdates()) {
+    public static @NotNull Set<String> updateAvailableIds() {
+        Set<String> ids = new HashSet<>();
+        for (UpdateStatus status : UpdateServiceImpl.getUpdates()) {
             if (status != null && status.modId() != null) {
                 ids.add(status.modId());
             }
@@ -51,7 +59,7 @@ public final class LuamodClientActions {
 
     /** One-line update hint for the detail screen, or {@code null} when up to date. */
     public static @Nullable String updateInfoFor(@NotNull String modId) {
-        for (com.luatweaker.update.UpdateStatus status : com.luatweaker.update.UpdateServiceImpl.getUpdates()) {
+        for (UpdateStatus status : UpdateServiceImpl.getUpdates()) {
             if (status != null && modId.equals(status.modId()) && status.latestVersion() != null) {
                 String name = status.updateName();
                 return "update: v" + status.currentVersion() + " -> v" + status.latestVersion()
@@ -62,14 +70,14 @@ public final class LuamodClientActions {
     }
 
     /** Case-insensitive id/name filter for the list search box. Pure for tests. */
-    public static @NotNull List<com.luatweaker.core.mod.ModSummary> filterSummaries(
-            @NotNull List<com.luatweaker.core.mod.ModSummary> all, @Nullable String query) {
+    public static @NotNull List<ModSummary> filterSummaries(
+            @NotNull List<ModSummary> all, @Nullable String query) {
         if (query == null || query.isBlank()) { return List.copyOf(all); }
-        String needle = query.trim().toLowerCase(java.util.Locale.ROOT);
-        List<com.luatweaker.core.mod.ModSummary> out = new ArrayList<>();
-        for (com.luatweaker.core.mod.ModSummary summary : all) {
-            if (summary.id().toLowerCase(java.util.Locale.ROOT).contains(needle)
-                    || summary.name().toLowerCase(java.util.Locale.ROOT).contains(needle)) {
+        String needle = query.trim().toLowerCase(Locale.ROOT);
+        List<ModSummary> out = new ArrayList<>();
+        for (ModSummary summary : all) {
+            if (summary.id().toLowerCase(Locale.ROOT).contains(needle)
+                    || summary.name().toLowerCase(Locale.ROOT).contains(needle)) {
                 out.add(summary);
             }
         }
@@ -91,10 +99,10 @@ public final class LuamodClientActions {
                         Component.literal("§e[LuaTweaker] Reloading LuaMods..."), false);
             }
             server.execute(() -> {
-                com.luatweaker.common.LuaTweakerCommon.reloadLuaRuntime();
+                LuaTweakerCommon.reloadLuaRuntime();
                 server.reloadResources(server.getPackRepository().getSelectedIds())
                         .thenRun(() -> server.execute(() -> {
-                            com.luatweaker.common.LuaTweakerCommon.syncLuaCommandsAfterReload(server);
+                            LuaTweakerCommon.syncLuaCommandsAfterReload(server);
                             if (minecraft.player != null) {
                                 minecraft.player.displayClientMessage(
                                         Component.literal("§a[LuaTweaker] Reload complete. Reopen the manager to refresh."),

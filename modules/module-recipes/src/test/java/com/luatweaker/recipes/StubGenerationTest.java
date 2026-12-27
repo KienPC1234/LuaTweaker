@@ -5,6 +5,8 @@ import java.io.IOException;
 import java.nio.file.Files;
 
 import com.luatweaker.api.recipe.IRecipeManagerService;
+import com.luatweaker.core.lsp.LtvmStubExporter;
+import com.luatweaker.core.lsp.LtvmStubGenerator;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -24,10 +26,10 @@ class StubGenerationTest {
             stubFile.delete();
         }
 
-        com.luatweaker.core.lsp.LtvmStubGenerator stubGen = new com.luatweaker.core.lsp.LtvmStubGenerator();
+        LtvmStubGenerator stubGen = new LtvmStubGenerator();
         stubGen.generateClassStub(IRecipeManagerService.class, "Recipes");
 
-        com.luatweaker.core.lsp.LtvmStubExporter.exportToWorkspace(tempDir.toPath(), stubGen);
+        LtvmStubExporter.exportToWorkspace(tempDir.toPath(), stubGen);
         return stubFile;
     }
 

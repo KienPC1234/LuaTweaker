@@ -22,6 +22,8 @@ public interface LuaDocFragments {
         public static final String INTEGER = "integer";
         public static final String BOOLEAN = "boolean";
         public static final String TABLE = "table";
+        public static final String TABLE_OR_NIL = "table|nil";
+        public static final String MOUSE_BUTTON_OPT = "button: number (optional, default 0)";
 
         private Types() {}
     }
@@ -31,6 +33,7 @@ public interface LuaDocFragments {
         public static final String ZERO = "0.0";
         public static final String ONE = "1.0";
         public static final String TRUE = "true";
+        public static final String FALSE = "false";
 
         private Defaults() {}
     }
@@ -85,6 +88,8 @@ public interface LuaDocFragments {
         public static final String LABEL_STRING = "label: string";
         public static final String TEXT_STRING = "text: string";
         public static final String MESSAGE_STRING = "message: string";
+        public static final String COUNT_OPTIONAL_DEFAULT_ONE = "count: number (optional, default 1)";
+        public static final String SLOT_INTEGER = "slot: integer";
 
         private Common() {}
     }

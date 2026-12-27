@@ -2,6 +2,7 @@ package com.luatweaker.content;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -90,7 +91,7 @@ class ContentEnchantmentBindingTest extends ContentFixture {
 
         String written = datapackService.getVirtualFiles()
                 .get("data/mymod/enchantment/vampiric.json");
-        org.junit.jupiter.api.Assertions.assertAll("enchantment effects",
+        Assertions.assertAll("enchantment effects",
                 () -> assertNotNull(written, "enchantment json must exist"),
                 () -> {
                     JsonObject json = JsonParser.parseString(written != null ? written : "{}").getAsJsonObject();

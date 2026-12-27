@@ -1,27 +1,65 @@
 package com.luatweaker.common.entity;
 
 import com.luatweaker.api.entity.IEntity;
+import com.luatweaker.api.log.LogStage;
+import com.luatweaker.api.log.LuaTweakerLog;
+import com.luatweaker.api.spatial.RaycastParams;
+import com.luatweaker.api.spatial.RaycastResult;
+import com.luatweaker.api.vm.ILuaValue;
+import com.luatweaker.common.interaction.EntityAnimationHelper;
+import com.luatweaker.common.interaction.EntityInteractionHelper;
+import com.luatweaker.common.interaction.EntitySpawner;
 import com.luatweaker.common.interaction.MinecraftSpatialHelper;
+import com.luatweaker.common.sound.SoundHelper;
+import com.luatweaker.common.util.CallbackFirewall;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
+import net.minecraft.core.Registry;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.nbt.ByteTag;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NumericTag;
+import net.minecraft.nbt.StringTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.damagesource.DamageType;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.entity.PathfinderMob;
+import net.minecraft.world.entity.Pose;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 
 public class MinecraftEntityWrapper implements IEntity {
 
@@ -71,7 +109,7 @@ public class MinecraftEntityWrapper implements IEntity {
         if (!(entity instanceof LivingEntity living)) {
             return;
         }
-        var attr = living.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH);
+        var attr = living.getAttribute(Attributes.MAX_HEALTH);
         if (attr == null) {
             return;
         }
@@ -115,15 +153,15 @@ public class MinecraftEntityWrapper implements IEntity {
         ResourceLocation rl = damageTypeId.contains(":")
                 ? ResourceLocation.tryParse(damageTypeId)
                 : ResourceLocation.fromNamespaceAndPath(ResourceLocation.DEFAULT_NAMESPACE, damageTypeId);
-        var registry = rl == null ? java.util.Optional.<net.minecraft.core.Registry<net.minecraft.world.damagesource.DamageType>>empty()
-                : living.level().registryAccess().registry(net.minecraft.core.registries.Registries.DAMAGE_TYPE);
+        var registry = rl == null ? Optional.<Registry<DamageType>>empty()
+                : living.level().registryAccess().registry(Registries.DAMAGE_TYPE);
         var holder = registry.flatMap(reg -> reg.getHolder(
-                ResourceKey.create(net.minecraft.core.registries.Registries.DAMAGE_TYPE, rl)));
+                ResourceKey.create(Registries.DAMAGE_TYPE, rl)));
         if (holder.isPresent()) {
-            living.hurt(new net.minecraft.world.damagesource.DamageSource(holder.get(), attackerEntity, attackerEntity), amount);
+            living.hurt(new DamageSource(holder.get(), attackerEntity, attackerEntity), amount);
             return true;
         }
-        com.luatweaker.api.log.LuaTweakerLog.get().warn(com.luatweaker.api.log.LogStage.SYSTEM,
+        LuaTweakerLog.get().warn(LogStage.SYSTEM,
                 "ApplyDamage: unknown damage type '" + damageTypeId
                         + "'; falling back to a generic " + (attackerEntity != null ? "mob attack" : "hit"));
         return false;
@@ -135,7 +173,7 @@ public class MinecraftEntityWrapper implements IEntity {
             entity.push(vx, vy, vz);
             entity.hasImpulse = true;
             if (entity instanceof ServerPlayer serverPlayer) {
-                serverPlayer.connection.send(new net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket(serverPlayer));
+                serverPlayer.connection.send(new ClientboundSetEntityMotionPacket(serverPlayer));
             }
         }
     }
@@ -145,34 +183,34 @@ public class MinecraftEntityWrapper implements IEntity {
         if (!(entity instanceof LivingEntity living) || slot == null) {
             return;
         }
-        net.minecraft.world.entity.EquipmentSlot eqSlot = parseEquipmentSlot(slot);
+        EquipmentSlot eqSlot = parseEquipmentSlot(slot);
         if (eqSlot == null) {
-            com.luatweaker.api.log.LuaTweakerLog.get().warn(com.luatweaker.api.log.LogStage.SYSTEM,
+            LuaTweakerLog.get().warn(LogStage.SYSTEM,
                     "SetEquipment ignored: unknown slot '" + slot
                             + "' (expected mainhand/offhand/head/chest/legs/feet)");
             return;
         }
         if (itemId == null || itemId.isBlank() || "minecraft:air".equalsIgnoreCase(itemId)) {
-            living.setItemSlot(eqSlot, net.minecraft.world.item.ItemStack.EMPTY);
+            living.setItemSlot(eqSlot, ItemStack.EMPTY);
             return;
         }
         ResourceLocation rl = itemId.contains(":")
                 ? ResourceLocation.tryParse(itemId)
                 : ResourceLocation.fromNamespaceAndPath(ResourceLocation.DEFAULT_NAMESPACE, itemId);
-        var itemOpt = rl == null ? java.util.Optional.<net.minecraft.world.item.Item>empty()
+        var itemOpt = rl == null ? Optional.<Item>empty()
                 : BuiltInRegistries.ITEM.getOptional(rl);
         if (itemOpt.isEmpty()) {
-            com.luatweaker.api.log.LuaTweakerLog.get().warn(com.luatweaker.api.log.LogStage.SYSTEM,
+            LuaTweakerLog.get().warn(LogStage.SYSTEM,
                     "SetEquipment ignored: unknown item '" + itemId + "' for slot '" + slot + "'");
             return;
         }
-        living.setItemSlot(eqSlot, new net.minecraft.world.item.ItemStack(itemOpt.get(), Math.max(1, count)));
+        living.setItemSlot(eqSlot, new ItemStack(itemOpt.get(), Math.max(1, count)));
     }
 
     @Override
     public String getEquipment(String slot) {
         if (entity instanceof LivingEntity living && slot != null) {
-            net.minecraft.world.entity.EquipmentSlot eqSlot = parseEquipmentSlot(slot);
+            EquipmentSlot eqSlot = parseEquipmentSlot(slot);
             if (eqSlot != null) {
                 var stack = living.getItemBySlot(eqSlot);
                 return stack.isEmpty() ? "minecraft:air" : BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
@@ -186,23 +224,23 @@ public class MinecraftEntityWrapper implements IEntity {
         if (!(entity instanceof LivingEntity living) || slot == null) {
             return null;
         }
-        net.minecraft.world.entity.EquipmentSlot eqSlot = parseEquipmentSlot(slot);
+        EquipmentSlot eqSlot = parseEquipmentSlot(slot);
         if (eqSlot == null) {
-            com.luatweaker.api.log.LuaTweakerLog.get().warn(com.luatweaker.api.log.LogStage.SYSTEM,
+            LuaTweakerLog.get().warn(LogStage.SYSTEM,
                     "GetEquipmentData ignored: unknown slot '" + slot
                             + "' (expected mainhand/offhand/head/chest/legs/feet)");
             return null;
         }
-        net.minecraft.world.item.ItemStack stack = living.getItemBySlot(eqSlot);
+        ItemStack stack = living.getItemBySlot(eqSlot);
         return stack.isEmpty() ? null : describeStack(stack);
     }
 
     /** Shared shape for inventory and equipment reads. */
-    static Map<String, Object> describeStack(net.minecraft.world.item.ItemStack stack) {
+    static Map<String, Object> describeStack(ItemStack stack) {
         Map<String, Object> entry = new LinkedHashMap<>();
         entry.put("Id", BuiltInRegistries.ITEM.getKey(stack.getItem()).toString());
         entry.put("Count", stack.getCount());
-        if (stack.has(net.minecraft.core.component.DataComponents.CUSTOM_NAME)) {
+        if (stack.has(DataComponents.CUSTOM_NAME)) {
             entry.put("Name", stack.getHoverName().getString());
         }
         if (stack.isDamaged()) {
@@ -211,35 +249,35 @@ public class MinecraftEntityWrapper implements IEntity {
         return entry;
     }
 
-    private static net.minecraft.world.entity.EquipmentSlot parseEquipmentSlot(String slot) {
-        return switch (slot.toLowerCase(java.util.Locale.ROOT).trim()) {
-            case "mainhand", "main_hand", "hand" -> net.minecraft.world.entity.EquipmentSlot.MAINHAND;
-            case "offhand", "off_hand" -> net.minecraft.world.entity.EquipmentSlot.OFFHAND;
-            case "head", "helmet" -> net.minecraft.world.entity.EquipmentSlot.HEAD;
-            case "chest", "chestplate" -> net.minecraft.world.entity.EquipmentSlot.CHEST;
-            case "legs", "leggings" -> net.minecraft.world.entity.EquipmentSlot.LEGS;
-            case "feet", "boots" -> net.minecraft.world.entity.EquipmentSlot.FEET;
+    private static EquipmentSlot parseEquipmentSlot(String slot) {
+        return switch (slot.toLowerCase(Locale.ROOT).trim()) {
+            case "mainhand", "main_hand", "hand" -> EquipmentSlot.MAINHAND;
+            case "offhand", "off_hand" -> EquipmentSlot.OFFHAND;
+            case "head", "helmet" -> EquipmentSlot.HEAD;
+            case "chest", "chestplate" -> EquipmentSlot.CHEST;
+            case "legs", "leggings" -> EquipmentSlot.LEGS;
+            case "feet", "boots" -> EquipmentSlot.FEET;
             default -> null;
         };
     }
 
     @Override
-    public com.luatweaker.api.spatial.RaycastResult raycast(double maxDistance, boolean ignoreLiquids) {
+    public RaycastResult raycast(double maxDistance, boolean ignoreLiquids) {
         if (entity != null) {
             String dim = entity.level().dimension().location().toString();
             double eyeX = entity.getX();
             double eyeY = entity.getEyeY();
             double eyeZ = entity.getZ();
-            net.minecraft.world.phys.Vec3 look = entity.getLookAngle();
-            var params = new com.luatweaker.api.spatial.RaycastParams(
+            Vec3 look = entity.getLookAngle();
+            var params = new RaycastParams(
                     maxDistance > 0 ? maxDistance : 64.0,
                     ignoreLiquids,
                     false,
-                    java.util.List.of(this)
+                    List.of(this)
             );
             return MinecraftSpatialHelper.raycast(dim, eyeX, eyeY, eyeZ, look.x, look.y, look.z, params);
         }
-        return com.luatweaker.api.spatial.RaycastResult.miss(getX(), getY(), getZ());
+        return RaycastResult.miss(getX(), getY(), getZ());
     }
 
     @Override
@@ -327,15 +365,15 @@ public class MinecraftEntityWrapper implements IEntity {
         if (entity == null) {
             return;
         }
-        ResourceLocation location = com.luatweaker.common.sound.SoundHelper.parseId(soundId);
-        var sound = com.luatweaker.common.sound.SoundHelper.registered(location, "entity " + getType());
+        ResourceLocation location = SoundHelper.parseId(soundId);
+        var sound = SoundHelper.registered(location, "entity " + getType());
         if (sound == null) {
             return;
         }
-        SoundSource category = com.luatweaker.common.sound.SoundHelper.parseSource(source, SoundSource.NEUTRAL);
+        SoundSource category = SoundHelper.parseSource(source, SoundSource.NEUTRAL);
         entity.level().playSound(null, entity.getX(), entity.getY(), entity.getZ(), sound, category,
-                com.luatweaker.common.sound.SoundHelper.volume(volume),
-                com.luatweaker.common.sound.SoundHelper.pitch(pitch));
+                SoundHelper.volume(volume),
+                SoundHelper.pitch(pitch));
     }
 
     @Override
@@ -348,7 +386,7 @@ public class MinecraftEntityWrapper implements IEntity {
                 return;
             }
             var pType = BuiltInRegistries.PARTICLE_TYPE.get(rl);
-            if (pType instanceof net.minecraft.core.particles.SimpleParticleType simple) {
+            if (pType instanceof SimpleParticleType simple) {
                 serverLevel.sendParticles(simple, entity.getX(), entity.getY() + 1.0, entity.getZ(), Math.max(1, count), 0.2, 0.2, 0.2, speed);
             }
         }
@@ -357,8 +395,8 @@ public class MinecraftEntityWrapper implements IEntity {
     @Override
     public IEntity spawnEntity(String entityId, double offsetX, double offsetY, double offsetZ) {
         if (entity != null && entity.level() instanceof ServerLevel serverLevel && entityId != null) {
-            java.util.Optional<net.minecraft.world.entity.EntityType<?>> optType =
-                    com.luatweaker.common.interaction.EntitySpawner.resolveEntityType(entityId);
+            Optional<EntityType<?>> optType =
+                    EntitySpawner.resolveEntityType(entityId);
             if (optType.isPresent()) {
                 Entity newEntity = optType.get().create(serverLevel);
                 if (newEntity != null) {
@@ -388,7 +426,7 @@ public class MinecraftEntityWrapper implements IEntity {
 
     @Override
     public boolean moveTo(double x, double y, double z, double speed) {
-        return entity instanceof net.minecraft.world.entity.PathfinderMob mob && mob.getNavigation().moveTo(x, y, z, speed);
+        return entity instanceof PathfinderMob mob && mob.getNavigation().moveTo(x, y, z, speed);
     }
 
     @Override
@@ -445,12 +483,12 @@ public class MinecraftEntityWrapper implements IEntity {
         if (entity == null || pose == null || pose.isBlank()) {
             return;
         }
-        String clean = pose.strip().toUpperCase(java.util.Locale.ROOT);
+        String clean = pose.strip().toUpperCase(Locale.ROOT);
         try {
-            entity.setPose(net.minecraft.world.entity.Pose.valueOf(clean));
+            entity.setPose(Pose.valueOf(clean));
         } catch (IllegalArgumentException e) {
             StringBuilder known = new StringBuilder();
-            for (net.minecraft.world.entity.Pose p : net.minecraft.world.entity.Pose.values()) {
+            for (Pose p : Pose.values()) {
                 if (known.length() > 0) {
                     known.append(", ");
                 }
@@ -465,7 +503,7 @@ public class MinecraftEntityWrapper implements IEntity {
         if (entity == null) {
             return "STANDING";
         }
-        net.minecraft.world.entity.Pose pose = entity.getPose();
+        Pose pose = entity.getPose();
         return pose == null ? "STANDING" : pose.name();
     }
 
@@ -488,23 +526,23 @@ public class MinecraftEntityWrapper implements IEntity {
     @Override
     public void lookAt(double x, double y, double z) {
         if (entity != null) {
-            com.luatweaker.common.interaction.EntityInteractionHelper.lookAt(this, x, y, z);
+            EntityInteractionHelper.lookAt(this, x, y, z);
         }
     }
 
     @Override
     public void lookAtEntity(@NotNull IEntity target) {
         if (entity != null && target != null) {
-            com.luatweaker.common.interaction.EntityInteractionHelper.lookAt(this, target);
+            EntityInteractionHelper.lookAt(this, target);
         }
     }
 
     @Override
     public void jump() {
         if (entity instanceof Mob mob) {
-            com.luatweaker.common.util.CallbackFirewall.run(() -> {
+            CallbackFirewall.run(() -> {
                 mob.getJumpControl().jump();
-            }, com.luatweaker.api.log.LogStage.SYSTEM, () -> "jump failed: ");
+            }, LogStage.SYSTEM, () -> "jump failed: ");
         }
     }
 
@@ -536,17 +574,17 @@ public class MinecraftEntityWrapper implements IEntity {
 
     @Override
     public void shootProjectile(String projectileType, double speed, double inaccuracy) {
-        com.luatweaker.common.interaction.EntityInteractionHelper.shootProjectile(this, projectileType, speed, inaccuracy);
+        EntityInteractionHelper.shootProjectile(this, projectileType, speed, inaccuracy);
     }
 
     @Override
     public IEntity shootProjectileAt(String projectileType, IEntity target, double speed) {
-        return com.luatweaker.common.interaction.EntityInteractionHelper.shootProjectileAt(this, projectileType, target, speed);
+        return EntityInteractionHelper.shootProjectileAt(this, projectileType, target, speed);
     }
 
     @Override
     public void playAnimation(String animName, double speed, double transition) {
-        com.luatweaker.common.interaction.EntityAnimationHelper.playAnimation(this, animName, speed, transition);
+        EntityAnimationHelper.playAnimation(this, animName, speed, transition);
     }
 
     // ==== Minecraft attributes (generic RPG stats) ====
@@ -589,7 +627,7 @@ public class MinecraftEntityWrapper implements IEntity {
     }
 
     @Override
-    public java.util.List<Map<String, Object>> getAttributeModifiers(String attributeId) {
+    public List<Map<String, Object>> getAttributeModifiers(String attributeId) {
         return EntityMagicOps.getAttributeModifiers(entity, attributeId);
     }
 
@@ -613,7 +651,7 @@ public class MinecraftEntityWrapper implements IEntity {
     @Override
     public String getAttribute(String key) {
         if (entity != null && key != null && getPersistentData().contains(key)) {
-            if (getPersistentData().contains(key, net.minecraft.nbt.Tag.TAG_STRING)) {
+            if (getPersistentData().contains(key, Tag.TAG_STRING)) {
                 return getPersistentData().getString(key);
             }
             return getPersistentData().get(key).getAsString();
@@ -636,12 +674,12 @@ public class MinecraftEntityWrapper implements IEntity {
     }
 
     @Override
-    public @NotNull java.util.List<String> getCustomDataKeys() {
+    public @NotNull List<String> getCustomDataKeys() {
         if (entity == null) {
-            return java.util.List.of();
+            return List.of();
         }
-        java.util.List<String> keys = new java.util.ArrayList<>(getPersistentData().getAllKeys());
-        java.util.Collections.sort(keys);
+        List<String> keys = new ArrayList<>(getPersistentData().getAllKeys());
+        Collections.sort(keys);
         return keys;
     }
 
@@ -652,7 +690,7 @@ public class MinecraftEntityWrapper implements IEntity {
         }
         var tag = getPersistentData();
         int count = tag.getAllKeys().size();
-        for (String key : new java.util.ArrayList<>(tag.getAllKeys())) {
+        for (String key : new ArrayList<>(tag.getAllKeys())) {
             tag.remove(key);
         }
         return count;
@@ -662,13 +700,13 @@ public class MinecraftEntityWrapper implements IEntity {
     @Nullable
     public Object getCustomData(@NotNull String key) {
         if (entity != null && key != null && getPersistentData().contains(key)) {
-            net.minecraft.nbt.Tag valTag = getPersistentData().get(key);
-            if (valTag instanceof net.minecraft.nbt.NumericTag num) {
-                if (valTag instanceof net.minecraft.nbt.ByteTag bt && (bt.getAsByte() == 0 || bt.getAsByte() == 1)) {
+            Tag valTag = getPersistentData().get(key);
+            if (valTag instanceof NumericTag num) {
+                if (valTag instanceof ByteTag bt && (bt.getAsByte() == 0 || bt.getAsByte() == 1)) {
                     return bt.getAsByte() == 1;
                 }
                 return num.getAsDouble();
-            } else if (valTag instanceof net.minecraft.nbt.StringTag str) {
+            } else if (valTag instanceof StringTag str) {
                 return str.getAsString();
             } else if (valTag != null) {
                 return valTag.getAsString();
@@ -682,20 +720,20 @@ public class MinecraftEntityWrapper implements IEntity {
         if (entity == null || key == null) {
             return;
         }
-        net.minecraft.nbt.CompoundTag tag = getPersistentData();
+        CompoundTag tag = getPersistentData();
         if (value == null) {
             tag.remove(key);
             return;
         }
-        if (value instanceof com.luatweaker.api.vm.ILuaValue lv) {
+        if (value instanceof ILuaValue lv) {
             storeLuaValue(tag, key, lv);
             return;
         }
         storeJavaValue(tag, key, value);
     }
 
-    private static void storeLuaValue(net.minecraft.nbt.CompoundTag tag, String key,
-                                      com.luatweaker.api.vm.ILuaValue lv) {
+    private static void storeLuaValue(CompoundTag tag, String key,
+                                      ILuaValue lv) {
         if (lv.isNil()) {
             tag.remove(key);
             return;
@@ -709,8 +747,8 @@ public class MinecraftEntityWrapper implements IEntity {
                 + (lv.isTable() ? "table" : lv.isFunction() ? "function" : "value"));
     }
 
-    private static boolean storeLuaScalar(net.minecraft.nbt.CompoundTag tag, String key,
-                                          com.luatweaker.api.vm.ILuaValue lv) {
+    private static boolean storeLuaScalar(CompoundTag tag, String key,
+                                          ILuaValue lv) {
         if (lv.isBoolean()) {
             tag.putBoolean(key, lv.asBoolean());
         } else if (lv.isNumber()) {
@@ -723,7 +761,7 @@ public class MinecraftEntityWrapper implements IEntity {
         return true;
     }
 
-    private static void storeJavaValue(net.minecraft.nbt.CompoundTag tag, String key, Object value) {
+    private static void storeJavaValue(CompoundTag tag, String key, Object value) {
         if (value instanceof Boolean flag) {
             tag.putBoolean(key, flag);
         } else if (value instanceof Number num) {
@@ -1038,11 +1076,11 @@ public class MinecraftEntityWrapper implements IEntity {
     }
 
     @Override
-    public @NotNull java.util.List<IEntity> getPassengers() {
+    public @NotNull List<IEntity> getPassengers() {
         if (entity == null) {
-            return java.util.List.of();
+            return List.of();
         }
-        java.util.List<IEntity> list = new java.util.ArrayList<>();
+        List<IEntity> list = new ArrayList<>();
         for (Entity p : entity.getPassengers()) {
             list.add(p instanceof Player pl ? new MinecraftPlayerWrapper(pl) : new MinecraftEntityWrapper(p));
         }
@@ -1077,9 +1115,9 @@ public class MinecraftEntityWrapper implements IEntity {
     @Override
     public void strikeLightning() {
         if (entity != null && entity.level() instanceof ServerLevel sl) {
-            net.minecraft.world.entity.EntityType.LIGHTNING_BOLT.spawn(
-                    sl, net.minecraft.core.BlockPos.containing(entity.position()),
-                    net.minecraft.world.entity.MobSpawnType.TRIGGERED);
+            EntityType.LIGHTNING_BOLT.spawn(
+                    sl, BlockPos.containing(entity.position()),
+                    MobSpawnType.TRIGGERED);
         }
     }
 
@@ -1087,8 +1125,8 @@ public class MinecraftEntityWrapper implements IEntity {
     public void createExplosion(float power, boolean causesFire, boolean breakBlocks) {
         if (entity != null && entity.level() instanceof ServerLevel sl) {
             sl.explode(entity, entity.getX(), entity.getY(), entity.getZ(), power, causesFire,
-                    breakBlocks ? net.minecraft.world.level.Level.ExplosionInteraction.MOB
-                            : net.minecraft.world.level.Level.ExplosionInteraction.NONE);
+                    breakBlocks ? Level.ExplosionInteraction.MOB
+                            : Level.ExplosionInteraction.NONE);
         }
     }
 
@@ -1104,11 +1142,11 @@ public class MinecraftEntityWrapper implements IEntity {
         return entity;
     }
 
-    protected net.minecraft.nbt.CompoundTag getPersistentData() {
+    protected CompoundTag getPersistentData() {
         if (entity instanceof EntityDataHolder holder) {
             return holder.getPersistentData();
         }
-        return new net.minecraft.nbt.CompoundTag();
+        return new CompoundTag();
     }
 
 }

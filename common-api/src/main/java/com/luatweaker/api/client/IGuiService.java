@@ -1,7 +1,10 @@
 package com.luatweaker.api.client;
 
+import com.luatweaker.api.annotation.LuaDefault;
 import com.luatweaker.api.annotation.LuaDoc;
 import com.luatweaker.api.doc.LuaDocFragments;
+import com.luatweaker.api.vm.ILuaTable;
+import org.jetbrains.annotations.Nullable;
 
 @LuaDoc(description = "Service for drawing on the client HUD.")
 public interface IGuiService {
@@ -69,8 +72,8 @@ public interface IGuiService {
                   "[textureWidth: number = 256]", "[textureHeight: number = 256]"}
     )
     void drawTextureRegion(String textureId, int x, int y, int u, int v, int width, int height,
-                           @com.luatweaker.api.annotation.LuaDefault("256") int textureWidth,
-                           @com.luatweaker.api.annotation.LuaDefault("256") int textureHeight);
+                           @LuaDefault("256") int textureWidth,
+                           @LuaDefault("256") int textureHeight);
 
     @LuaDoc(
         description = "Restricts drawing to a rectangle until popClip(). Calls nest; an unclosed clip is reset at the end of the frame.",
@@ -89,13 +92,13 @@ public interface IGuiService {
         params = {"x1: integer", "y1: integer", "x2: integer", "y2: integer",
                   "color: integer", "[thickness: integer]"}
     )
-    void drawLine(int x1, int y1, int x2, int y2, int color, @com.luatweaker.api.annotation.LuaDefault("1") int thickness);
+    void drawLine(int x1, int y1, int x2, int y2, int color, @LuaDefault("1") int thickness);
 
     @LuaDoc(
         description = "Draws an item icon (with stack count and durability decorations) at GUI coordinates.",
         params = {"itemId: ItemId", LuaDocFragments.Geometry.X_INTEGER, LuaDocFragments.Geometry.Y_INTEGER, "[count: integer]"}
     )
-    void drawItem(String itemId, int x, int y, @com.luatweaker.api.annotation.LuaDefault("1") int count);
+    void drawItem(String itemId, int x, int y, @LuaDefault("1") int count);
 
     @LuaDoc(
         description = "Fills a rectangle with a vertical gradient from topColor to bottomColor.",
@@ -132,25 +135,25 @@ public interface IGuiService {
         description = "Translates subsequent HUD drawing by (x, y, z) GUI pixels.",
         params = {LuaDocFragments.Geometry.X_NUMBER, LuaDocFragments.Geometry.Y_NUMBER, "z: number (optional, default 0)"}
     )
-    void translate(double x, double y, @com.luatweaker.api.annotation.LuaDefault("0") double z);
+    void translate(double x, double y, @LuaDefault("0") double z);
 
     @LuaDoc(
         description = "Scales subsequent HUD drawing around the current origin.",
         params = {LuaDocFragments.Geometry.X_NUMBER, LuaDocFragments.Geometry.Y_NUMBER, "z: number (optional, default 1)"}
     )
-    void scale(double x, double y, @com.luatweaker.api.annotation.LuaDefault("1") double z);
+    void scale(double x, double y, @LuaDefault("1") double z);
 
     @LuaDoc(
         description = "Registers a screen definition table with lifecycle callbacks (OnRender, OnMouseClick, OnMouseRelease, OnMouseMove, OnScroll, OnKeyDown, OnClose).",
         params = {"screenId: string", "screenTable: table"}
     )
-    default void registerScreen(String screenId, @org.jetbrains.annotations.Nullable com.luatweaker.api.vm.ILuaTable screenTable) {}
+    default void registerScreen(String screenId, @Nullable ILuaTable screenTable) {}
 
     @LuaDoc(
         description = "Opens a custom interactive canvas screen with mouse cursor.",
         params = {"screenId: string", "[title: string]", "[pauseGame: boolean]"}
     )
-    default void openScreen(String screenId, @com.luatweaker.api.annotation.LuaDefault("") String title, @com.luatweaker.api.annotation.LuaDefault("false") boolean pauseGame) {}
+    default void openScreen(String screenId, @LuaDefault("") String title, @LuaDefault("false") boolean pauseGame) {}
 
     @LuaDoc(
         description = "Closes any currently active custom canvas screen.",

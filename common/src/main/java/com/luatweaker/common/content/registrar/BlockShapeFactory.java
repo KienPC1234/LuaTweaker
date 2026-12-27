@@ -3,9 +3,15 @@ package com.luatweaker.common.content.registrar;
 import com.luatweaker.api.content.IBlockBuilder;
 import com.luatweaker.api.log.LogStage;
 import com.luatweaker.api.log.LuaTweakerLog;
+import com.luatweaker.common.container.ContainerSpec;
+import com.luatweaker.common.container.CustomBlock;
+import com.luatweaker.common.container.CustomContainerBlock;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.SlabBlock;
@@ -13,6 +19,7 @@ import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.WallBlock;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.BlockHitResult;
 
 import java.util.Locale;
 import java.util.concurrent.atomic.AtomicReference;
@@ -50,7 +57,7 @@ final class BlockShapeFactory {
 
 
     private static Block container(IBlockBuilder builder, BlockBehaviour.Properties props, ResourceLocation id) {
-        var spec = com.luatweaker.common.container.ContainerSpec.from(builder);
+        var spec = ContainerSpec.from(builder);
         String title = builder.getContainerTitle() != null && !builder.getContainerTitle().isBlank()
                 ? builder.getContainerTitle()
                 : toTitle(id.getPath());
@@ -68,7 +75,7 @@ final class BlockShapeFactory {
                         + ", connections=" + builder.isConnectionState()
                         + ", tick=" + (builder.getTickHandler() != null)
                         + ", render=" + (builder.getRenderHandler() != null) + ")");
-        return new com.luatweaker.common.container.CustomContainerBlock(
+        return new CustomContainerBlock(
                 props, id.toString(), title, spec, builder.getRightClickHandler(), builder.getItemFilter());
     }
 
@@ -76,10 +83,10 @@ final class BlockShapeFactory {
         BlockState baseState = resolveBaseState(builder);
         return createBlockWithHook(builder, props, (p, builderRef) -> new StairBlock(baseState, p) {
             @Override
-            public InteractionResult useWithoutItem(BlockState state, net.minecraft.world.level.Level level,
-                                                    net.minecraft.core.BlockPos pos,
-                                                    net.minecraft.world.entity.player.Player player,
-                                                    net.minecraft.world.phys.BlockHitResult hitResult) {
+            public InteractionResult useWithoutItem(BlockState state, Level level,
+                                                    BlockPos pos,
+                                                    Player player,
+                                                    BlockHitResult hitResult) {
                 InteractionResult result = BlockUseHandler.handleUse(level, pos, player, builderRef.get());
                 return result != null ? result : super.useWithoutItem(state, level, pos, player, hitResult);
             }
@@ -89,10 +96,10 @@ final class BlockShapeFactory {
     private static Block slab(IBlockBuilder builder, BlockBehaviour.Properties props) {
         return createBlockWithHook(builder, props, (p, builderRef) -> new SlabBlock(p) {
             @Override
-            public InteractionResult useWithoutItem(BlockState state, net.minecraft.world.level.Level level,
-                                                    net.minecraft.core.BlockPos pos,
-                                                    net.minecraft.world.entity.player.Player player,
-                                                    net.minecraft.world.phys.BlockHitResult hitResult) {
+            public InteractionResult useWithoutItem(BlockState state, Level level,
+                                                    BlockPos pos,
+                                                    Player player,
+                                                    BlockHitResult hitResult) {
                 InteractionResult result = BlockUseHandler.handleUse(level, pos, player, builderRef.get());
                 return result != null ? result : super.useWithoutItem(state, level, pos, player, hitResult);
             }
@@ -102,10 +109,10 @@ final class BlockShapeFactory {
     private static Block wall(IBlockBuilder builder, BlockBehaviour.Properties props) {
         return createBlockWithHook(builder, props, (p, builderRef) -> new WallBlock(p) {
             @Override
-            public InteractionResult useWithoutItem(BlockState state, net.minecraft.world.level.Level level,
-                                                    net.minecraft.core.BlockPos pos,
-                                                    net.minecraft.world.entity.player.Player player,
-                                                    net.minecraft.world.phys.BlockHitResult hitResult) {
+            public InteractionResult useWithoutItem(BlockState state, Level level,
+                                                    BlockPos pos,
+                                                    Player player,
+                                                    BlockHitResult hitResult) {
                 InteractionResult result = BlockUseHandler.handleUse(level, pos, player, builderRef.get());
                 return result != null ? result : super.useWithoutItem(state, level, pos, player, hitResult);
             }
@@ -116,13 +123,13 @@ final class BlockShapeFactory {
         // CustomBlock supplies the shape/facing overrides; the use hook needs the real
         // level/pos from the interaction, which only the override provides.
         return createBlockWithHook(builder, props, (p, builderRef) ->
-                new com.luatweaker.common.container.CustomBlock(
+                new CustomBlock(
                         p, id.toString(), builder.getFacing(), builder.getBoxes(), null) {
                     @Override
-                    public InteractionResult useWithoutItem(BlockState state, net.minecraft.world.level.Level level,
-                                                            net.minecraft.core.BlockPos pos,
-                                                            net.minecraft.world.entity.player.Player player,
-                                                            net.minecraft.world.phys.BlockHitResult hitResult) {
+                    public InteractionResult useWithoutItem(BlockState state, Level level,
+                                                            BlockPos pos,
+                                                            Player player,
+                                                            BlockHitResult hitResult) {
                         InteractionResult result = BlockUseHandler.handleUse(level, pos, player, builderRef.get());
                         return result != null
                                 ? result
@@ -134,10 +141,10 @@ final class BlockShapeFactory {
     private static Block plain(IBlockBuilder builder, BlockBehaviour.Properties props) {
         return createBlockWithHook(builder, props, (p, builderRef) -> new Block(p) {
             @Override
-            public InteractionResult useWithoutItem(BlockState state, net.minecraft.world.level.Level level,
-                                                    net.minecraft.core.BlockPos pos,
-                                                    net.minecraft.world.entity.player.Player player,
-                                                    net.minecraft.world.phys.BlockHitResult hitResult) {
+            public InteractionResult useWithoutItem(BlockState state, Level level,
+                                                    BlockPos pos,
+                                                    Player player,
+                                                    BlockHitResult hitResult) {
                 InteractionResult result = BlockUseHandler.handleUse(level, pos, player, builderRef.get());
                 return result != null ? result : super.useWithoutItem(state, level, pos, player, hitResult);
             }

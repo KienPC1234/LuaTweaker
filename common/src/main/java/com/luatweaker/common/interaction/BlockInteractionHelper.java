@@ -1,7 +1,11 @@
 package com.luatweaker.common.interaction;
 
 import com.luatweaker.api.entity.IEntity;
+import com.luatweaker.api.log.LogStage;
+import com.luatweaker.api.log.LuaTweakerLog;
 import com.luatweaker.api.objects.IWorldBlock;
+import java.util.ArrayList;
+import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -18,8 +22,6 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.NotNull;
-import java.util.ArrayList;
-import java.util.List;
 
 public final class BlockInteractionHelper {
     private BlockInteractionHelper() {}
@@ -84,7 +86,7 @@ public final class BlockInteractionHelper {
         List<IWorldBlock> list = new ArrayList<>();
         if (entity.getRawEntity() instanceof Entity mcEntity) {
             if (radius > PERFORMANCE_WARNING_RADIUS) {
-                com.luatweaker.api.log.LuaTweakerLog.get().warn(com.luatweaker.api.log.LogStage.SYSTEM,
+                LuaTweakerLog.get().warn(LogStage.SYSTEM,
                         "getNearbyBlocks called with radius " + radius + " (over " + PERFORMANCE_WARNING_RADIUS
                         + "); this scans up to " + (2L * radius + 1) * (2L * radius + 1) * (2L * radius + 1)
                         + " blocks and may lag the server.");

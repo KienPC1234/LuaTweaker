@@ -33,11 +33,9 @@ if demoCfg.enabled == false then
     return true
 end
 
--- Do not show by default; triggered via item or /arcane command
+-- Never auto-open on load: the demo panel is opt-in via /imgui, /arcane panel,
+-- or right-clicking the Arcane Device item.
 local showPanel = false
-if demoCfg.open_by_default == true then
-    showPanel = true
-end
 
 local flow = tonumber(demoCfg.default_flow) or 50.0
 local label = "arcane"

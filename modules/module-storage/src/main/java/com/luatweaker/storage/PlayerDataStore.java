@@ -6,6 +6,7 @@ import com.luatweaker.api.vm.ILuaEngine;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -128,7 +129,7 @@ final class PlayerDataStore implements IRobloxStorageService.IDataStore {
         boolean[] updated = new boolean[1];
         playerStore.compute(playerUuid, (uuid, existing) -> {
             Object current = existing == null ? null : existing.get(key);
-            if (!java.util.Objects.equals(current, expected)) {
+            if (!Objects.equals(current, expected)) {
                 return existing;
             }
             updated[0] = true;

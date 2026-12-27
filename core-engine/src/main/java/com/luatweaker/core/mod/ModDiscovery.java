@@ -10,6 +10,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
@@ -85,7 +86,7 @@ final class ModDiscovery {
 
     /** Reads one script file from a directory mod, or {@code null} when absent or unreadable. */
     static String readDirectoryScript(@NotNull File dir, @NotNull String relPath) {
-        java.nio.file.Path scriptPath = LuaModPathSecurity.resolveContained(dir.toPath(), relPath);
+        Path scriptPath = LuaModPathSecurity.resolveContained(dir.toPath(), relPath);
         File scriptFile = scriptPath.toFile();
         if (!scriptFile.exists()) {
             return null;

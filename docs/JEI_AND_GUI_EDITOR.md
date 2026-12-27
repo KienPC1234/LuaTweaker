@@ -150,20 +150,42 @@ Recipe.NewJeiCategory("luatweaker:crystal_infusion")
     :Title("Crystal Infusion")
     :Icon("luatweaker:crystal_infuser")
     :Size(150, 65)
+    -- Optional texture UV and size: :Background(tex, u, v, texW, texH)
     :Catalyst("luatweaker:crystal_infuser")
-    :Slot(20, 20, true)   -- Recipe Input Slot
-    :Slot(100, 20, false) -- Recipe Output Slot
-    :Arrow(55, 20)        -- Animated Progress Arrow
-    :Flame(21, 42)        -- Animated Burn Flame (optional)
+    -- Slot(x, y, isInputOrRole?, background?, name?, tooltip?)
+    -- roles: "INPUT", "OUTPUT", "CATALYST", "RENDER_ONLY"
+    -- backgrounds: "standard", "output", "none"
+    :Slot(20, 20, "INPUT", "standard", "input_0")
+    :Slot(100, 20, "OUTPUT", "output", "output_0", "May yield bonus shard")
+    :Arrow(55, 20, 100)  -- Animated progress arrow (optional duration in ticks)
+    :Flame(21, 42, 300)  -- Animated burn flame (optional duration in ticks)
+    :ShowMetaText(true)  -- Draws cookTime, xp, and energy along the bottom edge
     :Register()
 
 -- 2. Add Recipes to the Custom Category
 Recipe.AddJeiRecipe("luatweaker:crystal_infusion", {
-    inputs = { "luatweaker:crystal_ore" },
-    outputs = { "luatweaker:crystal_ingot" },
+    inputs = {
+        { id = "luatweaker:crystal_ore", count = 2 },
+        -- Or tags: "#c:dusts/redstone" or { tag = "c:dusts/redstone", count = 1 }
+    },
+    outputs = {
+        { id = "luatweaker:crystal_ingot", count = 1, chance = 0.85 }
+    },
     cookTime = 100, -- 5 seconds
-    xp = 1.5
+    xp = 1.5,
+    energy = 1200,  -- optional FE cost
+    tooltips = { "Requires heated crystal chamber." }
 })
+
+-- 3. GUI & Runtime Helpers (NeoForge JEI)
+Recipe.SetJeiExtraArea("imgui_bag", 300, 40, 180, 160)   -- keep JEI clear of side panels
+Recipe.RemoveJeiExtraArea("imgui_bag")
+Recipe.AddJeiClickArea("InventoryScreen", 79, 34, 24, 17, { "luatweaker:crystal_infusion" })
+Recipe.HideJeiItem("luatweaker:internal_debug_item")
+Recipe.UnhideJeiItem("luatweaker:internal_debug_item")
+Recipe.ShowJeiCategories({ "luatweaker:crystal_infusion" })
+Recipe.SetJeiFilterText("@luatweaker")
+local currentFilter = Recipe.GetJeiFilterText()
 ```
 
 ### C. Automatic Item Information Tabs

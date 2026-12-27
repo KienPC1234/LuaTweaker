@@ -2,11 +2,14 @@ package com.luatweaker.common.command.core;
 
 import com.luatweaker.api.command.ICommandSender;
 import com.luatweaker.api.command.ILuaTweakerCommand;
+import com.luatweaker.api.log.LogStage;
 import com.luatweaker.common.command.CommandSuggestionSupport;
 import com.luatweaker.common.config.LuaTweakerConfig;
+import com.luatweaker.common.util.CallbackFirewall;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
+import java.util.Locale;
 
 /**
  * /luatweaker debug [on|off]
@@ -38,7 +41,7 @@ public class DebugCommand implements ILuaTweakerCommand {
             sender.sendMessage("§6[LuaTweaker] Debug mode is currently §e" + (current ? "ON" : "OFF") + "§6.");
             return 1;
         }
-        String flag = args[0].toLowerCase(java.util.Locale.ROOT);
+        String flag = args[0].toLowerCase(Locale.ROOT);
         if ("on".equals(flag) || "true".equals(flag) || "1".equals(flag)) {
             setDebug(true);
             sender.sendSuccess("§aDebug mode §lENABLED§r§a. Reload scripts to apply.");
@@ -53,12 +56,12 @@ public class DebugCommand implements ILuaTweakerCommand {
     }
 
     private boolean isDebug() {
-        return com.luatweaker.common.util.CallbackFirewall.supply(LuaTweakerConfig::isDebug, false,
-                com.luatweaker.api.log.LogStage.SYSTEM, () -> "debug flag read");
+        return CallbackFirewall.supply(LuaTweakerConfig::isDebug, false,
+                LogStage.SYSTEM, () -> "debug flag read");
     }
 
     private void setDebug(boolean value) {
-        com.luatweaker.common.util.CallbackFirewall.run(() -> LuaTweakerConfig.setDebug(value),
-                com.luatweaker.api.log.LogStage.SYSTEM, () -> "Ignored exception");
+        CallbackFirewall.run(() -> LuaTweakerConfig.setDebug(value),
+                LogStage.SYSTEM, () -> "Ignored exception");
     }
 }

@@ -4,6 +4,7 @@ import com.luatweaker.api.log.LogStage;
 import com.luatweaker.api.vm.ILuaEngine;
 import com.luatweaker.api.vm.ILuaTable;
 import com.luatweaker.api.vm.ILuaValue;
+import com.luatweaker.common.util.CallbackFirewall;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
@@ -134,7 +135,7 @@ public class LuaCanvasScreen extends Screen {
         ILuaValue[] callArgs = new ILuaValue[args.length + 1];
         callArgs[0] = screenTable;
         System.arraycopy(args, 0, callArgs, 1, args.length);
-        ILuaValue result = com.luatweaker.common.util.CallbackFirewall.supply(
+        ILuaValue result = CallbackFirewall.supply(
                 () -> engine.callFunction(callback, callArgs),
                 null,
                 LogStage.SYSTEM,

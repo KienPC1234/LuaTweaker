@@ -1,6 +1,11 @@
 package com.luatweaker.common.dimension;
 
 import com.luatweaker.api.vm.ILuaEngine;
+import com.luatweaker.command.CommandServiceImpl;
+import com.luatweaker.common.LuamodPaths;
+import com.luatweaker.common.bootstrap.LuaServiceBootstrap;
+import com.luatweaker.common.recipe.CommonRecipeManager;
+import com.luatweaker.common.support.FakePlatform;
 import com.luatweaker.content.ContentServiceImpl;
 import com.luatweaker.content.DatapackServiceImpl;
 import com.luatweaker.core.mod.LuaModManager;
@@ -9,10 +14,6 @@ import com.luatweaker.core.vm.LuaEngineFactory;
 import com.luatweaker.dimension.BiomesServiceImpl;
 import com.luatweaker.dimension.DimensionConfig;
 import com.luatweaker.dimension.DimensionServiceImpl;
-import com.luatweaker.common.LuamodPaths;
-import com.luatweaker.common.bootstrap.LuaServiceBootstrap;
-import com.luatweaker.common.recipe.CommonRecipeManager;
-import com.luatweaker.common.support.FakePlatform;
 import com.luatweaker.spawn.SpawnRuleServiceImpl;
 
 import java.io.File;
@@ -55,7 +56,7 @@ final class DimensionShowcaseFixture {
             }
             FakePlatform.installMinimal("DimensionIntegrationTest");
             LuaServiceRegistry.clear();
-            com.luatweaker.command.CommandServiceImpl.clear();
+            CommandServiceImpl.clear();
 
             baseDir = LuamodPaths.findLuamodsDir();
             ILuaEngine engine = LuaEngineFactory.create(true);

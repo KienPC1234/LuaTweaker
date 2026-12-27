@@ -1,11 +1,20 @@
 package com.luatweaker.api.pal;
 
 import com.luatweaker.api.entity.IEntity;
+import com.luatweaker.api.interaction.IInteractableBlock;
+import com.luatweaker.api.interaction.IInteractableEntity;
+import com.luatweaker.api.interaction.IInteractableItem;
 import com.luatweaker.api.objects.ILocatedItem;
 import com.luatweaker.api.objects.IWorldBlock;
+import com.luatweaker.api.particle.ParticleOptionsSpec;
+import com.luatweaker.api.particle.ParticleSpawn;
+import com.luatweaker.api.spatial.RaycastParams;
+import com.luatweaker.api.spatial.RaycastResult;
+import java.util.List;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import java.util.List;
+
+import java.util.Map;
 
 public interface IPlatformInteraction {
     void shootProjectile(@NotNull IEntity shooter, @NotNull String projectileType, double speed, double inaccuracy);
@@ -35,29 +44,29 @@ public interface IPlatformInteraction {
     List<IEntity> getNearbyEntities(@NotNull IEntity center, double radius);
 
     @Nullable
-    com.luatweaker.api.interaction.IInteractableBlock getInteractableBlock(@NotNull String dimension, int x, int y, int z);
+    IInteractableBlock getInteractableBlock(@NotNull String dimension, int x, int y, int z);
     @Nullable
-    com.luatweaker.api.interaction.IInteractableItem getInteractableItem(@NotNull Object entityOrBlock, int slot);
+    IInteractableItem getInteractableItem(@NotNull Object entityOrBlock, int slot);
     @Nullable
-    com.luatweaker.api.interaction.IInteractableEntity getInteractableEntity(@NotNull String uuid);
+    IInteractableEntity getInteractableEntity(@NotNull String uuid);
     @Nullable
-    com.luatweaker.api.interaction.IInteractableEntity getInteractableEntity(@NotNull Object rawEntity);
+    IInteractableEntity getInteractableEntity(@NotNull Object rawEntity);
 
     /** Reads a block state as {Id, Properties:{name=value}} (null if dimension/pos invalid). */
     @Nullable
-    java.util.Map<String, Object> getBlockState(@NotNull String dimension, int x, int y, int z);
+    Map<String, Object> getBlockState(@NotNull String dimension, int x, int y, int z);
 
     /** Replaces the block state at pos, applying the given property values (e.g. open=true). */
     boolean setBlockState(@NotNull String dimension, int x, int y, int z, @NotNull String blockId,
-                          @Nullable java.util.Map<String, Object> properties);
+                          @Nullable Map<String, Object> properties);
 
     /** Reads the block entity's NBT (save-with-full-metadata) as a nested Lua-friendly map. */
     @Nullable
-    java.util.Map<String, Object> getBlockEntityData(@NotNull String dimension, int x, int y, int z);
+    Map<String, Object> getBlockEntityData(@NotNull String dimension, int x, int y, int z);
 
     /** Writes the given NBT map onto the block entity (empty map = default save format). */
     boolean setBlockEntityData(@NotNull String dimension, int x, int y, int z,
-                               @NotNull java.util.Map<String, Object> data);
+                               @NotNull Map<String, Object> data);
 
     /** Ejects 'count' items from a container block entity slot into the world (false if no container/slot). */
     boolean ejectContainerItem(@NotNull String dimension, int x, int y, int z, int slot, int count);
@@ -72,7 +81,7 @@ public interface IPlatformInteraction {
      *         or block id is invalid or the volume exceeds the platform cap
      */
     long fillBlocks(@NotNull String dimension, int x1, int y1, int z1, int x2, int y2, int z2,
-                    @NotNull String blockId, @Nullable java.util.Map<String, Object> properties);
+                    @NotNull String blockId, @Nullable Map<String, Object> properties);
 
     /**
      * Replaces every block of the given id inside the box with another block id.
@@ -98,12 +107,12 @@ public interface IPlatformInteraction {
     boolean executeCommand(@NotNull String command);
 
     @NotNull
-    default com.luatweaker.api.spatial.RaycastResult raycast(
+    default RaycastResult raycast(
             @NotNull String dimension,
             double originX, double originY, double originZ,
             double dirX, double dirY, double dirZ,
-            @NotNull com.luatweaker.api.spatial.RaycastParams params) {
-        return com.luatweaker.api.spatial.RaycastResult.miss(
+            @NotNull RaycastParams params) {
+        return RaycastResult.miss(
                 originX + dirX * params.maxDistance(),
                 originY + dirY * params.maxDistance(),
                 originZ + dirZ * params.maxDistance());
@@ -119,8 +128,8 @@ public interface IPlatformInteraction {
      * implement option particles fail loudly instead of silently dropping the request.
      */
     default void spawnParticleOptions(@NotNull String dimension, @NotNull String particleId,
-                                      @NotNull com.luatweaker.api.particle.ParticleSpawn spawn,
-                                      @NotNull com.luatweaker.api.particle.ParticleOptionsSpec options) {
+                                      @NotNull ParticleSpawn spawn,
+                                      @NotNull ParticleOptionsSpec options) {
         throw new UnsupportedOperationException(
                 "This platform does not support particle options (requested '" + particleId + "')");
     }
@@ -152,7 +161,7 @@ public interface IPlatformInteraction {
     }
 
     default boolean checkPattern(@NotNull String dimension, int originX, int originY, int originZ,
-                                @NotNull List<java.util.Map<String, Object>> pattern) {
+                                @NotNull List<Map<String, Object>> pattern) {
         return false;
     }
 
@@ -171,12 +180,12 @@ public interface IPlatformInteraction {
         return 0;
     }
 
-    default @NotNull java.util.Map<String, Object> validateCuboid(
+    default @NotNull Map<String, Object> validateCuboid(
             @NotNull String dimension,
             int x1, int y1, int z1,
             int x2, int y2, int z2,
-            @NotNull java.util.Map<String, Object> spec) {
-        return java.util.Map.of("valid", false, "error", "Not implemented on platform");
+            @NotNull Map<String, Object> spec) {
+        return Map.of("valid", false, "error", "Not implemented on platform");
     }
 
     default int setBlockStatesInBox(
@@ -184,12 +193,12 @@ public interface IPlatformInteraction {
             int x1, int y1, int z1,
             int x2, int y2, int z2,
             @Nullable String filterBlockId,
-            @NotNull java.util.Map<String, Object> properties) {
+            @NotNull Map<String, Object> properties) {
         return 0;
     }
 
     @NotNull
-    default List<java.util.Map<String, Object>> findBlocks(
+    default List<Map<String, Object>> findBlocks(
             @NotNull String dimension,
             int x, int y, int z,
             int radius,
@@ -271,7 +280,7 @@ public interface IPlatformInteraction {
     }
 
     @Nullable
-    default java.util.Map<String, Object> getWeather(@NotNull String dimension) {
+    default Map<String, Object> getWeather(@NotNull String dimension) {
         return null;
     }
 
@@ -310,7 +319,7 @@ public interface IPlatformInteraction {
     }
 
     @Nullable
-    default java.util.Map<String, Object> getWorldSpawn(@NotNull String dimension) {
+    default Map<String, Object> getWorldSpawn(@NotNull String dimension) {
         return null;
     }
 
@@ -319,7 +328,7 @@ public interface IPlatformInteraction {
     }
 
     @Nullable
-    default java.util.Map<String, Object> getWorldBorder(@NotNull String dimension) {
+    default Map<String, Object> getWorldBorder(@NotNull String dimension) {
         return null;
     }
 

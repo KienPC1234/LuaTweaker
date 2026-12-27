@@ -2,12 +2,14 @@ package com.luatweaker.content;
 
 import com.luatweaker.api.content.IEntityBuilder;
 import com.luatweaker.api.content.IFluidBuilder;
+import com.luatweaker.api.entity.IEntity;
 import com.luatweaker.api.log.LogStage;
 import com.luatweaker.api.log.LuaTweakerLog;
 import com.luatweaker.api.vm.ILuaEngine;
 import com.luatweaker.api.vm.ILuaTable;
 import com.luatweaker.api.vm.ILuaValue;
 import com.luatweaker.core.bind.LuaBinder;
+import com.luatweaker.entities.EntitiesLuaBinding;
 
 /** Binds the Lua entity-builder and fluid-builder tables. */
 final class ContentEntityBinding {
@@ -182,7 +184,7 @@ final class ContentEntityBinding {
                 builder.onTick(entity -> {
                     try {
                         engine.callFunction(func,
-                                com.luatweaker.entities.EntitiesLuaBinding.createEntityLuaTable(engine, entity));
+                                EntitiesLuaBinding.createEntityLuaTable(engine, entity));
                     } catch (IllegalStateException e) {
                         LuaTweakerLog.get().error(LogStage.SYSTEM,
                                 "Error executing entity onTick callback: " + e.getMessage());
@@ -201,7 +203,7 @@ final class ContentEntityBinding {
                 builder.onHurt((entity, amount, attacker) -> {
                     try {
                         ILuaValue entityVal =
-                                com.luatweaker.entities.EntitiesLuaBinding.createEntityLuaTable(engine, entity);
+                                EntitiesLuaBinding.createEntityLuaTable(engine, entity);
                         ILuaValue attackerVal = wrapAttacker(engine, attacker);
                         ILuaValue result = engine.callFunction(func, entityVal,
                                 engine.wrapNumber(amount), attackerVal);
@@ -221,8 +223,8 @@ final class ContentEntityBinding {
     }
 
     private static ILuaValue wrapAttacker(ILuaEngine engine, Object attacker) {
-        if (attacker instanceof com.luatweaker.api.entity.IEntity entityAttacker) {
-            return com.luatweaker.entities.EntitiesLuaBinding.createEntityLuaTable(engine, entityAttacker);
+        if (attacker instanceof IEntity entityAttacker) {
+            return EntitiesLuaBinding.createEntityLuaTable(engine, entityAttacker);
         }
         return engine.nilValue();
     }
@@ -235,9 +237,9 @@ final class ContentEntityBinding {
                 builder.onDeath((entity, killer) -> {
                     try {
                         ILuaValue entityVal =
-                                com.luatweaker.entities.EntitiesLuaBinding.createEntityLuaTable(engine, entity);
-                        ILuaValue killerVal = killer instanceof com.luatweaker.api.entity.IEntity entityKiller
-                                ? com.luatweaker.entities.EntitiesLuaBinding.createEntityLuaTable(engine, entityKiller)
+                                EntitiesLuaBinding.createEntityLuaTable(engine, entity);
+                        ILuaValue killerVal = killer instanceof IEntity entityKiller
+                                ? EntitiesLuaBinding.createEntityLuaTable(engine, entityKiller)
                                 : engine.nilValue();
                         ILuaValue result = engine.callFunction(func, entityVal, killerVal);
                         return result != null && !result.isNil() && result.asBoolean();
@@ -260,9 +262,9 @@ final class ContentEntityBinding {
                 builder.onInteract((entity, player) -> {
                     try {
                         ILuaValue entityVal =
-                                com.luatweaker.entities.EntitiesLuaBinding.createEntityLuaTable(engine, entity);
+                                EntitiesLuaBinding.createEntityLuaTable(engine, entity);
                         ILuaValue playerVal =
-                                com.luatweaker.entities.EntitiesLuaBinding.createPlayerLuaTable(engine, player);
+                                EntitiesLuaBinding.createPlayerLuaTable(engine, player);
                         ILuaValue result = engine.callFunction(func, entityVal, playerVal);
                         return result != null && !result.isNil() && result.asBoolean();
                     } catch (IllegalStateException e) {
@@ -401,7 +403,7 @@ final class ContentEntityBinding {
                 builder.onTouch(player -> {
                     try {
                         ILuaValue playerVal =
-                                com.luatweaker.entities.EntitiesLuaBinding.createPlayerLuaTable(engine, player);
+                                EntitiesLuaBinding.createPlayerLuaTable(engine, player);
                         engine.callFunction(func, playerVal);
                     } catch (IllegalStateException e) {
                         LuaTweakerLog.get().error(LogStage.SYSTEM,

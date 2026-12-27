@@ -5,8 +5,16 @@ import com.luatweaker.api.content.ItemHurtHandler;
 import com.luatweaker.api.content.ItemMineHandler;
 import com.luatweaker.api.content.ItemReleaseHandler;
 import com.luatweaker.api.content.ItemUseTickHandler;
+import com.luatweaker.api.interaction.GeoKeyframeHandler;
+import com.luatweaker.integration.geo.GeoModelSpec;
 import java.util.Locale;
 import java.util.function.BiConsumer;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+import java.util.function.BiFunction;
 
 public class ItemBuilderImpl implements IItemBuilder {
     /** Prefix shared by builder validation errors. */
@@ -22,11 +30,11 @@ public class ItemBuilderImpl implements IItemBuilder {
     private static final String DEFAULT_USE_ANIMATION = "NONE";
 
     /** Valid item types (vanilla tool/armor classes + generic). */
-    private static final java.util.Set<String> VALID_TYPES = java.util.Set.of(
+    private static final Set<String> VALID_TYPES = Set.of(
             "GENERIC", "SIMPLE", "SWORD", "PICKAXE", "AXE", "SHOVEL", "HOE",
             "HELMET", "CHESTPLATE", "LEGGINGS", "BOOTS");
     /** Valid vanilla rarities. */
-    private static final java.util.Set<String> VALID_RARITIES = java.util.Set.of(
+    private static final Set<String> VALID_RARITIES = Set.of(
             "COMMON", "UNCOMMON", "RARE", "EPIC");
 
     private final String id;
@@ -176,12 +184,12 @@ public class ItemBuilderImpl implements IItemBuilder {
         return this;
     }
 
-    private final java.util.List<String> tags = new java.util.ArrayList<>();
+    private final List<String> tags = new ArrayList<>();
     private String armorMaterialId;
     private String armorTexturePath;
     private String creativeTabId;
     private BiConsumer<Object, Object> onHitEntityHandler;
-    private java.util.function.BiFunction<Object, Object, Boolean> onUseOnBlockHandler;
+    private BiFunction<Object, Object, Boolean> onUseOnBlockHandler;
 
 
     @Override
@@ -203,7 +211,7 @@ public class ItemBuilderImpl implements IItemBuilder {
     }
 
     @Override
-    public IItemBuilder onUseOnBlock(java.util.function.BiFunction<Object, Object, Boolean> handler) {
+    public IItemBuilder onUseOnBlock(BiFunction<Object, Object, Boolean> handler) {
         this.onUseOnBlockHandler = handler;
         return this;
     }
@@ -233,7 +241,7 @@ public class ItemBuilderImpl implements IItemBuilder {
     private boolean alwaysEdibleEnabled;
     private BiConsumer<Object, Object> onConsumeHandler;
     private boolean glowEnabled;
-    private final java.util.List<String> tooltips = new java.util.ArrayList<>();
+    private final List<String> tooltips = new ArrayList<>();
 
     private String useAnimationName = DEFAULT_USE_ANIMATION;
     private int useDurationTicks;
@@ -334,13 +342,13 @@ public class ItemBuilderImpl implements IItemBuilder {
 
     @Override
     public IItemBuilder geoModel(String modelPath, String texturePath, String animationPath,
-            @org.jetbrains.annotations.Nullable String defaultAnimation) {
+            @Nullable String defaultAnimation) {
         geoState.geoModel(modelPath, texturePath, animationPath, defaultAnimation);
         return this;
     }
 
     @Override
-    public IItemBuilder geoController(String name, @org.jetbrains.annotations.Nullable String defaultAnimation,
+    public IItemBuilder geoController(String name, @Nullable String defaultAnimation,
             int transitionTicks) {
         geoState.controller(name, defaultAnimation, transitionTicks);
         return this;
@@ -365,20 +373,20 @@ public class ItemBuilderImpl implements IItemBuilder {
     }
 
     @Override
-    public IItemBuilder onGeoKeyframe(com.luatweaker.api.interaction.GeoKeyframeHandler handler) {
+    public IItemBuilder onGeoKeyframe(GeoKeyframeHandler handler) {
         geoState.keyframeHandler(handler);
         return this;
     }
 
     @Override
-    @org.jetbrains.annotations.Nullable
-    public com.luatweaker.integration.geo.GeoModelSpec getGeoModel() {
+    @Nullable
+    public GeoModelSpec getGeoModel() {
         return geoState.getSpec();
     }
 
     @Override
-    @org.jetbrains.annotations.Nullable
-    public com.luatweaker.api.interaction.GeoKeyframeHandler getGeoKeyframeHandler() {
+    @Nullable
+    public GeoKeyframeHandler getGeoKeyframeHandler() {
         return geoState.getKeyframeHandler();
     }
 
@@ -402,10 +410,10 @@ public class ItemBuilderImpl implements IItemBuilder {
     @Override public int getBurnTime() { return burnTimeTicks; }
     @Override public String getModel() { return modelPath; }
     @Override public String getTexture() { return texturePath; }
-    @Override public java.util.List<String> getTags() { return java.util.List.copyOf(tags); }
+    @Override public List<String> getTags() { return List.copyOf(tags); }
     @Override public String getCreativeTab() { return creativeTabId; }
     @Override public BiConsumer<Object, Object> getRightClickHandler() { return rightClickHandler; }
-    @Override public java.util.function.BiFunction<Object, Object, Boolean> getOnUseOnBlockHandler() { return onUseOnBlockHandler; }
+    @Override public BiFunction<Object, Object, Boolean> getOnUseOnBlockHandler() { return onUseOnBlockHandler; }
     @Override public BiConsumer<Object, Object> getOnHitEntityHandler() { return onHitEntityHandler; }
 
     @Override public int getFoodHunger() { return foodHunger; }
@@ -413,7 +421,7 @@ public class ItemBuilderImpl implements IItemBuilder {
     @Override public boolean isAlwaysEdible() { return alwaysEdibleEnabled; }
     @Override public BiConsumer<Object, Object> getOnConsumeHandler() { return onConsumeHandler; }
     @Override public boolean isGlow() { return glowEnabled; }
-    @Override public java.util.List<String> getTooltips() { return java.util.List.copyOf(tooltips); }
+    @Override public List<String> getTooltips() { return List.copyOf(tooltips); }
 
     @Override public String getUseAnimation() { return useAnimationName; }
     @Override public int getUseDuration() { return useDurationTicks; }

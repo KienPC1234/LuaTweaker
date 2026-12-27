@@ -3,14 +3,15 @@ package com.luatweaker.common.datapack;
 import com.luatweaker.api.log.LogStage;
 import com.luatweaker.api.log.LuaTweakerLog;
 import com.luatweaker.api.pal.IPlatformDatapack;
+import com.luatweaker.common.CommonServerHolder;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.server.packs.resources.ResourceManager;
-import com.luatweaker.common.CommonServerHolder;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.io.IOException;
 import java.io.InputStream;
 import java.nio.ByteBuffer;
 import java.nio.CharBuffer;
@@ -69,7 +70,7 @@ public final class MinecraftDatapackPlatform implements IPlatformDatapack {
                 return null;
             }
             return strictUtf8(bytes);
-        } catch (java.io.IOException e) {
+        } catch (IOException e) {
             LuaTweakerLog.get().warn(LogStage.SYSTEM,
                     "[Datapack] Failed to read loaded file '" + relPath + "': " + e.getMessage());
             return null;

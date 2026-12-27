@@ -3,6 +3,10 @@ package com.luatweaker.api.client;
 import com.luatweaker.api.annotation.LuaDefault;
 import com.luatweaker.api.annotation.LuaDoc;
 import com.luatweaker.api.doc.LuaDocFragments;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.List;
+import java.util.Map;
 
 /**
  * Immediate-mode GUI (Dear ImGui) for advanced Lua-driven interfaces:
@@ -116,10 +120,10 @@ public interface IImGuiService {
     int combo(String label, int current, String... items);
 
     @LuaDoc(description = "RGB color picker. Returns {r, g, b} (0-1).", params = {LuaDocFragments.Common.LABEL_STRING, "r: number", "g: number", "b: number"}, returnType = LuaDocFragments.Types.TABLE)
-    java.util.List<Double> colorEdit3(String label, double r, double g, double b);
+    List<Double> colorEdit3(String label, double r, double g, double b);
 
     @LuaDoc(description = "RGBA color picker. Returns {r, g, b, a} (0-1).", params = {LuaDocFragments.Common.LABEL_STRING, "r: number", "g: number", "b: number", "a: number"}, returnType = LuaDocFragments.Types.TABLE)
-    java.util.List<Double> colorEdit4(String label, double r, double g, double b, double a);
+    List<Double> colorEdit4(String label, double r, double g, double b, double a);
 
     @LuaDoc(description = "Progress bar (0-1) with optional label and custom width/height.", params = {"fraction: number", "label: string (optional)", "width: number (optional, default 0)", "height: number (optional, default 0)"})
     void progressBar(double fraction, @LuaDefault("") String label, @LuaDefault("0") double width, @LuaDefault("0") double height);
@@ -154,15 +158,23 @@ public interface IImGuiService {
     @LuaDoc(description = "Overrides one theme color (ARGB integer, same convention as GuiService). Popped by PopStyleColor.", params = {"colorName: string (Text,WindowBg,Button,ButtonHovered,ButtonActive,FrameBg,Header,CheckMark,SliderGrab,TitleBg,Separator)", LuaDocFragments.Geometry.ARGB_COLOR_NUMBER})
     void pushStyleColor(String colorName, int argbColor);
 
-    @LuaDoc(description = "Undoes PushStyleColor.", params = {"count: number (optional, default 1)"})
+    @LuaDoc(description = "Undoes PushStyleColor.", params = {LuaDocFragments.Common.COUNT_OPTIONAL_DEFAULT_ONE})
     void popStyleColor(@LuaDefault("1") int count);
 
     @LuaDoc(
         description = "Clickable item-icon slot (preview only, NOT a real container slot). Draws the item with count overlay; returns true on click. Wire inventory logic yourself via Network/Storage.",
-        params = {"itemId: ItemId", "sizePx: number (optional, default 32)", "count: number (optional, default 1)"},
+        params = {LuaDocFragments.Content.ITEM_ID, "sizePx: number (optional, default 32)", LuaDocFragments.Common.COUNT_OPTIONAL_DEFAULT_ONE},
         returnType = LuaDocFragments.Types.BOOLEAN
     )
     boolean itemIcon(String itemId, @LuaDefault("32") int sizePx, @LuaDefault("1") int count);
+
+    @LuaDoc(
+        description = "Draws a non-interactive item icon at screen coordinates (ImGui pixels, top-left corner) using "
+                    + "the vanilla item renderer after the ImGui pass. Use for cursor-carried stacks or custom slot "
+                    + "drawing; unlike ItemIcon it creates no clickable widget.",
+        params = {LuaDocFragments.Content.ITEM_ID, LuaDocFragments.Geometry.X_NUMBER, LuaDocFragments.Geometry.Y_NUMBER, "sizePx: number (optional, default 32)", LuaDocFragments.Common.COUNT_OPTIONAL_DEFAULT_ONE}
+    )
+    void drawItemIcon(String itemId, double x, double y, @LuaDefault("32") int sizePx, @LuaDefault("1") int count);
 
     @LuaDoc(description = "Opens/closes the built-in widget gallery (great for discovering widgets). Returns the new open state.", params = {"open: boolean"}, returnType = LuaDocFragments.Types.BOOLEAN)
     boolean showDemoWindow(boolean open);
@@ -228,8 +240,8 @@ public interface IImGuiService {
     @LuaDoc(description = "Draws a UV sub-rect of a texture (sprite sheets, atlas sprites). Combine with GetSpriteUv for animated atlas sprites — the atlas ticks itself, so a fixed box animates for free.", params = {"textureId: string", LuaDocFragments.Geometry.WIDTH_NUMBER, LuaDocFragments.Geometry.HEIGHT_NUMBER, "u0: number", "v0: number", "u1: number", "v1: number"})
     void imageSub(String textureId, double width, double height, double u0, double v0, double u1, double v1);
 
-    @LuaDoc(description = "UV box {u0, v0, u1, v1} of one sprite in an atlas, or nil when the atlas/sprite is unknown. Example: GetSpriteUv('minecraft:textures/atlas/blocks.png', 'minecraft:block/fire_0').", params = {"atlasId: string", "spriteId: string"}, returnType = "table|nil")
-    java.util.List<Double> getSpriteUv(String atlasId, String spriteId);
+    @LuaDoc(description = "UV box {u0, v0, u1, v1} of one sprite in an atlas, or nil when the atlas/sprite is unknown. Example: GetSpriteUv('minecraft:textures/atlas/blocks.png', 'minecraft:block/fire_0').", params = {"atlasId: string", "spriteId: string"}, returnType = LuaDocFragments.Types.TABLE_OR_NIL)
+    List<Double> getSpriteUv(String atlasId, String spriteId);
 
     @LuaDoc(description = "Opens a popup by id (shows on the matching BeginPopup). Call from a click handler, then draw in BeginPopup.", params = {LuaDocFragments.Common.ID_STRING})
     void openPopup(String id);
@@ -337,10 +349,10 @@ public interface IImGuiService {
     boolean isItemEdited();
 
     @LuaDoc(description = "Pixel size the text would take: {width, height}. Use with Image/Sub planning and right-aligned rows.", params = {LuaDocFragments.Common.TEXT_STRING}, returnType = LuaDocFragments.Types.TABLE)
-    java.util.List<Double> calcTextSize(String text);
+    List<Double> calcTextSize(String text);
 
     @LuaDoc(description = "Pixel size of the last widget: {width, height}.", params = {}, returnType = LuaDocFragments.Types.TABLE)
-    java.util.List<Double> getItemRectSize();
+    List<Double> getItemRectSize();
 
     @LuaDoc(description = "Starts a drag source on the last item. Returns true while dragging (set the payload then EndDragDropSource).", params = {}, returnType = LuaDocFragments.Types.BOOLEAN)
     boolean beginDragDropSource();
@@ -417,7 +429,7 @@ public interface IImGuiService {
     @LuaDoc(description = "Overrides a vec2 style variable. Names: WindowPadding,WindowMinSize,WindowTitleAlign,FramePadding,ItemSpacing,ItemInnerSpacing,CellPadding,ButtonTextAlign,SelectableTextAlign.", params = {"varName: string", LuaDocFragments.Geometry.X_NUMBER, LuaDocFragments.Geometry.Y_NUMBER})
     void pushStyleVarVec2(String varName, double x, double y);
 
-    @LuaDoc(description = "Undoes PushStyleVar / PushStyleVarVec2.", params = {"count: number (optional, default 1)"})
+    @LuaDoc(description = "Undoes PushStyleVar / PushStyleVarVec2.", params = {LuaDocFragments.Common.COUNT_OPTIONAL_DEFAULT_ONE})
     void popStyleVar(@LuaDefault("1") int count);
 
     @LuaDoc(description = "Sets background alpha (0-1) of the NEXT Begin window.", params = {"alpha: number"})
@@ -427,27 +439,27 @@ public interface IImGuiService {
     void setWindowFontScale(double scale);
 
     @LuaDoc(description = "Remaining available space inside the current window: {width, height}.", params = {}, returnType = LuaDocFragments.Types.TABLE)
-    java.util.List<Double> getContentRegionAvail();
+    List<Double> getContentRegionAvail();
 
     @LuaDoc(description = "ImGui display size in framebuffer/window coordinates: {width, height}.", params = {}, returnType = LuaDocFragments.Types.TABLE)
-    java.util.List<Double> getDisplaySize();
+    List<Double> getDisplaySize();
 
     @LuaDoc(description = "Minecraft GUI scale factor for converting between ImGui pixels and GuiService coordinates.", params = {}, returnType = LuaDocFragments.Types.NUMBER)
     double getGuiScale();
 
     @LuaDoc(description = "Top-left screen corner of the last widget: {x, y}.", params = {}, returnType = LuaDocFragments.Types.TABLE)
-    java.util.List<Double> getItemRectMin();
+    List<Double> getItemRectMin();
 
     @LuaDoc(description = "Bottom-right screen corner of the last widget: {x, y}.", params = {}, returnType = LuaDocFragments.Types.TABLE)
-    java.util.List<Double> getItemRectMax();
+    List<Double> getItemRectMax();
 
-    @LuaDoc(description = "True on the frame the given mouse button (0=left,1=right,2=middle) was clicked.", params = {"button: number (optional, default 0)"}, returnType = LuaDocFragments.Types.BOOLEAN)
+    @LuaDoc(description = "True on the frame the given mouse button (0=left,1=right,2=middle) was clicked.", params = {LuaDocFragments.Types.MOUSE_BUTTON_OPT}, returnType = LuaDocFragments.Types.BOOLEAN)
     boolean isMouseClicked(@LuaDefault("0") int button);
 
-    @LuaDoc(description = "True while the given mouse button (0=left,1=right,2=middle) is held down.", params = {"button: number (optional, default 0)"}, returnType = LuaDocFragments.Types.BOOLEAN)
+    @LuaDoc(description = "True while the given mouse button (0=left,1=right,2=middle) is held down.", params = {LuaDocFragments.Types.MOUSE_BUTTON_OPT}, returnType = LuaDocFragments.Types.BOOLEAN)
     boolean isMouseDown(@LuaDefault("0") int button);
 
-    @LuaDoc(description = "True while dragging with the given mouse button (0=left,1=right,2=middle).", params = {"button: number (optional, default 0)"}, returnType = LuaDocFragments.Types.BOOLEAN)
+    @LuaDoc(description = "True while dragging with the given mouse button (0=left,1=right,2=middle).", params = {LuaDocFragments.Types.MOUSE_BUTTON_OPT}, returnType = LuaDocFragments.Types.BOOLEAN)
     boolean isMouseDragging(@LuaDefault("0") int button);
 
     @LuaDoc(description = "Vertical mouse wheel delta this frame.", params = {}, returnType = LuaDocFragments.Types.NUMBER)
@@ -488,4 +500,73 @@ public interface IImGuiService {
 
     @LuaDoc(description = "Pops the innermost clip rectangle from the current window DrawList.", params = {})
     void popClipRect();
+
+    @LuaDoc(description = "Bounds of the open vanilla container screen (Inventory, Chest, etc.) in ImGui coordinates: {x, y, width, height, screenClass, title}, or nil if none is open.", params = {}, returnType = LuaDocFragments.Types.TABLE_OR_NIL)
+    @Nullable
+    Map<String, Object> getContainerScreenBounds();
+
+    @LuaDoc(description = "Current ImGui cursor position in screen coordinates: {x, y}.", params = {}, returnType = LuaDocFragments.Types.TABLE)
+    List<Double> getCursorScreenPos();
+
+    @LuaDoc(description = "Sets the ImGui cursor position in screen coordinates.", params = {LuaDocFragments.Geometry.X_NUMBER, LuaDocFragments.Geometry.Y_NUMBER})
+    void setCursorScreenPos(double x, double y);
+
+    @LuaDoc(description = "Reserves an empty layout rectangle of the given size for custom DrawList widgets or slots.", params = {LuaDocFragments.Geometry.WIDTH_NUMBER, LuaDocFragments.Geometry.HEIGHT_NUMBER})
+    void dummy(double width, double height);
+
+    @LuaDoc(description = "Sets min/max size constraints for the NEXT Begin window.", params = {"minW: number", "minH: number", "maxW: number", "maxH: number"})
+    void setNextWindowSizeConstraints(double minW, double minH, double maxW, double maxH);
+
+    @LuaDoc(description = "Sets collapsed state of the NEXT Begin window.", params = {"collapsed: boolean"})
+    void setNextWindowCollapsed(boolean collapsed);
+
+    @LuaDoc(description = "True if the current ImGui window is focused.", params = {}, returnType = LuaDocFragments.Types.BOOLEAN)
+    boolean isWindowFocused();
+
+    @LuaDoc(description = "True if the last widget was clicked with the given mouse button (0=left,1=right,2=middle).", params = {LuaDocFragments.Types.MOUSE_BUTTON_OPT}, returnType = LuaDocFragments.Types.BOOLEAN)
+    boolean isItemClickedButton(@LuaDefault("0") int button);
+
+    @LuaDoc(description = "True on the frame an edited widget becomes inactive (good moment to sync over Network).", params = {}, returnType = LuaDocFragments.Types.BOOLEAN)
+    boolean isItemDeactivatedAfterEdit();
+
+    @LuaDoc(description = "Mouse drag delta since button press: {dx, dy}.", params = {LuaDocFragments.Types.MOUSE_BUTTON_OPT}, returnType = LuaDocFragments.Types.TABLE)
+    List<Double> getMouseDragDelta(@LuaDefault("0") int button);
+
+    @LuaDoc(description = "Draws a gradient-filled rectangle on the current window DrawList using four corner ARGB colors.", params = {LuaDocFragments.Geometry.X1_NUMBER, LuaDocFragments.Geometry.Y1_NUMBER, LuaDocFragments.Geometry.X2_NUMBER, LuaDocFragments.Geometry.Y2_NUMBER, "colTopLeft: number", "colTopRight: number", "colBotRight: number", "colBotLeft: number"})
+    void drawRectFilledMultiColor(double x1, double y1, double x2, double y2,
+                                  int colTopLeft, int colTopRight, int colBotRight, int colBotLeft);
+
+    @LuaDoc(description = "Draws a filled triangle on the current window DrawList using ARGB color.", params = {LuaDocFragments.Geometry.X1_NUMBER, LuaDocFragments.Geometry.Y1_NUMBER, LuaDocFragments.Geometry.X2_NUMBER, LuaDocFragments.Geometry.Y2_NUMBER, "x3: number", "y3: number", LuaDocFragments.Geometry.ARGB_COLOR_NUMBER})
+    void drawTriangleFilled(double x1, double y1, double x2, double y2, double x3, double y3, int argbColor);
+
+    @LuaDoc(description = "Creates a dockspace covering the main viewport and returns its node ID.", params = {}, returnType = LuaDocFragments.Types.NUMBER)
+    int dockSpaceOverViewport();
+
+    @LuaDoc(description = "Returns the ItemStack currently carried by the cursor in the open container menu: {id, count}, or nil if empty.", params = {}, returnType = LuaDocFragments.Types.TABLE_OR_NIL)
+    @Nullable
+    Map<String, Object> getCarriedItem();
+
+    @LuaDoc(description = "Number of slots in the open container menu (0 when no container screen is open).", params = {}, returnType = LuaDocFragments.Types.NUMBER)
+    int getContainerSlotCount();
+
+    @LuaDoc(description = "Reads one slot (1-based Lua index) from the open container menu: {index, id, count}, or nil if empty/out of range.", params = {"index: number"}, returnType = LuaDocFragments.Types.TABLE_OR_NIL)
+    @Nullable
+    Map<String, Object> getContainerSlot(int index);
+
+    @LuaDoc(
+        description = "Screen rectangle of one open container-menu slot (1-based index, same as GetContainerSlot) "
+                    + "in ImGui coordinates: {index, x, y, width, height}, or nil when no container screen is open "
+                    + "or the index is out of range. Use it to paint drop targets over real MC slots.",
+        params = {"index: number"}, returnType = LuaDocFragments.Types.TABLE_OR_NIL
+    )
+    @Nullable
+    Map<String, Object> getContainerSlotBounds(int index);
+
+    @LuaDoc(
+        description = "Returns the 1-based slot index of the open container menu under the given ImGui screen "
+                    + "coordinates, or 0 when no container screen is open or the point is outside every slot.",
+        params = {LuaDocFragments.Geometry.X_NUMBER, LuaDocFragments.Geometry.Y_NUMBER},
+        returnType = LuaDocFragments.Types.INTEGER
+    )
+    int getContainerSlotAt(double x, double y);
 }

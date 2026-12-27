@@ -14,6 +14,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import java.util.stream.Stream;
 
@@ -172,7 +173,7 @@ public class ListCommand implements ILuaTweakerCommand {
                     .filter(Files::isRegularFile)
                     .filter(p -> !containsStubSegment(root.relativize(p)))
                     .filter(p -> p.getFileName().toString().endsWith(".lua"))
-                    .sorted(Comparator.comparing(p -> p.toString().toLowerCase(java.util.Locale.ROOT)))
+                    .sorted(Comparator.comparing(p -> p.toString().toLowerCase(Locale.ROOT)))
                     .toList();
         } catch (IOException e) {
             return List.of();

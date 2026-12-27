@@ -2,8 +2,13 @@ package com.luatweaker.api.content;
 
 import com.luatweaker.api.annotation.LuaDoc;
 import com.luatweaker.api.doc.LuaDocFragments;
+import com.luatweaker.api.interaction.GeoKeyframeHandler;
 import com.luatweaker.integration.geo.GeoModelSpec;
 import java.util.function.BiConsumer;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.List;
+import java.util.function.BiFunction;
 
 @LuaDoc(description = "Builder interface for defining custom Item, Tool, Weapon, and Armor properties.")
 public interface IItemBuilder {
@@ -73,7 +78,7 @@ public interface IItemBuilder {
     IItemBuilder onRightClick(BiConsumer<Object, Object> handler);
 
     @LuaDoc(description = "Registers a callback when the player right-clicks this item ON a block. handler(player, hit) receives a table {X, Y, Z, Face} of the clicked face; return true to consume the click (block interaction is skipped), false to let the block handle it. This is how Lua-defined tools (wrenches, hammers, wands) are built.", params = {"handler: function(player, hit) -> boolean"}, returnType = LuaDocFragments.Builder.I_ITEM_BUILDER)
-    IItemBuilder onUseOnBlock(java.util.function.BiFunction<Object, Object, Boolean> handler);
+    IItemBuilder onUseOnBlock(BiFunction<Object, Object, Boolean> handler);
 
     @LuaDoc(description = "Registers a callback when a ranged projectile shot by this item hits an entity.", params = {"handler: function(targetEntity, shooterPlayer)"}, returnType = LuaDocFragments.Builder.I_ITEM_BUILDER)
     IItemBuilder onHitEntity(BiConsumer<Object, Object> handler);
@@ -120,7 +125,7 @@ public interface IItemBuilder {
     IItemBuilder onSwing(BiConsumer<Object, Object> handler);
 
     @LuaDoc(description = "Sets the GeckoLib skeletal model and animation specs for this item. Only the model path is required; texture/animation derive from it when omitted.", params = {"modelPath: string", "[texturePath: string]", "[animationPath: string]", "[defaultAnimation: string]"}, returnType = LuaDocFragments.Builder.I_ITEM_BUILDER)
-    IItemBuilder geoModel(String modelPath, @org.jetbrains.annotations.Nullable String texturePath, @org.jetbrains.annotations.Nullable String animationPath, @org.jetbrains.annotations.Nullable String defaultAnimation);
+    IItemBuilder geoModel(String modelPath, @Nullable String texturePath, @Nullable String animationPath, @Nullable String defaultAnimation);
 
     default IItemBuilder geoModel(String modelPath) {
         return geoModel(modelPath, null, null, null);
@@ -133,9 +138,9 @@ public interface IItemBuilder {
     @LuaDoc(description = "Adds (or replaces) a GeckoLib animation controller. Use the name in Entity/Item/Block/World animation calls.",
             params = {"name: string", "[defaultAnimation: string]", "[transitionTicks: integer]"},
             returnType = LuaDocFragments.Builder.I_ITEM_BUILDER)
-    IItemBuilder geoController(String name, @org.jetbrains.annotations.Nullable String defaultAnimation, int transitionTicks);
+    IItemBuilder geoController(String name, @Nullable String defaultAnimation, int transitionTicks);
 
-    default IItemBuilder geoController(String name, @org.jetbrains.annotations.Nullable String defaultAnimation) {
+    default IItemBuilder geoController(String name, @Nullable String defaultAnimation) {
         return geoController(name, defaultAnimation, 0);
     }
 
@@ -161,7 +166,7 @@ public interface IItemBuilder {
 
     @LuaDoc(description = "Registers a client-side callback for GeckoLib sound/particle/custom keyframe instructions.",
             params = {"handler: function(event)"}, returnType = LuaDocFragments.Builder.I_ITEM_BUILDER)
-    IItemBuilder onGeoKeyframe(com.luatweaker.api.interaction.GeoKeyframeHandler handler);
+    IItemBuilder onGeoKeyframe(GeoKeyframeHandler handler);
 
     String getId();
     String getType();
@@ -183,10 +188,10 @@ public interface IItemBuilder {
     String getTexture();
     String getArmorMaterial();
     String getArmorTexture();
-    java.util.List<String> getTags();
+    List<String> getTags();
     String getCreativeTab();
     BiConsumer<Object, Object> getRightClickHandler();
-    java.util.function.BiFunction<Object, Object, Boolean> getOnUseOnBlockHandler();
+    BiFunction<Object, Object, Boolean> getOnUseOnBlockHandler();
     BiConsumer<Object, Object> getOnHitEntityHandler();
 
     int getFoodHunger();
@@ -194,7 +199,7 @@ public interface IItemBuilder {
     boolean isAlwaysEdible();
     BiConsumer<Object, Object> getOnConsumeHandler();
     boolean isGlow();
-    java.util.List<String> getTooltips();
+    List<String> getTooltips();
 
     String getUseAnimation();
     int getUseDuration();
@@ -204,11 +209,11 @@ public interface IItemBuilder {
     ItemHurtHandler getOnHurtEnemyHandler();
     ItemMineHandler getOnMineBlockHandler();
     BiConsumer<Object, Object> getOnSwingHandler();
-    @org.jetbrains.annotations.Nullable
+    @Nullable
     GeoModelSpec getGeoModel();
 
-    @org.jetbrains.annotations.Nullable
-    com.luatweaker.api.interaction.GeoKeyframeHandler getGeoKeyframeHandler();
+    @Nullable
+    GeoKeyframeHandler getGeoKeyframeHandler();
 }
 
 

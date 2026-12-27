@@ -11,6 +11,7 @@ import org.luava.runtime.LuaValue;
 import java.lang.reflect.Method;
 import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -68,7 +69,7 @@ public final class NativeModuleResolver {
         if (aliases == null) {
             return new String[]{primaryName};
         }
-        Set<String> keys = new java.util.LinkedHashSet<>();
+        Set<String> keys = new LinkedHashSet<>();
         keys.add(primaryName);
         for (String alias : aliases) {
             if (alias != null && !alias.isBlank()) {

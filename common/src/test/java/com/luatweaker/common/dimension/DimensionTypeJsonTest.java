@@ -1,5 +1,6 @@
 package com.luatweaker.common.dimension;
 
+import com.google.gson.JsonParser;
 import com.luatweaker.api.vm.ILuaEngine;
 import com.luatweaker.content.DatapackServiceImpl;
 import com.luatweaker.core.logger.AsyncFileLogger;
@@ -7,6 +8,8 @@ import com.luatweaker.core.service.LuaServiceRegistry;
 import com.luatweaker.core.vm.LuaEngineFactory;
 import com.luatweaker.dimension.DimensionLuaBinding;
 import com.luatweaker.dimension.DimensionServiceImpl;
+import com.mojang.serialization.JsonOps;
+import net.minecraft.world.level.dimension.DimensionType;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -92,9 +95,9 @@ class DimensionTypeJsonTest {
         String typeJson = arcaneTypeJson();
         // Parse the generated JSON with the real vanilla codec: this catches missing or
         // misspelled fields and the DimensionType min_y/height/logical_height constraints.
-        var parsedType = net.minecraft.world.level.dimension.DimensionType.DIRECT_CODEC.parse(
-                com.mojang.serialization.JsonOps.INSTANCE,
-                com.google.gson.JsonParser.parseString(typeJson));
+        var parsedType = DimensionType.DIRECT_CODEC.parse(
+                JsonOps.INSTANCE,
+                JsonParser.parseString(typeJson));
 
         assertTrue(parsedType.result().isPresent(),
                 () -> "vanilla DimensionType codec rejected the generated JSON: " + parsedType.error());

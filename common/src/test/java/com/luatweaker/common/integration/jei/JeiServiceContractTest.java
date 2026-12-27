@@ -1,7 +1,8 @@
 package com.luatweaker.common.integration.jei;
 
-import com.luatweaker.integration.jei.IJeiRecipeService;
 import com.luatweaker.common.recipe.CommonRecipeManager;
+import com.luatweaker.integration.jei.IJeiRecipeService;
+import net.minecraft.resources.ResourceLocation;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -46,7 +47,7 @@ class JeiServiceContractTest {
         manager.addJeiRecipe("contract_cat", Map.of("inputs", List.of("minecraft:iron_ore")));
 
         assertEquals(1, CustomJeiRegistry.getRecipesForCategory(
-                        net.minecraft.resources.ResourceLocation.parse("luatweaker:contract_cat")).size(),
+                        ResourceLocation.parse("luatweaker:contract_cat")).size(),
                 "a JEI recipe added through the manager must land in the registry");
     }
 }

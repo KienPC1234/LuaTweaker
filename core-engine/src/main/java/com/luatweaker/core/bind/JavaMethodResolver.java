@@ -1,10 +1,12 @@
 package com.luatweaker.core.bind;
 
+import com.luatweaker.core.remap.RuntimeRemapper;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.luava.binding.JavaAccessPolicy;
 import org.luava.runtime.LuaException;
 import org.luava.runtime.LuaState;
+import org.luava.runtime.LuaValue;
 
 import java.lang.reflect.Method;
 import java.util.ArrayList;
@@ -132,7 +134,7 @@ final class JavaMethodResolver {
                 methods.add(candidate);
             }
         }
-        Method remapped = com.luatweaker.core.remap.RuntimeRemapper.getInstance().resolveMethod(clazz, name);
+        Method remapped = RuntimeRemapper.getInstance().resolveMethod(clazz, name);
         if (remapped != null && methods.stream().noneMatch(known -> sameSignature(known, remapped))) {
             methods.add(remapped);
         }
@@ -169,7 +171,7 @@ final class JavaMethodResolver {
         if (best != null) {
             return best;
         }
-        return com.luatweaker.core.remap.RuntimeRemapper.getInstance().resolveMethod(clazz, methodName);
+        return RuntimeRemapper.getInstance().resolveMethod(clazz, methodName);
     }
 
     private static boolean sameSignature(@NotNull Method left, @NotNull Method right) {
@@ -184,7 +186,7 @@ final class JavaMethodResolver {
      * @throws LuaException when two overloads tie (the call would be a guess)
      */
     static @Nullable Method selectMethod(@NotNull Class<?> clazz, @NotNull String methodName,
-            org.luava.runtime.LuaValue... args) {
+            LuaValue... args) {
         Method best = null;
         int bestScore = Integer.MAX_VALUE;
         boolean ambiguous = false;

@@ -1,9 +1,15 @@
 package com.luatweaker.interaction;
 
+import com.luatweaker.api.pal.Platform;
 import com.luatweaker.api.vm.ILuaEngine;
 import com.luatweaker.api.vm.ILuaTable;
 import com.luatweaker.api.vm.ILuaValue;
 import com.luatweaker.core.bind.LuaBinder;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 /** Binds bulk world editing, patterns, structure placement and console commands. */
 final class WorldBulkBinding {
@@ -21,7 +27,7 @@ final class WorldBulkBinding {
             if (!InteractionBindingSupport.hasMinArgs(args, off, 1)) {
                 return engine.wrapBoolean(false);
             }
-            return engine.wrapBoolean(com.luatweaker.api.pal.Platform.getInteraction()
+            return engine.wrapBoolean(Platform.getInteraction()
                     .executeCommand(args[off].asString()));
         });
         workspaceTable.rawset("executeCommand", workspaceTable.rawget("ExecuteCommand"));
@@ -49,11 +55,11 @@ final class WorldBulkBinding {
             int y2 = args[off + 4].asInt();
             int z2 = args[off + 5].asInt();
             String blockId = args[off + 6].asString();
-            java.util.Map<String, Object> properties = null;
+            Map<String, Object> properties = null;
             if (InteractionBindingSupport.hasMinArgs(args, off, 8) && args[off + 7].isTable()) {
                 properties = InteractionLuaBinding.toJavaMap(args[off + 7].asTable());
             }
-            return engine.wrapNumber(com.luatweaker.api.pal.Platform.getInteraction()
+            return engine.wrapNumber(Platform.getInteraction()
                     .fillBlocks(dimension, x1, y1, z1, x2, y2, z2, blockId, properties));
         });
         workspaceTable.rawset("fillBlocks", workspaceTable.rawget("FillBlocks"));
@@ -74,7 +80,7 @@ final class WorldBulkBinding {
             int z2 = args[off + 5].asInt();
             String fromId = args[off + 6].asString();
             String toId = args[off + 7].asString();
-            return engine.wrapNumber(com.luatweaker.api.pal.Platform.getInteraction()
+            return engine.wrapNumber(Platform.getInteraction()
                     .replaceBlocks(dimension, x1, y1, z1, x2, y2, z2, fromId, toId));
         });
         workspaceTable.rawset("replaceBlocks", workspaceTable.rawget("ReplaceBlocks"));
@@ -107,7 +113,7 @@ final class WorldBulkBinding {
             int y = args[off + 2].asInt();
             int z = args[off + 3].asInt();
             int rotation = InteractionBindingSupport.hasMinArgs(args, off, 5) ? args[off + 4].asInt() : 0;
-            return engine.wrapBoolean(com.luatweaker.api.pal.Platform.getInteraction()
+            return engine.wrapBoolean(Platform.getInteraction()
                     .placeStructure(dimension, templateId, x, y, z, rotation));
         });
         workspaceTable.rawset("placeStructure", workspaceTable.rawget("PlaceStructure"));
@@ -121,16 +127,16 @@ final class WorldBulkBinding {
             if (pos == null || pos.cursor() >= args.length || !args[pos.cursor()].isTable()) {
                 return engine.wrapBoolean(false);
             }
-            java.util.List<java.util.Map<String, Object>> pattern =
+            List<Map<String, Object>> pattern =
                     readPatternList(args[pos.cursor()].asTable());
-            return engine.wrapBoolean(com.luatweaker.api.pal.Platform.getInteraction().checkPattern(
+            return engine.wrapBoolean(Platform.getInteraction().checkPattern(
                     pos.dimension(), pos.x(), pos.y(), pos.z(), pattern));
         });
         workspaceTable.rawset("checkPattern", workspaceTable.rawget("CheckPattern"));
     }
 
-    private static java.util.List<java.util.Map<String, Object>> readPatternList(ILuaTable patternTable) {
-        java.util.List<java.util.Map<String, Object>> pattern = new java.util.ArrayList<>();
+    private static List<Map<String, Object>> readPatternList(ILuaTable patternTable) {
+        List<Map<String, Object>> pattern = new ArrayList<>();
         for (int i = 1; ; i++) {
             ILuaValue item = patternTable.rawget(i);
             if (item == null || item.isNil() || !item.isTable()) {
@@ -141,8 +147,8 @@ final class WorldBulkBinding {
         return pattern;
     }
 
-    private static java.util.Map<String, Object> readPatternEntry(ILuaTable entry) {
-        java.util.Map<String, Object> map = new java.util.concurrent.ConcurrentHashMap<>();
+    private static Map<String, Object> readPatternEntry(ILuaTable entry) {
+        Map<String, Object> map = new ConcurrentHashMap<>();
         map.put("dx", readPatternAxis(entry, "dx", "DX",
                 InteractionBindingSupport.KEY_X_LOWER, InteractionBindingSupport.KEY_X));
         map.put("dy", readPatternAxis(entry, "dy", "DY",
@@ -190,8 +196,8 @@ final class WorldBulkBinding {
             }
             String filter = args[cursor++].asString();
             int limit = cursor < args.length ? args[cursor].asInt() : 64;
-            java.util.List<java.util.Map<String, Object>> list =
-                    com.luatweaker.api.pal.Platform.getInteraction()
+            List<Map<String, Object>> list =
+                    Platform.getInteraction()
                             .findBlocks(pos.dimension(), pos.x(), pos.y(), pos.z(), radius, filter, limit);
             return InteractionLuaBinding.wrapValue(engine, list);
         });

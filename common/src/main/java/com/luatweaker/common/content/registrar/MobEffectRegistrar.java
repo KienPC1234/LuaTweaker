@@ -6,6 +6,8 @@ import com.luatweaker.api.event.IEventService;
 import com.luatweaker.api.pal.Platform;
 import com.luatweaker.api.vm.ILuaEngine;
 import com.luatweaker.api.vm.ILuaTable;
+import com.luatweaker.common.LuaTweakerCommon;
+import com.luatweaker.common.entity.MinecraftEntityWrapper;
 import com.luatweaker.content.EffectRegistry;
 import com.luatweaker.core.service.LuaServiceRegistry;
 import dev.architectury.registry.registries.Registrar;
@@ -127,11 +129,11 @@ public final class MobEffectRegistrar {
         if (!(rawEvents instanceof IEventService events)) {
             return;
         }
-        ILuaEngine engine = com.luatweaker.common.LuaTweakerCommon.getActiveEngine();
+        ILuaEngine engine = LuaTweakerCommon.getActiveEngine();
         if (engine == null) {
             return;
         }
-        var wrapper = new com.luatweaker.common.entity.MinecraftEntityWrapper(entity);
+        var wrapper = new MinecraftEntityWrapper(entity);
         ILuaTable payload = engine.createTable();
         payload.rawset("entity", engine.wrapDynamicJavaObject(wrapper));
         payload.rawset("Entity", payload.rawget("entity"));

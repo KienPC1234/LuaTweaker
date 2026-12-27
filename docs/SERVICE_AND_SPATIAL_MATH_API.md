@@ -201,9 +201,13 @@ All runtime world-environment, gamerule, world-border, and player lookup calls a
 | `Architectury:IsDevelopmentEnvironment()` | | `boolean` | True in a dev workspace. |
 | `Architectury:IsModLoaded(modId)` | `string` | `boolean` | Checks if a mod is loaded via Architectury `Platform`. |
 | `Architectury:GetLoadedMods()` | | `string[]` | All loaded mod IDs. |
+| `Architectury:GetGameFolder()` | | `string` | Absolute game directory path from Architectury `Platform`. |
+| `Architectury:GetConfigFolder()` | | `string` | Absolute config directory path from Architectury `Platform`. |
+| `Architectury:GetModsFolder()` | | `string` | Absolute mods directory path from Architectury `Platform`. |
 | `Architectury:GetModInfo(modId)` | `string` | `table \| nil` | Metadata `{ Id, Name, Version, Description, Authors, License, Homepage?, Sources?, IssueTracker? }`. |
 | `Architectury:RegisterFuel(itemId, ticks)` | `string, integer` | `boolean` | Registers furnace burn time in ticks for any vanilla or modded item via `FuelRegistry`. |
 | `Architectury:GetBurnTime(itemId)` | `string` | `integer` | Returns burn time in ticks for `itemId`. |
 | `Architectury:AddToolTransform(kind, inBlock, outBlock)` | `string, string, string` | `boolean` | Registers `"strip"`/`"axe"`, `"flatten"`/`"shovel"`, or `"till"`/`"hoe"` block transforms cross-loader. |
 | `Architectury:AddWanderingTrade(buyId, sellId[, options])` | `string, string[, table]` | `boolean` | Adds Wandering Trader offers (`BuyCount`, `SellCount`, `MaxTrades`, `Xp`, `PriceMultiplier`, `Rare`, `Buy2`, `Buy2Count`). |
+| `Architectury:AddVillagerTrade(professionId, level, buyId, sellId[, options])` | `string, integer, string, string[, table]` | `boolean` | Registers a villager profession trade via Architectury `TradeRegistry` (`BuyCount`, `SellCount`, `MaxTrades`, `Xp`, `PriceMultiplier`, `Buy2`, `Buy2Count`). |
 

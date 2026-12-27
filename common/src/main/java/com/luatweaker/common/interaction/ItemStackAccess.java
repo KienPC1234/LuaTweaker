@@ -1,9 +1,14 @@
 package com.luatweaker.common.interaction;
 
+import com.luatweaker.api.log.LogStage;
+import com.luatweaker.api.log.LuaTweakerLog;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.nbt.ByteTag;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NumericTag;
 import net.minecraft.nbt.Tag;
+import net.minecraft.nbt.TagParser;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.CustomData;
 import org.jetbrains.annotations.NotNull;
@@ -20,11 +25,11 @@ final class ItemStackAccess {
             return;
         }
         try {
-            CompoundTag tag = net.minecraft.nbt.TagParser.parseTag(nbtJson);
+            CompoundTag tag = TagParser.parseTag(nbtJson);
             CustomData.update(DataComponents.CUSTOM_DATA, stack, data -> data.merge(tag));
-        } catch (com.mojang.brigadier.exceptions.CommandSyntaxException e) {
-            com.luatweaker.api.log.LuaTweakerLog.get().warn(
-                    com.luatweaker.api.log.LogStage.SYSTEM,
+        } catch (CommandSyntaxException e) {
+            LuaTweakerLog.get().warn(
+                    LogStage.SYSTEM,
                     "Failed to parse item NBT JSON: " + e.getMessage());
         }
     }
@@ -78,7 +83,7 @@ final class ItemStackAccess {
     @Nullable
     private static Object toLuaValue(@Nullable Tag value) {
         if (value instanceof NumericTag numeric) {
-            if (value instanceof net.minecraft.nbt.ByteTag byteTag
+            if (value instanceof ByteTag byteTag
                     && (byteTag.getAsByte() == 0 || byteTag.getAsByte() == 1)) {
                 return byteTag.getAsByte() == 1;
             }

@@ -7,17 +7,16 @@ import imgui.ImVec2;
 import imgui.flag.ImGuiCond;
 import imgui.flag.ImGuiInputTextFlags;
 import imgui.flag.ImGuiWindowFlags;
-import imgui.type.ImBoolean;
-import imgui.type.ImFloat;
-import imgui.type.ImInt;
 import imgui.type.ImString;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * Dear ImGui powered visual GUI editor for LuaTweaker.
@@ -26,14 +25,6 @@ import java.util.List;
  * and instant Lua code export.
  */
 public class ImGuiGuiEditor {
-    private static final String DEFAULT_PROGRESS_ID = "progress";
-    private static final String DEFAULT_ENERGY_ID = "energy";
-    private static final String DEFAULT_INPUT_ID = "input";
-    private static final String DEFAULT_ARROW_ID = "arrow";
-    private static final String DEFAULT_OUTPUT_ID = "output";
-    private static final int MIN_SNAP_GRID = 1;
-    private static final String CALL_END = ")\n";
-    private static final String STRING_ARG_END = "\")\n";
 
 
     public enum WidgetType {
@@ -56,7 +47,7 @@ public class ImGuiGuiEditor {
     }
 
     public static class GuiWidget {
-        public WidgetType type;
+        public final WidgetType type;
         public String id;
         public int x;
         public int y;
@@ -72,13 +63,9 @@ public class ImGuiGuiEditor {
         public boolean locked;
 
         // Bar properties
-        public String barSource = DEFAULT_PROGRESS_ID;
+        public String barSource = EditorDefaults.DEFAULT_PROGRESS_ID;
         public String currentKey = "";
         public String maxKey = "";
-
-        // Animated sprite properties
-        public int frameCount = 4;
-        public int frameDuration = 4;
 
         public GuiWidget(WidgetType type, String id, int x, int y, int width, int height, int rotation, String extra) {
             this.type = type;
@@ -93,44 +80,14 @@ public class ImGuiGuiEditor {
     }
 
     private String containerId;
-    private final ImBoolean jeiMode = new ImBoolean(false);
-    private final ImInt panelWidth = new ImInt(176);
-    private final ImInt panelHeight = new ImInt(166);
     private final List<GuiWidget> widgets = new ArrayList<>();
     private GuiWidget selectedWidget;
 
-    private int gridSnap = 18;
-    private final ImBoolean showGrid = new ImBoolean(true);
-    private final ImBoolean showPlayerInventory = new ImBoolean(true);
-
-    // JEI Category metadata
-    private final ImString jeiCategoryTitle = new ImString(64);
-    private final ImString jeiCategoryIcon = new ImString(128);
-    private final ImString jeiCatalyst = new ImString(128);
-    private final ImInt jeiCookTime = new ImInt(100);
-    private final ImFloat jeiXp = new ImFloat(1.0f);
-
-    // Inspector buffers
-    private final ImString idBuf = new ImString(64);
-    private final ImString extraBuf = new ImString(128);
-    private final ImString previewItemBuf = new ImString(128);
-    private final ImString currentKeyBuf = new ImString(64);
-    private final ImString maxKeyBuf = new ImString(64);
-    private final ImInt widgetX = new ImInt();
-    private final ImInt widgetY = new ImInt();
-    private final ImInt widgetW = new ImInt();
-    private final ImInt widgetH = new ImInt();
-
-    // Canvas dragging state
-    private boolean isDragging;
-    private int dragStartMouseX;
-    private int dragStartMouseY;
-    private int dragStartWidgetX;
-    private int dragStartWidgetY;
-
-    // Toast feedback
-    private String statusMessage = "";
-    private long statusMessageExpireTime;
+    private final EditorHolders.EditorControls controls = new EditorHolders.EditorControls();
+    private final EditorHolders.JeiMetadata jei = new EditorHolders.JeiMetadata();
+    private final EditorHolders.InspectorBuffers inspector = new EditorHolders.InspectorBuffers();
+    private final EditorHolders.DragState drag = new EditorHolders.DragState();
+    private final EditorHolders.ToastState toast = new EditorHolders.ToastState();
 
     public ImGuiGuiEditor(String containerId, int width, int height) {
         this(containerId, width, height, false);
@@ -138,24 +95,22 @@ public class ImGuiGuiEditor {
 
     public ImGuiGuiEditor(String containerId, int width, int height, boolean isJeiMode) {
         this.containerId = containerId != null && !containerId.isBlank() ? containerId : isJeiMode ? "crystal_infusion" : "custom_machine";
-        this.jeiMode.set(isJeiMode);
-        this.jeiCategoryTitle.set(formatDisplayName(this.containerId));
-        this.jeiCategoryIcon.set("minecraft:furnace");
-        this.jeiCatalyst.set("minecraft:furnace");
+        this.controls.jeiMode.set(isJeiMode);
+        this.jei.categoryTitle.set(formatDisplayName(this.containerId));
+        this.jei.categoryIcon.set("minecraft:furnace");
+        this.jei.catalyst.set("minecraft:furnace");
 
         if (isJeiMode) {
-            this.panelWidth.set(width > 0 ? width : 150);
-            this.panelHeight.set(height > 0 ? height : 65);
+            this.controls.panelWidth.set(width > 0 ? width : 150);
+            this.controls.panelHeight.set(height > 0 ? height : 65);
             applyTemplateJeiSmelting();
         } else {
-            this.panelWidth.set(width > 0 ? width : 176);
-            this.panelHeight.set(height > 0 ? height : 166);
+            this.controls.panelWidth.set(width > 0 ? width : 176);
+            this.controls.panelHeight.set(height > 0 ? height : 166);
             applyTemplateSmelter();
         }
     }
 
-    private static final int DOCKED_WINDOW_FLAGS =
-            ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoResize;
 
     public void render() {
         renderMainMenuBar();
@@ -165,8 +120,8 @@ public class ImGuiGuiEditor {
         float menuH = 22.0f;
         float bottomH = Math.min(220.0f, Math.max(120.0f, displayH * 0.26f));
         float topH = Math.max(100.0f, displayH - menuH - bottomH);
-        float leftW = Math.min(260.0f, Math.max(180.0f, displayW * 0.22f));
-        float rightW = Math.min(280.0f, Math.max(200.0f, displayW * 0.25f));
+        float leftW = Math.min(340.0f, Math.max(280.0f, displayW * 0.22f));
+        float rightW = Math.min(320.0f, Math.max(260.0f, displayW * 0.25f));
         float centerW = Math.max(100.0f, displayW - leftW - rightW);
 
         // 1. Left Window: Toolbox & Hierarchy
@@ -191,9 +146,9 @@ public class ImGuiGuiEditor {
         renderTemplatesMenu();
         renderViewMenu();
         renderModeIndicator();
-        if (!statusMessage.isEmpty() && System.currentTimeMillis() < statusMessageExpireTime) {
+        if (!toast.message.isEmpty() && System.currentTimeMillis() < toast.expireTime) {
             ImGui.sameLine(ImGui.getWindowWidth() - 340);
-            ImGui.textColored(0.2f, 0.9f, 0.4f, 1.0f, statusMessage);
+            ImGui.textColored(0.2f, 0.9f, 0.4f, 1.0f, toast.message);
         }
         ImGui.endMainMenuBar();
     }
@@ -220,17 +175,17 @@ public class ImGuiGuiEditor {
         if (!ImGui.beginMenu("Mode")) {
             return;
         }
-        if (ImGui.menuItem("Container Block GUI", "", !jeiMode.get())) {
-            jeiMode.set(false);
-            this.panelWidth.set(176);
-            this.panelHeight.set(166);
+        if (ImGui.menuItem("Container Block GUI", "", !controls.jeiMode.get())) {
+            controls.jeiMode.set(false);
+            this.controls.panelWidth.set(176);
+            this.controls.panelHeight.set(166);
             applyTemplateSmelter();
             notifyStatus("Switched to Container Block GUI Mode");
         }
-        if (ImGui.menuItem("JEI Recipe Category GUI", "", jeiMode.get())) {
-            jeiMode.set(true);
-            this.panelWidth.set(150);
-            this.panelHeight.set(65);
+        if (ImGui.menuItem("JEI Recipe Category GUI", "", controls.jeiMode.get())) {
+            controls.jeiMode.set(true);
+            this.controls.panelWidth.set(150);
+            this.controls.panelHeight.set(65);
             applyTemplateJeiSmelting();
             notifyStatus("Switched to JEI Recipe Category GUI Mode");
         }
@@ -241,7 +196,7 @@ public class ImGuiGuiEditor {
         if (!ImGui.beginMenu("Templates")) {
             return;
         }
-        if (jeiMode.get()) {
+        if (controls.jeiMode.get()) {
             renderJeiTemplateItems();
         } else {
             renderContainerTemplateItems();
@@ -267,20 +222,20 @@ public class ImGuiGuiEditor {
         if (!ImGui.beginMenu("View")) {
             return;
         }
-        ImGui.checkbox("Show Grid", showGrid);
-        if (!jeiMode.get()) {
-            ImGui.checkbox("Show Player Inventory Outline", showPlayerInventory);
+        ImGui.checkbox("Show Grid", controls.showGrid);
+        if (!controls.jeiMode.get()) {
+            ImGui.checkbox("Show Player Inventory Outline", controls.showPlayerInventory);
         }
         ImGui.separator();
-        if (ImGui.menuItem("Snap 1px")) { gridSnap = 1; }
-        if (ImGui.menuItem("Snap 4px")) { gridSnap = 4; }
-        if (ImGui.menuItem("Snap 9px")) { gridSnap = 9; }
-        if (ImGui.menuItem("Snap 18px (Slot)")) { gridSnap = 18; }
+        if (ImGui.menuItem("Snap 1px")) { controls.gridSnap = 1; }
+        if (ImGui.menuItem("Snap 4px")) { controls.gridSnap = 4; }
+        if (ImGui.menuItem("Snap 9px")) { controls.gridSnap = 9; }
+        if (ImGui.menuItem("Snap 18px (Slot)")) { controls.gridSnap = 18; }
         ImGui.endMenu();
     }
 
     private void renderModeIndicator() {
-        if (jeiMode.get()) {
+        if (controls.jeiMode.get()) {
             ImGui.textColored(1.0f, 0.8f, 0.2f, 1.0f, "[JEI Recipe Mode]");
         } else {
             ImGui.textColored(0.2f, 0.9f, 0.5f, 1.0f, "[Container Mode]");
@@ -290,15 +245,14 @@ public class ImGuiGuiEditor {
     private void renderToolboxAndHierarchy(float x, float y, float w, float h) {
         ImGui.setNextWindowPos(x, y, ImGuiCond.Always);
         ImGui.setNextWindowSize(w, h, ImGuiCond.Always);
-        if (!ImGui.begin("Toolbox & Hierarchy", DOCKED_WINDOW_FLAGS)) {
-            return;
+        if (ImGui.begin("Toolbox & Hierarchy", EditorDefaults.DOCKED_WINDOW_FLAGS)) {
+            renderAddWidgetSection();
+            renderGridGenerators();
+            ImGui.separator();
+            ImGui.text("Widget Hierarchy (" + widgets.size() + "):");
+            renderHierarchyList();
+            renderSelectionActions();
         }
-        renderAddWidgetSection();
-        renderGridGenerators();
-        ImGui.separator();
-        ImGui.text("Widget Hierarchy (" + widgets.size() + "):");
-        renderHierarchyList();
-        renderSelectionActions();
         ImGui.end();
     }
 
@@ -312,7 +266,7 @@ public class ImGuiGuiEditor {
         ImGui.sameLine();
         if (ImGui.button("+ Flame", 80, 24)) { addWidget(WidgetType.FURNACE_FLAME); }
 
-        if (jeiMode.get()) {
+        if (controls.jeiMode.get()) {
             renderJeiAddButtons();
         } else {
             renderContainerAddButtons();
@@ -358,7 +312,7 @@ public class ImGuiGuiEditor {
     private void renderHierarchyList() {
         ImGui.beginChild("HierarchyList", 0, 220, true);
         for (GuiWidget w : widgets) {
-            boolean isSelected = java.util.Objects.equals(w, selectedWidget);
+            boolean isSelected = Objects.equals(w, selectedWidget);
             String label = String.format("[%s] %s (%d, %d)", w.type.name(), w.id, w.x, w.y);
             if (ImGui.selectable(label, isSelected)) {
                 selectWidget(w);
@@ -377,8 +331,8 @@ public class ImGuiGuiEditor {
                 int tmp = selectedWidget.width;
                 selectedWidget.width = selectedWidget.height;
                 selectedWidget.height = tmp;
-                widgetW.set(selectedWidget.width);
-                widgetH.set(selectedWidget.height);
+                inspector.widgetW.set(selectedWidget.width);
+                inspector.widgetH.set(selectedWidget.height);
             }
         }
         ImGui.sameLine();
@@ -394,112 +348,140 @@ public class ImGuiGuiEditor {
     private void renderCanvasViewport(float x, float y, float w, float h) {
         ImGui.setNextWindowPos(x, y, ImGuiCond.Always);
         ImGui.setNextWindowSize(w, h, ImGuiCond.Always);
-        if (!ImGui.begin("Canvas Viewport (WYSIWYG)", DOCKED_WINDOW_FLAGS)) {
-            return;
+        if (ImGui.begin("Canvas Viewport (WYSIWYG)", EditorDefaults.DOCKED_WINDOW_FLAGS)) {
+            float pW = controls.panelWidth.get();
+            float pH = controls.panelHeight.get();
+            float availW = ImGui.getContentRegionAvailX();
+            float availH = ImGui.getContentRegionAvailY();
+            float zoom = computeCanvasZoom(availW, availH, pW, pH);
+            String modeTitle = controls.jeiMode.get() ? "JEI Category Canvas" : "Container Panel Canvas";
+            ImGui.text(String.format("%s: %dx%d px | Zoom: %.1fx (auto) | Snap: %dpx",
+                    modeTitle, controls.panelWidth.get(), controls.panelHeight.get(), zoom, controls.gridSnap));
+            renderSnapButtons();
+            ImGui.newLine();
+            ImGui.textDisabled("Click/drag widgets on the canvas, select them in the hierarchy, edit values on the right.");
+
+            ImVec2 canvasPos = ImGui.getCursorScreenPos();
+            ImDrawList drawList = ImGui.getWindowDrawList();
+            float scaledW = pW * zoom;
+            float scaledH = pH * zoom;
+            float originX = canvasPos.x + Math.max(10.0f, (availW - scaledW) / 2.0f);
+            float originY = canvasPos.y + 10;
+
+            drawCanvasBackground(drawList, originX, originY, pW, pH, zoom);
+            drawCanvasGrid(drawList, originX, originY, pW, pH, zoom);
+            drawGhostInventory(drawList, originX, originY, pW, pH, zoom);
+            drawWidgets(drawList, originX, originY, zoom);
+
+            // Mouse Interaction on Canvas
+            handleCanvasInput(originX, originY, zoom);
+
+            ImGui.dummy(scaledW + 40, scaledH + 30);
         }
-        String modeTitle = jeiMode.get() ? "JEI Category Canvas" : "Container Panel Canvas";
-        ImGui.text(String.format("%s: %dx%d px | Grid Snap: %dpx", modeTitle, panelWidth.get(), panelHeight.get(), gridSnap));
-        renderSnapButtons();
-
-        ImVec2 canvasPos = ImGui.getCursorScreenPos();
-        ImDrawList drawList = ImGui.getWindowDrawList();
-        float pW = panelWidth.get();
-        float pH = panelHeight.get();
-        float availW = ImGui.getContentRegionAvailX();
-        float originX = canvasPos.x + Math.max(10.0f, (availW - pW) / 2.0f);
-        float originY = canvasPos.y + 10;
-
-        drawCanvasBackground(drawList, originX, originY, pW, pH);
-        drawCanvasGrid(drawList, originX, originY, pW, pH);
-        drawGhostInventory(drawList, originX, originY, pW, pH);
-        drawWidgets(drawList, originX, originY);
-
-        // Mouse Interaction on Canvas
-        handleCanvasInput(originX, originY);
-
-        ImGui.dummy(pW + 40, pH + 30);
         ImGui.end();
+    }
+
+    private static float computeCanvasZoom(float availW, float availH, float pW, float pH) {
+        float fitW = (availW - 40.0f) / Math.max(1.0f, pW);
+        float fitH = (availH - 90.0f) / Math.max(1.0f, pH);
+        float fit = Math.max(1.0f, Math.min(4.0f, Math.min(fitW, fitH)));
+        return Math.max(1.0f, (float) Math.floor(fit * 2.0f) / 2.0f);
+    }
+
+    private static void addScaledText(ImDrawList drawList, float x, float y, int color,
+                                      String text, float fontSize) {
+        drawList.addText(ImGui.getFont(), Math.round(Math.max(8.0f, fontSize)), x, y, color, text);
     }
 
     private void renderSnapButtons() {
         ImGui.sameLine();
-        if (ImGui.smallButton("Snap 1px")) { gridSnap = 1; }
+        if (ImGui.smallButton("Snap 1px")) { controls.gridSnap = 1; }
         ImGui.sameLine();
-        if (ImGui.smallButton("Snap 4px")) { gridSnap = 4; }
+        if (ImGui.smallButton("Snap 4px")) { controls.gridSnap = 4; }
         ImGui.sameLine();
-        if (ImGui.smallButton("Snap 9px")) { gridSnap = 9; }
+        if (ImGui.smallButton("Snap 9px")) { controls.gridSnap = 9; }
         ImGui.sameLine();
-        if (ImGui.smallButton("Snap 18px")) { gridSnap = 18; }
+        if (ImGui.smallButton("Snap 18px")) { controls.gridSnap = 18; }
     }
 
-    private void drawCanvasBackground(ImDrawList drawList, float originX, float originY, float pW, float pH) {
+    private void drawCanvasBackground(ImDrawList drawList, float originX, float originY,
+                                      float pW, float pH, float zoom) {
+        float w = pW * zoom;
+        float h = pH * zoom;
         // 1. Draw Panel Background (#C6C6C6)
         int bgCol = ImColor.rgb(198, 198, 198);
-        drawList.addRectFilled(originX, originY, originX + pW, originY + pH, bgCol);
+        drawList.addRectFilled(originX, originY, originX + w, originY + h, bgCol);
 
         // 3D Bevel border
         int whiteCol = ImColor.rgb(255, 255, 255);
         int darkCol = ImColor.rgb(55, 55, 55);
-        drawList.addRect(originX, originY, originX + pW, originY + pH, darkCol, 0, 0, 2.0f);
-        drawList.addLine(originX, originY, originX + pW, originY, whiteCol, 2.0f);
-        drawList.addLine(originX, originY, originX, originY + pH, whiteCol, 2.0f);
+        drawList.addRect(originX, originY, originX + w, originY + h, darkCol, 0, 0, 2.0f);
+        drawList.addLine(originX, originY, originX + w, originY, whiteCol, 2.0f);
+        drawList.addLine(originX, originY, originX, originY + h, whiteCol, 2.0f);
 
         // Title
-        String titleText = jeiMode.get() ? jeiCategoryTitle.get() : containerId;
-        drawList.addText(originX + 8, originY + 6, ImColor.rgb(64, 64, 64), titleText);
+        String titleText = controls.jeiMode.get() ? jei.categoryTitle.get() : containerId;
+        addScaledText(drawList, originX + 8, originY + 5, ImColor.rgb(64, 64, 64),
+                titleText, Math.min(24.0f, 8.0f * zoom));
     }
 
-    private void drawCanvasGrid(ImDrawList drawList, float originX, float originY, float pW, float pH) {
-        if (!showGrid.get()) {
+    private void drawCanvasGrid(ImDrawList drawList, float originX, float originY,
+                                float pW, float pH, float zoom) {
+        if (!controls.showGrid.get()) {
             return;
         }
         int gridColor = ImColor.rgba(160, 160, 160, 60);
         for (int xi = 0; xi <= pW; xi += 18) {
-            float x = xi;
-            drawList.addLine(originX + x, originY, originX + x, originY + pH, gridColor, 1.0f);
+            float x = originX + xi * zoom;
+            drawList.addLine(x, originY, x, originY + pH * zoom, gridColor, 1.0f);
         }
         for (int yi = 0; yi <= pH; yi += 18) {
-            float y = yi;
-            drawList.addLine(originX, originY + y, originX + pW, originY + y, gridColor, 1.0f);
+            float y = originY + yi * zoom;
+            drawList.addLine(originX, y, originX + pW * zoom, y, gridColor, 1.0f);
         }
     }
 
-    private void drawGhostInventory(ImDrawList drawList, float originX, float originY, float pW, float pH) {
-        if (jeiMode.get() || !showPlayerInventory.get()) {
+    private void drawGhostInventory(ImDrawList drawList, float originX, float originY,
+                                    float pW, float pH, float zoom) {
+        if (controls.jeiMode.get() || !controls.showPlayerInventory.get()) {
             return;
         }
         int ghostCol = ImColor.rgba(140, 140, 140, 90);
-        float invX = originX + (pW - 162) / 2.0f;
-        float invY = originY + pH - 84;
+        float cell = 18.0f * zoom;
+        float invX = originX + (pW * zoom - 162.0f * zoom) / 2.0f;
+        float invY = originY + (pH - 84.0f) * zoom;
         for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 9; col++) {
-                drawList.addRect(invX + col * 18, invY + row * 18, invX + col * 18 + 18,
-                        invY + row * 18 + 18, ghostCol, 0, 0, 1.0f);
+                drawList.addRect(invX + col * cell, invY + row * cell,
+                        invX + col * cell + cell, invY + row * cell + cell,
+                        ghostCol, 0, 0, 1.0f);
             }
         }
-        float hotbarY = originY + pH - 24;
+        float hotbarY = originY + (pH - 24.0f) * zoom;
         for (int col = 0; col < 9; col++) {
-            drawList.addRect(invX + col * 18, hotbarY, invX + col * 18 + 18, hotbarY + 18,
+            drawList.addRect(invX + col * cell, hotbarY, invX + col * cell + cell, hotbarY + cell,
                     ghostCol, 0, 0, 1.0f);
         }
-        drawList.addText(invX, invY - 10, ImColor.rgb(64, 64, 64), "Inventory");
+        addScaledText(drawList, invX, invY - 10.0f * zoom, ImColor.rgb(64, 64, 64),
+                "Inventory", Math.min(20.0f, 7.0f * zoom));
     }
 
-    private void drawWidgets(ImDrawList drawList, float originX, float originY) {
+    private void drawWidgets(ImDrawList drawList, float originX, float originY, float zoom) {
         long now = System.currentTimeMillis();
         float animProgress = now % 2000L / 2000.0f;
         float flameAnim = 0.5f + 0.5f * (float) Math.sin(now / 150.0);
         for (GuiWidget w : widgets) {
-            drawWidget(w, drawList, originX, originY, animProgress, flameAnim);
+            drawWidget(w, drawList, originX, originY, animProgress, flameAnim, zoom);
         }
     }
 
     private void drawWidget(GuiWidget w, ImDrawList drawList, float originX, float originY,
-                            float animProgress, float flameAnim) {
-        float wx = originX + w.x;
-        float wy = originY + w.y;
-        float ww = w.width;
-        float wh = w.height;
+                            float animProgress, float flameAnim, float zoom) {
+        float wx = originX + w.x * zoom;
+        float wy = originY + w.y * zoom;
+        float ww = w.width * zoom;
+        float wh = w.height * zoom;
+        float line = Math.max(1.0f, zoom * 0.5f);
         int whiteCol = ImColor.rgb(255, 255, 255);
         int darkCol = ImColor.rgb(55, 55, 55);
         int midCol = ImColor.rgb(139, 139, 139);
@@ -508,10 +490,10 @@ public class ImGuiGuiEditor {
             case SLOT -> {
                 // Slot 3D inset cavity
                 drawList.addRectFilled(wx, wy, wx + ww, wy + wh, midCol);
-                drawList.addLine(wx, wy, wx + ww, wy, darkCol, 1.5f);
-                drawList.addLine(wx, wy, wx, wy + wh, darkCol, 1.5f);
-                drawList.addLine(wx, wy + wh, wx + ww, wy + wh, whiteCol, 1.5f);
-                drawList.addLine(wx + ww, wy, wx + ww, wy + wh, whiteCol, 1.5f);
+                drawList.addLine(wx, wy, wx + ww, wy, darkCol, line);
+                drawList.addLine(wx, wy, wx, wy + wh, darkCol, line);
+                drawList.addLine(wx, wy + wh, wx + ww, wy + wh, whiteCol, line);
+                drawList.addLine(wx + ww, wy, wx + ww, wy + wh, whiteCol, line);
 
                 // Role badge
                 String roleStr = switch (w.slotRole) {
@@ -528,16 +510,19 @@ public class ImGuiGuiEditor {
                     case LOCKED -> ImColor.rgb(130, 130, 130);
                     case CATALYST -> ImColor.rgb(47, 128, 237);
                 };
-                drawList.addText(wx + 2, wy + 2, roleColor, roleStr);
+                float badgeSize = Math.min(18.0f, Math.max(8.0f, wh * 0.42f));
+                addScaledText(drawList, wx + 2, wy + 1, roleColor, roleStr, badgeSize);
 
                 if (!w.previewItemId.isEmpty()) {
                     String shortItem = w.previewItemId.contains(":") ? w.previewItemId.split(":")[1] : w.previewItemId;
-                    drawList.addText(wx + 2, wy + 9, ImColor.rgb(40, 40, 40), shortItem.substring(0, Math.min(3, shortItem.length())));
+                    addScaledText(drawList, wx + 2, wy + wh * 0.55f, ImColor.rgb(40, 40, 40),
+                            shortItem.substring(0, Math.min(4, shortItem.length())),
+                            Math.min(14.0f, Math.max(7.0f, wh * 0.28f)));
                 }
             }
             case PROGRESS_ARROW -> {
                 drawList.addRectFilled(wx, wy, wx + ww, wy + wh, ImColor.rgba(80, 80, 80, 180));
-                drawList.addRect(wx, wy, wx + ww, wy + wh, darkCol);
+                drawList.addRect(wx, wy, wx + ww, wy + wh, darkCol, 0, 0, line);
                 float fillW = ww * animProgress;
                 drawList.addRectFilled(wx, wy, wx + fillW, wy + wh, ImColor.rgba(255, 200, 0, 200));
 
@@ -547,81 +532,93 @@ public class ImGuiGuiEditor {
                     case 270 -> "^";
                     default -> ">";
                 };
-                drawList.addText(wx + ww / 2 - 3, wy + wh / 2 - 6, ImColor.rgb(255, 255, 255), arrIcon);
+                float arrowSize = Math.min(18.0f, Math.max(9.0f, wh * 0.65f));
+                addScaledText(drawList, wx + ww * 0.5f - arrowSize * 0.25f,
+                        wy + wh * 0.5f - arrowSize * 0.5f, ImColor.rgb(255, 255, 255), arrIcon, arrowSize);
             }
             case FURNACE_FLAME -> {
                 drawList.addRectFilled(wx, wy, wx + ww, wy + wh, ImColor.rgba(50, 50, 50, 180));
-                drawList.addRect(wx, wy, wx + ww, wy + wh, darkCol);
+                drawList.addRect(wx, wy, wx + ww, wy + wh, darkCol, 0, 0, line);
                 float fillH = wh * flameAnim;
-                drawList.addRectFilled(wx, wy + wh - fillH, wx + ww, wy + wh, ImColor.rgb(255, (int)(120 * flameAnim + 80), 0));
-                drawList.addText(wx + 2, wy + 2, ImColor.rgb(255, 255, 255), "F");
+                drawList.addRectFilled(wx, wy + wh - fillH, wx + ww, wy + wh,
+                        ImColor.rgb(255, (int) (120 * flameAnim + 80), 0));
+                addScaledText(drawList, wx + 2, wy + 1, ImColor.rgb(255, 255, 255), "F",
+                        Math.min(14.0f, Math.max(8.0f, wh * 0.5f)));
             }
             case ENERGY_BAR -> {
                 drawList.addRectFilled(wx, wy, wx + ww, wy + wh, ImColor.rgba(30, 30, 30, 220));
-                drawList.addRect(wx, wy, wx + ww, wy + wh, darkCol);
+                drawList.addRect(wx, wy, wx + ww, wy + wh, darkCol, 0, 0, line);
                 float fillH = wh * 0.75f;
-                drawList.addRectFilled(wx + 1, wy + wh - fillH, wx + ww - 1, wy + wh - 1, ImColor.rgb(0, 230, 118));
-                drawList.addText(wx + 1, wy + 2, ImColor.rgb(255, 255, 255), "RF");
+                drawList.addRectFilled(wx + 1, wy + wh - fillH, wx + ww - 1, wy + wh - 1,
+                        ImColor.rgb(0, 230, 118));
+                addScaledText(drawList, wx + 2, wy + 2, ImColor.rgb(255, 255, 255), "FE",
+                        Math.min(14.0f, Math.max(8.0f, ww * 0.5f)));
             }
             case FLUID_BAR -> {
                 drawList.addRectFilled(wx, wy, wx + ww, wy + wh, ImColor.rgba(30, 30, 30, 220));
-                drawList.addRect(wx, wy, wx + ww, wy + wh, darkCol);
+                drawList.addRect(wx, wy, wx + ww, wy + wh, darkCol, 0, 0, line);
                 float fillH = wh * 0.60f;
-                drawList.addRectFilled(wx + 1, wy + wh - fillH, wx + ww - 1, wy + wh - 1, ImColor.rgb(33, 150, 243));
-                drawList.addText(wx + 1, wy + 2, ImColor.rgb(255, 255, 255), "mB");
+                drawList.addRectFilled(wx + 1, wy + wh - fillH, wx + ww - 1, wy + wh - 1,
+                        ImColor.rgb(33, 150, 243));
+                addScaledText(drawList, wx + 2, wy + 2, ImColor.rgb(255, 255, 255), "mB",
+                        Math.min(14.0f, Math.max(8.0f, ww * 0.5f)));
             }
             case ANIMATED_SPRITE -> {
                 drawList.addRectFilled(wx, wy, wx + ww, wy + wh, ImColor.rgba(60, 60, 80, 200));
-                drawList.addRect(wx, wy, wx + ww, wy + wh, darkCol);
-                drawList.addText(wx + 2, wy + 2, ImColor.rgb(200, 200, 255), "SPR");
+                drawList.addRect(wx, wy, wx + ww, wy + wh, darkCol, 0, 0, line);
+                addScaledText(drawList, wx + 2, wy + 2, ImColor.rgb(200, 200, 255), "SPR",
+                        Math.min(14.0f, Math.max(8.0f, wh * 0.45f)));
             }
             case BUTTON -> {
                 drawList.addRectFilled(wx, wy, wx + ww, wy + wh, ImColor.rgb(180, 180, 180));
-                drawList.addRect(wx, wy, wx + ww, wy + wh, darkCol);
-                drawList.addText(wx + 4, wy + 2, ImColor.rgb(20, 20, 20), w.extra.isEmpty() ? "BTN" : w.extra);
+                drawList.addRect(wx, wy, wx + ww, wy + wh, darkCol, 0, 0, line);
+                addScaledText(drawList, wx + 4, wy + 2, ImColor.rgb(20, 20, 20),
+                        w.extra.isEmpty() ? "BTN" : w.extra,
+                        Math.min(16.0f, Math.max(8.0f, wh * 0.55f)));
             }
             case LABEL -> {
                 int col = ImColor.rgba(w.colorRgba[0], w.colorRgba[1], w.colorRgba[2], w.colorRgba[3]);
-                drawList.addText(wx, wy, col, w.extra.isEmpty() ? "Text" : w.extra);
+                addScaledText(drawList, wx, wy, col, w.extra.isEmpty() ? "Text" : w.extra,
+                        Math.min(20.0f, Math.max(9.0f, wh * 0.75f)));
             }
         }
 
         // Selection highlight
-        if (java.util.Objects.equals(w, selectedWidget)) {
+        if (Objects.equals(w, selectedWidget)) {
             int selCol = ImColor.rgb(255, 215, 0);
             drawList.addRect(wx - 2, wy - 2, wx + ww + 2, wy + wh + 2, selCol, 0, 0, 2.0f);
         }
     }
 
-    private void handleCanvasInput(float originX, float originY) {
+    private void handleCanvasInput(float originX, float originY, float zoom) {
         ImVec2 mousePos = ImGui.getMousePos();
         float mx = mousePos.x;
         float my = mousePos.y;
         boolean leftDown = ImGui.isMouseDown(0);
 
         if (ImGui.isWindowHovered() && ImGui.isMouseClicked(0)) {
-            trySelectWidget(mx, my, originX, originY);
+            trySelectWidget(mx, my, originX, originY, zoom);
         }
 
-        if (isDragging && leftDown && selectedWidget != null) {
-            dragSelected(mx, my);
+        if (drag.dragging && leftDown && selectedWidget != null) {
+            dragSelected(mx, my, zoom);
         } else if (!leftDown) {
-            isDragging = false;
+            drag.dragging = false;
         }
     }
 
-    private void trySelectWidget(float mx, float my, float originX, float originY) {
-        GuiWidget hit = findWidgetAt(mx - originX, my - originY);
+    private void trySelectWidget(float mx, float my, float originX, float originY, float zoom) {
+        GuiWidget hit = findWidgetAt((mx - originX) / zoom, (my - originY) / zoom);
         if (hit == null) {
             selectWidget(null);
             return;
         }
         selectWidget(hit);
-        isDragging = true;
-        dragStartMouseX = (int) mx;
-        dragStartMouseY = (int) my;
-        dragStartWidgetX = hit.x;
-        dragStartWidgetY = hit.y;
+        drag.dragging = true;
+        drag.startMouseX = (int) mx;
+        drag.startMouseY = (int) my;
+        drag.startWidgetX = hit.x;
+        drag.startWidgetY = hit.y;
     }
 
     private @Nullable GuiWidget findWidgetAt(float canvasX, float canvasY) {
@@ -635,48 +632,46 @@ public class ImGuiGuiEditor {
         return null;
     }
 
-    private void dragSelected(float mx, float my) {
-        int dx = (int) mx - dragStartMouseX;
-        int dy = (int) my - dragStartMouseY;
-        int newX = dragStartWidgetX + dx;
-        int newY = dragStartWidgetY + dy;
+    private void dragSelected(float mx, float my, float zoom) {
+        float dx = (mx - drag.startMouseX) / zoom;
+        float dy = (my - drag.startMouseY) / zoom;
+        int newX = drag.startWidgetX + Math.round(dx);
+        int newY = drag.startWidgetY + Math.round(dy);
 
-        if (gridSnap > MIN_SNAP_GRID) {
-            newX = Math.round((float) newX / gridSnap) * gridSnap;
-            newY = Math.round((float) newY / gridSnap) * gridSnap;
+        if (controls.gridSnap > EditorDefaults.MIN_SNAP_GRID) {
+            newX = Math.round((float) newX / controls.gridSnap) * controls.gridSnap;
+            newY = Math.round((float) newY / controls.gridSnap) * controls.gridSnap;
         }
 
-        selectedWidget.x = Math.max(0, Math.min(panelWidth.get() - selectedWidget.width, newX));
-        selectedWidget.y = Math.max(0, Math.min(panelHeight.get() - selectedWidget.height, newY));
-        widgetX.set(selectedWidget.x);
-        widgetY.set(selectedWidget.y);
+        selectedWidget.x = Math.max(0, Math.min(controls.panelWidth.get() - selectedWidget.width, newX));
+        selectedWidget.y = Math.max(0, Math.min(controls.panelHeight.get() - selectedWidget.height, newY));
+        inspector.widgetX.set(selectedWidget.x);
+        inspector.widgetY.set(selectedWidget.y);
     }
 
     private void renderPropertiesInspector(float x, float y, float w, float h) {
         ImGui.setNextWindowPos(x, y, ImGuiCond.Always);
         ImGui.setNextWindowSize(w, h, ImGuiCond.Always);
-        if (!ImGui.begin("Properties Inspector", DOCKED_WINDOW_FLAGS)) {
-            return;
+        if (ImGui.begin("Properties Inspector", EditorDefaults.DOCKED_WINDOW_FLAGS)) {
+            if (controls.jeiMode.get()) {
+                renderJeiMetadata();
+            }
+            if (selectedWidget == null) {
+                renderCanvasDimensions();
+            } else {
+                renderSelectedWidgetProperties();
+            }
         }
-        if (jeiMode.get()) {
-            renderJeiMetadata();
-        }
-        if (selectedWidget == null) {
-            renderCanvasDimensions();
-            ImGui.end();
-            return;
-        }
-        renderSelectedWidgetProperties();
         ImGui.end();
     }
 
     private void renderJeiMetadata() {
         ImGui.textColored(1.0f, 0.8f, 0.2f, 1.0f, "JEI Category Metadata:");
-        ImGui.inputText("Category Title", jeiCategoryTitle);
-        ImGui.inputText("Icon Item", jeiCategoryIcon);
-        ImGui.inputText("Catalyst", jeiCatalyst);
-        ImGui.dragInt("Cook Time (ticks)", jeiCookTime.getData(), 5.0f, 10, 1200);
-        ImGui.dragFloat("XP Reward", jeiXp.getData(), 0.1f, 0.0f, 100.0f);
+        ImGui.inputText("Category Title", jei.categoryTitle);
+        ImGui.inputText("Icon Item", jei.categoryIcon);
+        ImGui.inputText("Catalyst", jei.catalyst);
+        ImGui.dragInt("Cook Time (ticks)", jei.cookTime.getData(), 5.0f, 10, 1200);
+        ImGui.dragFloat("XP Reward", jei.xp.getData(), 0.1f, 0.0f, 100.0f);
         ImGui.separator();
     }
 
@@ -684,8 +679,8 @@ public class ImGuiGuiEditor {
         ImGui.textColored(0.7f, 0.7f, 0.7f, 1.0f, "Select a widget on canvas or hierarchy.");
         ImGui.separator();
         ImGui.text("Canvas Dimensions:");
-        ImGui.inputInt("Width", panelWidth);
-        ImGui.inputInt("Height", panelHeight);
+        ImGui.inputInt("Width", controls.panelWidth);
+        ImGui.inputInt("Height", controls.panelHeight);
     }
 
     private void renderSelectedWidgetProperties() {
@@ -702,20 +697,20 @@ public class ImGuiGuiEditor {
     }
 
     private void renderWidgetGeometry() {
-        if (ImGui.inputText("ID", idBuf)) {
-            selectedWidget.id = idBuf.get();
+        if (ImGui.inputText("ID", inspector.id)) {
+            selectedWidget.id = inspector.id.get();
         }
-        if (ImGui.dragInt("X", widgetX.getData(), 1.0f, 0, panelWidth.get())) {
-            selectedWidget.x = widgetX.get();
+        if (ImGui.dragInt("X", inspector.widgetX.getData(), 1.0f, 0, controls.panelWidth.get())) {
+            selectedWidget.x = inspector.widgetX.get();
         }
-        if (ImGui.dragInt("Y", widgetY.getData(), 1.0f, 0, panelHeight.get())) {
-            selectedWidget.y = widgetY.get();
+        if (ImGui.dragInt("Y", inspector.widgetY.getData(), 1.0f, 0, controls.panelHeight.get())) {
+            selectedWidget.y = inspector.widgetY.get();
         }
-        if (ImGui.dragInt("Width", widgetW.getData(), 1.0f, 4, panelWidth.get())) {
-            selectedWidget.width = widgetW.get();
+        if (ImGui.dragInt("Width", inspector.widgetW.getData(), 1.0f, 4, controls.panelWidth.get())) {
+            selectedWidget.width = inspector.widgetW.get();
         }
-        if (ImGui.dragInt("Height", widgetH.getData(), 1.0f, 4, panelHeight.get())) {
-            selectedWidget.height = widgetH.get();
+        if (ImGui.dragInt("Height", inspector.widgetH.getData(), 1.0f, 4, controls.panelHeight.get())) {
+            selectedWidget.height = inspector.widgetH.get();
         }
     }
 
@@ -744,7 +739,7 @@ public class ImGuiGuiEditor {
 
     private void renderSlotProperties() {
         ImGui.textColored(0.4f, 1.0f, 0.4f, 1.0f,
-                jeiMode.get() ? "JEI Recipe Slot Role:" : "Slot State-Binding:");
+                controls.jeiMode.get() ? "JEI Recipe Slot Role:" : "Slot State-Binding:");
         if (ImGui.beginCombo("Role", selectedWidget.slotRole.name())) {
             for (SlotRole r : SlotRole.values()) {
                 if (ImGui.selectable(r.name(), r == selectedWidget.slotRole)) {
@@ -755,33 +750,33 @@ public class ImGuiGuiEditor {
             ImGui.endCombo();
         }
 
-        if (ImGui.inputText("Preview Item", previewItemBuf)) {
-            selectedWidget.previewItemId = previewItemBuf.get();
+        if (ImGui.inputText("Preview Item", inspector.previewItem)) {
+            selectedWidget.previewItemId = inspector.previewItem.get();
         }
-        if (!jeiMode.get()) {
-            ImGui.checkbox("Locked (Output Slot)", selectedWidget.locked);
+        if (!controls.jeiMode.get()) {
+            selectedWidget.locked = ImGui.checkbox("Locked (Output Slot)", selectedWidget.locked);
         }
     }
 
     private void renderBarProperties() {
         ImGui.textColored(0.4f, 1.0f, 0.4f, 1.0f, "Bar State-Binding:");
-        if (ImGui.inputText("Source Type", extraBuf)) {
-            selectedWidget.extra = extraBuf.get();
-            selectedWidget.barSource = extraBuf.get();
+        if (ImGui.inputText("Source Type", inspector.extra)) {
+            selectedWidget.extra = inspector.extra.get();
+            selectedWidget.barSource = inspector.extra.get();
         }
-        if (!jeiMode.get()) {
-            if (ImGui.inputText("Current Key", currentKeyBuf)) {
-                selectedWidget.currentKey = currentKeyBuf.get();
+        if (!controls.jeiMode.get()) {
+            if (ImGui.inputText("Current Key", inspector.currentKey)) {
+                selectedWidget.currentKey = inspector.currentKey.get();
             }
-            if (ImGui.inputText("Max Key", maxKeyBuf)) {
-                selectedWidget.maxKey = maxKeyBuf.get();
+            if (ImGui.inputText("Max Key", inspector.maxKey)) {
+                selectedWidget.maxKey = inspector.maxKey.get();
             }
         }
     }
 
     private void renderTextProperties() {
-        if (ImGui.inputText("Text / Label", extraBuf)) {
-            selectedWidget.extra = extraBuf.get();
+        if (ImGui.inputText("Text / Label", inspector.extra)) {
+            selectedWidget.extra = inspector.extra.get();
         }
         ImGui.colorEdit4("Color", selectedWidget.colorRgba);
     }
@@ -789,7 +784,7 @@ public class ImGuiGuiEditor {
     private void renderCodeExporter(float x, float y, float w, float h) {
         ImGui.setNextWindowPos(x, y, ImGuiCond.Always);
         ImGui.setNextWindowSize(w, h, ImGuiCond.Always);
-        if (ImGui.begin("Lua Code Exporter", DOCKED_WINDOW_FLAGS)) {
+        if (ImGui.begin("Lua Code Exporter", EditorDefaults.DOCKED_WINDOW_FLAGS)) {
 
             if (ImGui.button("Copy Lua Code to Clipboard", 220, 26)) {
                 copyToClipboard();
@@ -802,23 +797,22 @@ public class ImGuiGuiEditor {
             String code = generateLuaCode();
             ImString codeHolder = new ImString(code);
             ImGui.inputTextMultiline("##LuaOutput", codeHolder, ImGui.getContentRegionAvailX(), ImGui.getContentRegionAvailY() - 10, ImGuiInputTextFlags.ReadOnly);
-
-            ImGui.end();
         }
+        ImGui.end();
     }
 
     private void selectWidget(GuiWidget w) {
         this.selectedWidget = w;
         if (w != null) {
-            idBuf.set(w.id);
-            extraBuf.set(w.extra != null ? w.extra : "");
-            previewItemBuf.set(w.previewItemId != null ? w.previewItemId : "");
-            currentKeyBuf.set(w.currentKey != null ? w.currentKey : "");
-            maxKeyBuf.set(w.maxKey != null ? w.maxKey : "");
-            widgetX.set(w.x);
-            widgetY.set(w.y);
-            widgetW.set(w.width);
-            widgetH.set(w.height);
+            inspector.id.set(w.id);
+            inspector.extra.set(w.extra != null ? w.extra : "");
+            inspector.previewItem.set(w.previewItemId != null ? w.previewItemId : "");
+            inspector.currentKey.set(w.currentKey != null ? w.currentKey : "");
+            inspector.maxKey.set(w.maxKey != null ? w.maxKey : "");
+            inspector.widgetX.set(w.x);
+            inspector.widgetY.set(w.y);
+            inspector.widgetW.set(w.width);
+            inspector.widgetH.set(w.height);
         }
     }
 
@@ -838,8 +832,8 @@ public class ImGuiGuiEditor {
             }
             case PROGRESS_ARROW -> {
                 w = 24; h = 17;
-                id = DEFAULT_PROGRESS_ID;
-                extra = DEFAULT_PROGRESS_ID;
+                id = EditorDefaults.DEFAULT_PROGRESS_ID;
+                extra = EditorDefaults.DEFAULT_PROGRESS_ID;
             }
             case FURNACE_FLAME -> {
                 w = 14; h = 14;
@@ -848,8 +842,8 @@ public class ImGuiGuiEditor {
             }
             case ENERGY_BAR -> {
                 w = 14; h = 50;
-                id = DEFAULT_ENERGY_ID;
-                extra = DEFAULT_ENERGY_ID;
+                id = EditorDefaults.DEFAULT_ENERGY_ID;
+                extra = EditorDefaults.DEFAULT_ENERGY_ID;
             }
             case FLUID_BAR -> {
                 w = 16; h = 50;
@@ -941,7 +935,7 @@ public class ImGuiGuiEditor {
         widgets.get(2).locked = true;
 
         widgets.add(new GuiWidget(WidgetType.FURNACE_FLAME, "flame", 57, 37, 14, 14, 0, "fuel"));
-        widgets.add(new GuiWidget(WidgetType.PROGRESS_ARROW, DEFAULT_PROGRESS_ID, 79, 34, 24, 17, 0, DEFAULT_PROGRESS_ID));
+        widgets.add(new GuiWidget(WidgetType.PROGRESS_ARROW, EditorDefaults.DEFAULT_PROGRESS_ID, 79, 34, 24, 17, 0, EditorDefaults.DEFAULT_PROGRESS_ID));
         selectWidget(widgets.get(0));
         notifyStatus("Loaded Smelter template");
     }
@@ -961,8 +955,8 @@ public class ImGuiGuiEditor {
         widgets.get(2).slotRole = SlotRole.OUTPUT;
         widgets.get(2).locked = true;
 
-        widgets.add(new GuiWidget(WidgetType.PROGRESS_ARROW, DEFAULT_PROGRESS_ID, 68, 34, 24, 17, 0, DEFAULT_PROGRESS_ID));
-        widgets.add(new GuiWidget(WidgetType.ENERGY_BAR, DEFAULT_ENERGY_ID, 16, 18, 14, 50, 0, DEFAULT_ENERGY_ID));
+        widgets.add(new GuiWidget(WidgetType.PROGRESS_ARROW, EditorDefaults.DEFAULT_PROGRESS_ID, 68, 34, 24, 17, 0, EditorDefaults.DEFAULT_PROGRESS_ID));
+        widgets.add(new GuiWidget(WidgetType.ENERGY_BAR, EditorDefaults.DEFAULT_ENERGY_ID, 16, 18, 14, 50, 0, EditorDefaults.DEFAULT_ENERGY_ID));
         selectWidget(widgets.get(0));
         notifyStatus("Loaded Crusher template");
     }
@@ -978,8 +972,8 @@ public class ImGuiGuiEditor {
         widgets.get(3).slotRole = SlotRole.OUTPUT;
         widgets.get(3).locked = true;
 
-        widgets.add(new GuiWidget(WidgetType.PROGRESS_ARROW, DEFAULT_PROGRESS_ID, 90, 34, 24, 17, 0, DEFAULT_PROGRESS_ID));
-        widgets.add(new GuiWidget(WidgetType.ENERGY_BAR, DEFAULT_ENERGY_ID, 16, 18, 14, 50, 0, DEFAULT_ENERGY_ID));
+        widgets.add(new GuiWidget(WidgetType.PROGRESS_ARROW, EditorDefaults.DEFAULT_PROGRESS_ID, 90, 34, 24, 17, 0, EditorDefaults.DEFAULT_PROGRESS_ID));
+        widgets.add(new GuiWidget(WidgetType.ENERGY_BAR, EditorDefaults.DEFAULT_ENERGY_ID, 16, 18, 14, 50, 0, EditorDefaults.DEFAULT_ENERGY_ID));
         selectWidget(widgets.get(0));
         notifyStatus("Loaded Alloy Smelter template");
     }
@@ -988,11 +982,11 @@ public class ImGuiGuiEditor {
         widgets.clear();
         widgets.add(new GuiWidget(WidgetType.FLUID_BAR, "fluid_tank", 18, 18, 16, 50, 0, "fluid"));
         widgets.add(new GuiWidget(WidgetType.SLOT, "slot_input", 54, 35, 18, 18, 0, "0"));
-        widgets.add(new GuiWidget(WidgetType.PROGRESS_ARROW, DEFAULT_PROGRESS_ID, 78, 34, 24, 17, 0, DEFAULT_PROGRESS_ID));
+        widgets.add(new GuiWidget(WidgetType.PROGRESS_ARROW, EditorDefaults.DEFAULT_PROGRESS_ID, 78, 34, 24, 17, 0, EditorDefaults.DEFAULT_PROGRESS_ID));
         widgets.add(new GuiWidget(WidgetType.SLOT, "slot_out", 116, 35, 18, 18, 0, "1"));
         widgets.get(2).slotRole = SlotRole.OUTPUT;
         widgets.get(2).locked = true;
-        widgets.add(new GuiWidget(WidgetType.ENERGY_BAR, DEFAULT_ENERGY_ID, 146, 18, 14, 50, 0, DEFAULT_ENERGY_ID));
+        widgets.add(new GuiWidget(WidgetType.ENERGY_BAR, EditorDefaults.DEFAULT_ENERGY_ID, 146, 18, 14, 50, 0, EditorDefaults.DEFAULT_ENERGY_ID));
         selectWidget(widgets.get(0));
         notifyStatus("Loaded Fluid Infuser template");
     }
@@ -1000,7 +994,7 @@ public class ImGuiGuiEditor {
     // JEI Recipe Templates
     private void applyTemplateJeiSmelting() {
         widgets.clear();
-        GuiWidget inSlot = new GuiWidget(WidgetType.SLOT, DEFAULT_INPUT_ID, 20, 20, 18, 18, 0, DEFAULT_INPUT_ID);
+        GuiWidget inSlot = new GuiWidget(WidgetType.SLOT, EditorDefaults.DEFAULT_INPUT_ID, 20, 20, 18, 18, 0, EditorDefaults.DEFAULT_INPUT_ID);
         inSlot.previewItemId = "minecraft:raw_iron";
         inSlot.slotRole = SlotRole.INPUT;
         widgets.add(inSlot);
@@ -1008,10 +1002,10 @@ public class ImGuiGuiEditor {
         GuiWidget flame = new GuiWidget(WidgetType.FURNACE_FLAME, "flame", 21, 42, 14, 14, 0, "fuel");
         widgets.add(flame);
 
-        GuiWidget arrow = new GuiWidget(WidgetType.PROGRESS_ARROW, DEFAULT_ARROW_ID, 55, 20, 24, 17, 0, DEFAULT_PROGRESS_ID);
+        GuiWidget arrow = new GuiWidget(WidgetType.PROGRESS_ARROW, EditorDefaults.DEFAULT_ARROW_ID, 55, 20, 24, 17, 0, EditorDefaults.DEFAULT_PROGRESS_ID);
         widgets.add(arrow);
 
-        GuiWidget outSlot = new GuiWidget(WidgetType.SLOT, DEFAULT_OUTPUT_ID, 100, 20, 18, 18, 0, DEFAULT_OUTPUT_ID);
+        GuiWidget outSlot = new GuiWidget(WidgetType.SLOT, EditorDefaults.DEFAULT_OUTPUT_ID, 100, 20, 18, 18, 0, EditorDefaults.DEFAULT_OUTPUT_ID);
         outSlot.previewItemId = "minecraft:iron_ingot";
         outSlot.slotRole = SlotRole.OUTPUT;
         outSlot.locked = true;
@@ -1028,10 +1022,10 @@ public class ImGuiGuiEditor {
                 addCraftingSlot(r, c);
             }
         }
-        GuiWidget arrow = new GuiWidget(WidgetType.PROGRESS_ARROW, DEFAULT_ARROW_ID, 78, 24, 24, 17, 0, DEFAULT_PROGRESS_ID);
+        GuiWidget arrow = new GuiWidget(WidgetType.PROGRESS_ARROW, EditorDefaults.DEFAULT_ARROW_ID, 78, 24, 24, 17, 0, EditorDefaults.DEFAULT_PROGRESS_ID);
         widgets.add(arrow);
 
-        GuiWidget outSlot = new GuiWidget(WidgetType.SLOT, DEFAULT_OUTPUT_ID, 112, 24, 18, 18, 0, DEFAULT_OUTPUT_ID);
+        GuiWidget outSlot = new GuiWidget(WidgetType.SLOT, EditorDefaults.DEFAULT_OUTPUT_ID, 112, 24, 18, 18, 0, EditorDefaults.DEFAULT_OUTPUT_ID);
         outSlot.slotRole = SlotRole.OUTPUT;
         outSlot.locked = true;
         widgets.add(outSlot);
@@ -1042,26 +1036,26 @@ public class ImGuiGuiEditor {
 
     private void addCraftingSlot(int row, int col) {
         GuiWidget inSlot = new GuiWidget(WidgetType.SLOT, "in_" + (row * 3 + col),
-                15 + col * 18, 6 + row * 18, 18, 18, 0, DEFAULT_INPUT_ID);
+                15 + col * 18, 6 + row * 18, 18, 18, 0, EditorDefaults.DEFAULT_INPUT_ID);
         inSlot.slotRole = SlotRole.INPUT;
         widgets.add(inSlot);
     }
 
     private void applyTemplateJeiCrusher() {
         widgets.clear();
-        GuiWidget inSlot = new GuiWidget(WidgetType.SLOT, DEFAULT_INPUT_ID, 20, 22, 18, 18, 0, DEFAULT_INPUT_ID);
+        GuiWidget inSlot = new GuiWidget(WidgetType.SLOT, EditorDefaults.DEFAULT_INPUT_ID, 20, 22, 18, 18, 0, EditorDefaults.DEFAULT_INPUT_ID);
         inSlot.slotRole = SlotRole.INPUT;
         widgets.add(inSlot);
 
-        GuiWidget arrow = new GuiWidget(WidgetType.PROGRESS_ARROW, DEFAULT_ARROW_ID, 50, 22, 24, 17, 0, DEFAULT_PROGRESS_ID);
+        GuiWidget arrow = new GuiWidget(WidgetType.PROGRESS_ARROW, EditorDefaults.DEFAULT_ARROW_ID, 50, 22, 24, 17, 0, EditorDefaults.DEFAULT_PROGRESS_ID);
         widgets.add(arrow);
 
-        GuiWidget out1 = new GuiWidget(WidgetType.SLOT, "out1", 85, 22, 18, 18, 0, DEFAULT_OUTPUT_ID);
+        GuiWidget out1 = new GuiWidget(WidgetType.SLOT, "out1", 85, 22, 18, 18, 0, EditorDefaults.DEFAULT_OUTPUT_ID);
         out1.slotRole = SlotRole.OUTPUT;
         out1.locked = true;
         widgets.add(out1);
 
-        GuiWidget out2 = new GuiWidget(WidgetType.SLOT, "out2", 108, 22, 18, 18, 0, DEFAULT_OUTPUT_ID);
+        GuiWidget out2 = new GuiWidget(WidgetType.SLOT, "out2", 108, 22, 18, 18, 0, EditorDefaults.DEFAULT_OUTPUT_ID);
         out2.slotRole = SlotRole.OUTPUT;
         out2.locked = true;
         widgets.add(out2);
@@ -1072,18 +1066,18 @@ public class ImGuiGuiEditor {
 
     private void applyTemplateJeiAlloy() {
         widgets.clear();
-        GuiWidget in1 = new GuiWidget(WidgetType.SLOT, "in1", 20, 12, 18, 18, 0, DEFAULT_INPUT_ID);
+        GuiWidget in1 = new GuiWidget(WidgetType.SLOT, "in1", 20, 12, 18, 18, 0, EditorDefaults.DEFAULT_INPUT_ID);
         in1.slotRole = SlotRole.INPUT;
         widgets.add(in1);
 
-        GuiWidget in2 = new GuiWidget(WidgetType.SLOT, "in2", 20, 34, 18, 18, 0, DEFAULT_INPUT_ID);
+        GuiWidget in2 = new GuiWidget(WidgetType.SLOT, "in2", 20, 34, 18, 18, 0, EditorDefaults.DEFAULT_INPUT_ID);
         in2.slotRole = SlotRole.INPUT;
         widgets.add(in2);
 
-        GuiWidget arrow = new GuiWidget(WidgetType.PROGRESS_ARROW, DEFAULT_ARROW_ID, 55, 22, 24, 17, 0, DEFAULT_PROGRESS_ID);
+        GuiWidget arrow = new GuiWidget(WidgetType.PROGRESS_ARROW, EditorDefaults.DEFAULT_ARROW_ID, 55, 22, 24, 17, 0, EditorDefaults.DEFAULT_PROGRESS_ID);
         widgets.add(arrow);
 
-        GuiWidget out = new GuiWidget(WidgetType.SLOT, "out", 95, 22, 18, 18, 0, DEFAULT_OUTPUT_ID);
+        GuiWidget out = new GuiWidget(WidgetType.SLOT, "out", 95, 22, 18, 18, 0, EditorDefaults.DEFAULT_OUTPUT_ID);
         out.slotRole = SlotRole.OUTPUT;
         out.locked = true;
         widgets.add(out);
@@ -1093,7 +1087,7 @@ public class ImGuiGuiEditor {
     }
 
     public String generateLuaCode() {
-        if (jeiMode.get()) {
+        if (controls.jeiMode.get()) {
             return generateJeiLuaCode();
         }
         return generateContainerLuaCode();
@@ -1104,20 +1098,20 @@ public class ImGuiGuiEditor {
         String id = containerId;
         sb.append("-- ==========================================================================\n"
                 + "-- Auto-generated by LuaTweaker Dear ImGui GUI Editor (JEI Mode)\n-- Category UID: ")
-            .append(id).append(" (").append(panelWidth.get()).append('x').append(panelHeight.get())
-            .append(CALL_END + "-- ==========================================================================\n\n"
+            .append(id).append(" (").append(controls.panelWidth.get()).append('x').append(controls.panelHeight.get())
+            .append(EditorDefaults.CALL_END + "-- ==========================================================================\n\n"
                     + "local Recipe = require(\"LuaTweaker.Recipe\")\n\n"
                     + "-- 1. Register Custom JEI Recipe Category Layout\nRecipe.NewJeiCategory(\"")
-            .append(id).append(STRING_ARG_END)
-            .append("    :Title(\"").append(jeiCategoryTitle.get()).append(STRING_ARG_END);
+            .append(id).append(EditorDefaults.STRING_ARG_END)
+            .append("    :Title(\"").append(jei.categoryTitle.get()).append(EditorDefaults.STRING_ARG_END);
 
-        if (!jeiCategoryIcon.get().isBlank()) {
-            sb.append("    :Icon(\"").append(jeiCategoryIcon.get()).append(STRING_ARG_END);
+        if (!jei.categoryIcon.get().isBlank()) {
+            sb.append("    :Icon(\"").append(jei.categoryIcon.get()).append(EditorDefaults.STRING_ARG_END);
         }
-        sb.append("    :Size(").append(panelWidth.get()).append(", ").append(panelHeight.get()).append(CALL_END);
+        sb.append("    :Size(").append(controls.panelWidth.get()).append(", ").append(controls.panelHeight.get()).append(EditorDefaults.CALL_END);
 
-        if (!jeiCatalyst.get().isBlank()) {
-            sb.append("    :Catalyst(\"").append(jeiCatalyst.get()).append(STRING_ARG_END);
+        if (!jei.catalyst.get().isBlank()) {
+            sb.append("    :Catalyst(\"").append(jei.catalyst.get()).append(EditorDefaults.STRING_ARG_END);
         }
 
         appendJeiSlots(sb);
@@ -1132,8 +1126,8 @@ public class ImGuiGuiEditor {
         appendItemList(sb, inItems);
         sb.append(" },\n    outputs = { ");
         appendItemList(sb, outItems);
-        sb.append(" },\n    cookTime = ").append(jeiCookTime.get()).append(", -- ").append(jeiCookTime.get() / 20)
-            .append("s\n    xp = ").append(jeiXp.get()).append("\n})\n");
+        sb.append(" },\n    cookTime = ").append(jei.cookTime.get()).append(", -- ").append(jei.cookTime.get() / 20)
+            .append("s\n    xp = ").append(jei.xp.get()).append("\n})\n");
 
         return sb.toString();
     }
@@ -1142,11 +1136,11 @@ public class ImGuiGuiEditor {
         for (GuiWidget w : widgets) {
             if (w.type == WidgetType.SLOT) {
                 boolean isInput = w.slotRole != SlotRole.OUTPUT;
-                sb.append("    :Slot(").append(w.x).append(", ").append(w.y).append(", ").append(isInput).append(CALL_END);
+                sb.append("    :Slot(").append(w.x).append(", ").append(w.y).append(", ").append(isInput).append(EditorDefaults.CALL_END);
             } else if (w.type == WidgetType.PROGRESS_ARROW) {
-                sb.append("    :Arrow(").append(w.x).append(", ").append(w.y).append(CALL_END);
+                sb.append("    :Arrow(").append(w.x).append(", ").append(w.y).append(EditorDefaults.CALL_END);
             } else if (w.type == WidgetType.FURNACE_FLAME) {
-                sb.append("    :Flame(").append(w.x).append(", ").append(w.y).append(CALL_END);
+                sb.append("    :Flame(").append(w.x).append(", ").append(w.y).append(EditorDefaults.CALL_END);
             }
         }
     }
@@ -1177,12 +1171,12 @@ public class ImGuiGuiEditor {
         String id = containerId;
         sb.append("-- ==========================================================================\n"
                 + "-- Auto-generated by LuaTweaker Dear ImGui GUI Editor (Container Mode)\n-- Container: ")
-            .append(id).append(" (").append(panelWidth.get()).append('x').append(panelHeight.get())
-            .append(CALL_END + "-- ==========================================================================\n\n"
+            .append(id).append(" (").append(controls.panelWidth.get()).append('x').append(controls.panelHeight.get())
+            .append(EditorDefaults.CALL_END + "-- ==========================================================================\n\n"
                     + "local Content = require(\"LuaTweaker.Content\")\n"
                     + "\nContent.NewBlock(\"")
-            .append(id).append(STRING_ARG_END)
-            .append("    :DisplayName(\"").append(formatDisplayName(id)).append(STRING_ARG_END);
+            .append(id).append(EditorDefaults.STRING_ARG_END)
+            .append("    :DisplayName(\"").append(formatDisplayName(id)).append(EditorDefaults.STRING_ARG_END);
 
         int slotCount = getSlotCount();
         int rows = Math.max(1, (int) Math.ceil(slotCount / 9.0));
@@ -1220,7 +1214,7 @@ public class ImGuiGuiEditor {
             if (w.type != WidgetType.SLOT) {
                 continue;
             }
-            sb.append("    :SlotPosition(").append(sIdx).append(", ").append(w.x).append(", ").append(w.y).append(CALL_END);
+            sb.append("    :SlotPosition(").append(sIdx).append(", ").append(w.x).append(", ").append(w.y).append(EditorDefaults.CALL_END);
             if (w.locked || w.slotRole == SlotRole.OUTPUT || w.slotRole == SlotRole.LOCKED) {
                 sb.append("    :LockSlot(").append(sIdx).append(", true)\n");
             }
@@ -1232,16 +1226,16 @@ public class ImGuiGuiEditor {
         for (GuiWidget w : widgets) {
             if (w.type == WidgetType.PROGRESS_ARROW || w.type == WidgetType.FURNACE_FLAME
                     || w.type == WidgetType.ENERGY_BAR || w.type == WidgetType.FLUID_BAR) {
-                String source = (w.extra != null && !w.extra.isBlank()) ? w.extra : DEFAULT_PROGRESS_ID;
+                String source = (w.extra != null && !w.extra.isBlank()) ? w.extra : EditorDefaults.DEFAULT_PROGRESS_ID;
                 sb.append("    :GuiBar(\"").append(w.id).append("\", ")
                   .append(w.x).append(", ").append(w.y).append(", ")
                   .append(w.width).append(", ").append(w.height).append(", \"")
-                  .append(source).append(STRING_ARG_END);
+                  .append(source).append(EditorDefaults.STRING_ARG_END);
             } else if (w.type == WidgetType.BUTTON) {
                 sb.append("    :Button(\"").append(w.id).append("\", ")
                   .append(w.x).append(", ").append(w.y).append(", ")
                   .append(w.width).append(", ").append(w.height).append(", \"")
-                  .append(w.extra).append(STRING_ARG_END);
+                  .append(w.extra).append(EditorDefaults.STRING_ARG_END);
             }
         }
     }
@@ -1257,7 +1251,7 @@ public class ImGuiGuiEditor {
         File dir = new File("luamods");
         if (!dir.exists()) { dir.mkdirs(); }
         File outFile = new File(dir, "exported_gui.lua");
-        try (var writer = java.nio.file.Files.newBufferedWriter(outFile.toPath(), StandardCharsets.UTF_8)) {
+        try (var writer = Files.newBufferedWriter(outFile.toPath(), StandardCharsets.UTF_8)) {
             writer.write(code);
             notifyStatus("Saved to " + outFile.getPath());
         } catch (IOException e) {
@@ -1266,8 +1260,8 @@ public class ImGuiGuiEditor {
     }
 
     private void notifyStatus(String msg) {
-        this.statusMessage = msg;
-        this.statusMessageExpireTime = System.currentTimeMillis() + 4000L;
+        this.toast.message = msg;
+        this.toast.expireTime = System.currentTimeMillis() + 4000L;
     }
 
     private String formatDisplayName(String id) {

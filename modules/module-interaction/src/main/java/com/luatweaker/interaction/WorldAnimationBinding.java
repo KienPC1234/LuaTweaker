@@ -1,5 +1,6 @@
 package com.luatweaker.interaction;
 
+import com.luatweaker.api.pal.Platform;
 import com.luatweaker.api.vm.ILuaEngine;
 import com.luatweaker.api.vm.ILuaTable;
 import com.luatweaker.api.vm.ILuaValue;
@@ -26,7 +27,7 @@ final class WorldAnimationBinding {
             if (target == null) {
                 return engine.wrapBoolean(false);
             }
-            return engine.wrapBoolean(com.luatweaker.api.pal.Platform.getInteraction()
+            return engine.wrapBoolean(Platform.getInteraction()
                     .triggerGeoAnimation(target, trigger.controller(), trigger.animName(),
                             trigger.speed(), trigger.loop(), trigger.transition()));
         });
@@ -49,7 +50,7 @@ final class WorldAnimationBinding {
             if (target == null) {
                 return engine.wrapBoolean(false);
             }
-            return engine.wrapBoolean(com.luatweaker.api.pal.Platform.getInteraction()
+            return engine.wrapBoolean(Platform.getInteraction()
                     .stopGeoAnimation(target, ctrl, animName));
         });
         workspaceTable.rawset("stopAnimation", workspaceTable.rawget(InteractionBindingSupport.METHOD_STOP_ANIMATION));
@@ -89,7 +90,7 @@ final class WorldAnimationBinding {
         }
         String dim = dimVal != null && !dimVal.isNil() ? dimVal.asString()
                 : InteractionBindingSupport.DEFAULT_DIMENSION;
-        return com.luatweaker.api.pal.Platform.getInteraction()
+        return Platform.getInteraction()
                 .getInteractableBlock(dim, xyz[0], xyz[1], xyz[2]);
     }
 }

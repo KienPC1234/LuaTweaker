@@ -51,6 +51,24 @@ public final class ArchitecturyServiceImpl implements IArchitecturyService {
     }
 
     @Override
+    @NotNull
+    public String getGameFolder() {
+        return Platform.getGameFolder().toString();
+    }
+
+    @Override
+    @NotNull
+    public String getConfigFolder() {
+        return Platform.getConfigFolder().toString();
+    }
+
+    @Override
+    @NotNull
+    public String getModsFolder() {
+        return Platform.getModsFolder().toString();
+    }
+
+    @Override
     @Nullable
     public Map<String, Object> getModInfo(@NotNull String modId) {
         return ArchitecturyPlatformOps.readModInfo(modId);
@@ -81,6 +99,13 @@ public final class ArchitecturyServiceImpl implements IArchitecturyService {
     @Override
     public boolean addWanderingTrade(@NotNull String buyItemId, @NotNull String sellItemId,
                                      @Nullable Map<String, Object> options) {
-        return ArchitecturyRegistryOps.addWanderingTrade(buyItemId, sellItemId, options);
+        return ArchitecturyTradeOps.addWanderingTrade(buyItemId, sellItemId, options);
+    }
+
+    @Override
+    public boolean addVillagerTrade(@NotNull String professionId, int level,
+                                    @NotNull String buyItemId, @NotNull String sellItemId,
+                                    @Nullable Map<String, Object> options) {
+        return ArchitecturyTradeOps.addVillagerTrade(professionId, level, buyItemId, sellItemId, options);
     }
 }

@@ -1,13 +1,25 @@
 package com.luatweaker.common.interaction;
 
+import com.luatweaker.api.entity.IEntity;
+import com.luatweaker.api.interaction.IInteractableBlock;
 import com.luatweaker.api.interaction.IInteractableItem;
+import dev.architectury.registry.fuel.FuelRegistry;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.CustomData;
+import net.minecraft.world.item.component.ItemLore;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 
 public class MinecraftInteractableItem implements IInteractableItem {
@@ -43,7 +55,7 @@ public class MinecraftInteractableItem implements IInteractableItem {
     /** Resolves a block/player/entity owner into an item wrapper for one slot. */
     static @NotNull IInteractableItem forOwner(@NotNull Object entityOrBlock, int slot) {
         Object owner = unwrapEntity(entityOrBlock);
-        if (owner instanceof com.luatweaker.api.interaction.IInteractableBlock block) {
+        if (owner instanceof IInteractableBlock block) {
             Container container = resolveContainer(block);
             if (container != null) {
                 return new MinecraftInteractableItem(container, slot);
@@ -53,18 +65,18 @@ public class MinecraftInteractableItem implements IInteractableItem {
     }
 
     private static Object unwrapEntity(Object value) {
-        return value instanceof com.luatweaker.api.entity.IEntity entity && entity.getRawEntity() != null
+        return value instanceof IEntity entity && entity.getRawEntity() != null
                 ? entity.getRawEntity() : value;
     }
 
     @Nullable
-    private static Container resolveContainer(com.luatweaker.api.interaction.IInteractableBlock block) {
-        net.minecraft.server.level.ServerLevel level = ServerLevels.resolve(block.getDimension());
+    private static Container resolveContainer(IInteractableBlock block) {
+        ServerLevel level = ServerLevels.resolve(block.getDimension());
         if (level == null) {
             return null;
         }
-        net.minecraft.world.level.block.entity.BlockEntity blockEntity = level.getBlockEntity(
-                new net.minecraft.core.BlockPos(block.getX(), block.getY(), block.getZ()));
+        BlockEntity blockEntity = level.getBlockEntity(
+                new BlockPos(block.getX(), block.getY(), block.getZ()));
         return blockEntity instanceof Container container ? container : null;
     }
 
@@ -162,7 +174,7 @@ public class MinecraftInteractableItem implements IInteractableItem {
     @Nullable
     public String getCustomName() {
         ItemStack stack = getItemStack();
-        return stack.has(net.minecraft.core.component.DataComponents.CUSTOM_NAME) ?
+        return stack.has(DataComponents.CUSTOM_NAME) ?
             stack.getHoverName().getString() : null;
     }
 
@@ -170,7 +182,7 @@ public class MinecraftInteractableItem implements IInteractableItem {
     public void setCustomName(@NotNull String name) {
         ItemStack stack = getItemStack();
         if (!stack.isEmpty()) {
-            stack.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME, net.minecraft.network.chat.Component.literal(name));
+            stack.set(DataComponents.CUSTOM_NAME, Component.literal(name));
         }
     }
 
@@ -216,8 +228,8 @@ public class MinecraftInteractableItem implements IInteractableItem {
     @NotNull
     public String getNbt() {
         ItemStack stack = getItemStack();
-        if (stack.has(net.minecraft.core.component.DataComponents.CUSTOM_DATA)) {
-            net.minecraft.world.item.component.CustomData customData = stack.get(net.minecraft.core.component.DataComponents.CUSTOM_DATA);
+        if (stack.has(DataComponents.CUSTOM_DATA)) {
+            CustomData customData = stack.get(DataComponents.CUSTOM_DATA);
             if (customData != null) {
                 return customData.copyTag().toString();
             }
@@ -253,35 +265,35 @@ public class MinecraftInteractableItem implements IInteractableItem {
     }
 
     @Override
-    public @NotNull java.util.List<String> getLore() {
+    public @NotNull List<String> getLore() {
         ItemStack stack = getItemStack();
-        var itemLore = stack.get(net.minecraft.core.component.DataComponents.LORE);
+        var itemLore = stack.get(DataComponents.LORE);
         if (itemLore == null) {
-            return java.util.List.of();
+            return List.of();
         }
-        java.util.List<String> res = new java.util.ArrayList<>();
-        for (net.minecraft.network.chat.Component comp : itemLore.lines()) {
+        List<String> res = new ArrayList<>();
+        for (Component comp : itemLore.lines()) {
             res.add(comp.getString());
         }
         return res;
     }
 
     @Override
-    public void setLore(@NotNull java.util.List<String> lore) {
+    public void setLore(@NotNull List<String> lore) {
         ItemStack stack = getItemStack();
         if (!stack.isEmpty()) {
-            java.util.List<net.minecraft.network.chat.Component> components = new java.util.ArrayList<>();
+            List<Component> components = new ArrayList<>();
             for (String line : lore) {
-                components.add(net.minecraft.network.chat.Component.literal(line));
+                components.add(Component.literal(line));
             }
-            stack.set(net.minecraft.core.component.DataComponents.LORE,
-                    new net.minecraft.world.item.component.ItemLore(components));
+            stack.set(DataComponents.LORE,
+                    new ItemLore(components));
         }
     }
 
     @Override
     public void addLore(@NotNull String line) {
-        java.util.List<String> list = new java.util.ArrayList<>(getLore());
+        List<String> list = new ArrayList<>(getLore());
         list.add(line);
         setLore(list);
     }
@@ -307,26 +319,26 @@ public class MinecraftInteractableItem implements IInteractableItem {
     @Override
     public int getBurnTime() {
         ItemStack stack = getItemStack();
-        return stack.isEmpty() ? 0 : dev.architectury.registry.fuel.FuelRegistry.get(stack);
+        return stack.isEmpty() ? 0 : FuelRegistry.get(stack);
     }
 
     @Override
     public boolean isFood() {
         ItemStack stack = getItemStack();
-        return !stack.isEmpty() && stack.has(net.minecraft.core.component.DataComponents.FOOD);
+        return !stack.isEmpty() && stack.has(DataComponents.FOOD);
     }
 
     @Override
     public int getNutrition() {
         ItemStack stack = getItemStack();
-        var food = stack.get(net.minecraft.core.component.DataComponents.FOOD);
+        var food = stack.get(DataComponents.FOOD);
         return food != null ? food.nutrition() : 0;
     }
 
     @Override
     public float getSaturation() {
         ItemStack stack = getItemStack();
-        var food = stack.get(net.minecraft.core.component.DataComponents.FOOD);
+        var food = stack.get(DataComponents.FOOD);
         return food != null ? food.saturation() : 0.0f;
     }
 

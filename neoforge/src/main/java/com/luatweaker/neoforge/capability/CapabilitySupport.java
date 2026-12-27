@@ -9,6 +9,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.level.material.Fluid;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
@@ -51,12 +52,12 @@ final class CapabilitySupport {
     }
 
     @Nullable
-    static net.minecraft.world.level.material.Fluid parseFluid(@Nullable String fluidId) {
+    static Fluid parseFluid(@Nullable String fluidId) {
         ResourceLocation id = parseId(fluidId, "fluid");
         if (id == null) {
             return null;
         }
-        net.minecraft.world.level.material.Fluid fluid = BuiltInRegistries.FLUID.getOptional(id).orElse(null);
+        Fluid fluid = BuiltInRegistries.FLUID.getOptional(id).orElse(null);
         if (fluid == null) {
             LuaTweakerLog.get().warn(LogStage.SYSTEM, "[Capability] unknown fluid '" + fluidId + "'");
         }
@@ -82,7 +83,7 @@ final class CapabilitySupport {
 
     /** Drains (or simulates draining) the first tank holding {@code wanted} (any when null). */
     static int drainFirstMatching(@NotNull ServerLevel level, int x, int y, int z, @Nullable String side,
-                                  @Nullable net.minecraft.world.level.material.Fluid wanted, int amount,
+                                  @Nullable Fluid wanted, int amount,
                                   boolean simulate) {
         BlockPos pos = new BlockPos(x, y, z);
         if (!ServerLevels.hasLoadedChunk(level, pos)) {

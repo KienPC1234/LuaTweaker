@@ -1,5 +1,6 @@
 package com.luatweaker.interaction;
 
+import com.luatweaker.api.pal.Platform;
 import com.luatweaker.api.vm.ILuaEngine;
 import com.luatweaker.api.vm.ILuaTable;
 import com.luatweaker.api.vm.ILuaValue;
@@ -36,7 +37,7 @@ final class WorldTransferBinding {
                 cursor++;
             }
             boolean sim = cursor < args.length && args[cursor].asBoolean();
-            return engine.wrapNumber(com.luatweaker.api.pal.Platform.getInteraction().transferEnergy(
+            return engine.wrapNumber(Platform.getInteraction().transferEnergy(
                     endpoints.dimension(),
                     endpoints.fromX(), endpoints.fromY(), endpoints.fromZ(),
                     endpoints.toX(), endpoints.toY(), endpoints.toZ(), amount, sim));
@@ -63,7 +64,7 @@ final class WorldTransferBinding {
                 cursor++;
             }
             boolean sim = cursor < args.length && args[cursor].asBoolean();
-            return engine.wrapNumber(com.luatweaker.api.pal.Platform.getInteraction().transferFluid(
+            return engine.wrapNumber(Platform.getInteraction().transferFluid(
                     endpoints.dimension(),
                     endpoints.fromX(), endpoints.fromY(), endpoints.fromZ(),
                     endpoints.toX(), endpoints.toY(), endpoints.toZ(), amount, sim));
@@ -95,7 +96,7 @@ final class WorldTransferBinding {
                 cursor++;
             }
             boolean sim = cursor < args.length && args[cursor].asBoolean();
-            return engine.wrapNumber(com.luatweaker.api.pal.Platform.getInteraction().transferItem(
+            return engine.wrapNumber(Platform.getInteraction().transferItem(
                     transfer.dimension(),
                     transfer.fromX(), transfer.fromY(), transfer.fromZ(), transfer.fromSlot(),
                     transfer.toX(), transfer.toY(), transfer.toZ(), transfer.toSlot(), maxCount, sim));

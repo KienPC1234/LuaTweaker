@@ -3,6 +3,7 @@ package com.luatweaker.common.dimension;
 import com.luatweaker.api.log.LogStage;
 import com.luatweaker.api.log.LuaTweakerLog;
 import com.luatweaker.api.pal.IPlatformDimension;
+import com.luatweaker.common.CommonServerHolder;
 import com.luatweaker.core.service.LuaServiceRegistry;
 import com.luatweaker.dimension.DimensionServiceImpl;
 import net.minecraft.core.BlockPos;
@@ -12,10 +13,10 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
-import com.luatweaker.common.CommonServerHolder;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -198,7 +199,7 @@ public class MinecraftDimensionPlatform implements IPlatformDimension {
     @Override
     @Nullable
     public String getEntityDimensionId(@NotNull Object rawEntity) {
-        if (rawEntity instanceof net.minecraft.world.entity.Entity entity) {
+        if (rawEntity instanceof Entity entity) {
             return entity.level().dimension().location().toString();
         }
         LuaTweakerLog.get().warn(LogStage.SYSTEM,

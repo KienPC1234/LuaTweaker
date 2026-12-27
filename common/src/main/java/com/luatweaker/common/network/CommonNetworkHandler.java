@@ -1,23 +1,32 @@
 package com.luatweaker.common.network;
 
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParseException;
+import com.google.gson.JsonParser;
 import com.luatweaker.api.log.LogStage;
 import com.luatweaker.api.log.LuaTweakerLog;
 import com.luatweaker.api.pal.Platform;
+import com.luatweaker.api.vm.ILuaTable;
 import com.luatweaker.common.LuaTweakerCommon;
-import com.luatweaker.common.container.CustomContainerRegistry;
+import com.luatweaker.common.client.ClientGuiOpener;
+import com.luatweaker.common.client.ClientItemAnimationHandler;
+import com.luatweaker.common.client.MinecraftGuiService;
+import com.luatweaker.common.content.registrar.ItemHooks;
+import com.luatweaker.common.modsync.ClientModSync;
+import com.luatweaker.common.modsync.ServerModSync;
+import com.luatweaker.core.service.LuaServiceRegistry;
 import com.luatweaker.network.ChunkAssembler;
 import com.luatweaker.network.NetworkServiceImpl;
 import com.luatweaker.network.RpcEnvelope;
 import dev.architectury.networking.NetworkManager;
-import net.minecraft.core.BlockPos;
+import dev.architectury.utils.Env;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.state.BlockState;
 
 import java.nio.charset.StandardCharsets;
-import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
+
+import static dev.architectury.platform.Platform.getEnvironment;
 
 public final class CommonNetworkHandler {
     private static final ChunkAssembler INBOUND_CHUNKS = new ChunkAssembler();
@@ -41,12 +50,12 @@ public final class CommonNetworkHandler {
 
     public static void init() {
         NetworkManager.registerReceiver(NetworkManager.Side.C2S, ContainerButtonPayload.TYPE,
-                ContainerButtonPayload.STREAM_CODEC, CommonNetworkHandler::handleContainerButton);
+                ContainerButtonPayload.STREAM_CODEC, ContainerButtonReceiver::handle);
 
         NetworkManager.registerReceiver(NetworkManager.Side.C2S, LuaTweakerC2SPayload.TYPE,
                 LuaTweakerC2SPayload.STREAM_CODEC, CommonNetworkHandler::handleLuaPayloadServer);
 
-        if (dev.architectury.platform.Platform.getEnvironment() == dev.architectury.utils.Env.CLIENT) {
+        if (getEnvironment() == Env.CLIENT) {
             initClientReceivers();
         } else {
             NetworkManager.registerS2CPayloadType(LuaTweakerS2CPayload.TYPE, LuaTweakerS2CPayload.STREAM_CODEC);
@@ -61,37 +70,13 @@ public final class CommonNetworkHandler {
 
         NetworkManager.registerReceiver(NetworkManager.Side.S2C, ItemAnimationPayload.TYPE,
                 ItemAnimationPayload.STREAM_CODEC, (payload, context) -> context.queue(() ->
-                        com.luatweaker.common.client.ClientItemAnimationHandler.trigger(
+                        ClientItemAnimationHandler.trigger(
                                 payload.entityId(), payload.animationName(), payload.durationTicks(), payload.speed())));
 
         NetworkManager.registerReceiver(NetworkManager.Side.S2C, OpenGuiEditorPayload.TYPE,
                 OpenGuiEditorPayload.STREAM_CODEC, (payload, context) -> context.queue(() ->
-                        com.luatweaker.common.client.ClientGuiOpener.openGuiEditor(
+                        ClientGuiOpener.openGuiEditor(
                                 payload.title(), payload.guiWidth(), payload.guiHeight(), payload.isJeiMode())));
-    }
-
-    private static void handleContainerButton(ContainerButtonPayload payload, NetworkManager.PacketContext context) {
-        context.queue(() -> {
-            Player player = context.getPlayer();
-            if (player instanceof ServerPlayer serverPlayer) {
-                Level level = serverPlayer.level();
-                BlockPos pos = payload.pos();
-                if (level.hasChunkAt(pos)) {
-                    BlockState state = level.getBlockState(pos);
-                    var handler = CustomContainerRegistry.BUTTON_HANDLERS.get(state.getBlock());
-                    if (handler != null) {
-                        try {
-                            Map<String, Object> posMap = Map.of(
-                                    "X", pos.getX(), "Y", pos.getY(), "Z", pos.getZ());
-                            handler.accept(posMap, payload.buttonId());
-                        } catch (IllegalArgumentException | IllegalStateException e) {
-                            LuaTweakerLog.get().error(LogStage.SYSTEM,
-                                    "Failed container button handler for " + payload.buttonId() + ": " + e.getMessage());
-                        }
-                    }
-                }
-            }
-        });
     }
 
     private static void handleLuaPayloadServer(LuaTweakerC2SPayload payload, NetworkManager.PacketContext context) {
@@ -117,13 +102,13 @@ public final class CommonNetworkHandler {
 
     private static void dispatchServerChannel(String channel, Player player, String playerUuid, byte[] data) {
         if (LuaTweakerCommon.modHelloChannel().equals(channel)) {
-            com.luatweaker.common.modsync.ServerModSync.handleClientHello(
+            ServerModSync.handleClientHello(
                     player, new String(data, StandardCharsets.UTF_8));
             return;
         }
         if (ITEM_SWING_CHANNEL.equals(channel)) {
             if (player instanceof ServerPlayer serverPlayer) {
-                com.luatweaker.common.content.registrar.ItemHooks.handleSwing(
+                ItemHooks.handleSwing(
                         serverPlayer, serverPlayer.getMainHandItem());
             }
             return;
@@ -164,7 +149,7 @@ public final class CommonNetworkHandler {
                 return;
             }
 
-            Object ns = com.luatweaker.core.service.LuaServiceRegistry.get("NetworkServiceImpl");
+            Object ns = LuaServiceRegistry.get("NetworkServiceImpl");
             if (ns instanceof NetworkServiceImpl networkService) {
                 networkService.OnServerFired(channel, "", data);
             }
@@ -173,7 +158,7 @@ public final class CommonNetworkHandler {
 
     private static boolean dispatchClientboundControlChannel(String channel, byte[] data) {
         if (LuaTweakerCommon.modSyncChannel().equals(channel)) {
-            com.luatweaker.common.modsync.ClientModSync.handleVerdict(new String(data, StandardCharsets.UTF_8));
+            ClientModSync.handleVerdict(new String(data, StandardCharsets.UTF_8));
             return true;
         }
         if (SYNC_DATA_CHANNEL.equals(channel)) {
@@ -195,14 +180,14 @@ public final class CommonNetworkHandler {
         String screenId = "";
         String title = "";
         try {
-            com.google.gson.JsonObject json = com.google.gson.JsonParser.parseString(jsonText).getAsJsonObject();
+            JsonObject json = JsonParser.parseString(jsonText).getAsJsonObject();
             if (json.has("id") && json.get("id").isJsonPrimitive()) {
                 screenId = json.get("id").getAsString();
             }
             if (json.has("title") && json.get("title").isJsonPrimitive()) {
                 title = json.get("title").getAsString();
             }
-        } catch (com.google.gson.JsonParseException | IllegalStateException e) {
+        } catch (JsonParseException | IllegalStateException e) {
             LuaTweakerLog.get().error(LogStage.SYSTEM,
                     "[Network] Dropped malformed OpenScreen payload: " + e.getMessage());
             return;
@@ -210,9 +195,9 @@ public final class CommonNetworkHandler {
         if (screenId.isBlank()) {
             return;
         }
-        Object gui = com.luatweaker.core.service.LuaServiceRegistry.get("GuiServiceImpl");
-        com.luatweaker.api.vm.ILuaTable screenTable =
-                gui instanceof com.luatweaker.common.client.MinecraftGuiService minecraftGui
+        Object gui = LuaServiceRegistry.get("GuiServiceImpl");
+        ILuaTable screenTable =
+                gui instanceof MinecraftGuiService minecraftGui
                         ? minecraftGui.getRegisteredScreen(screenId) : null;
         Platform.getClient().openScreen(screenId, title, screenTable, LuaTweakerCommon.getActiveEngine(), false);
     }
@@ -237,7 +222,7 @@ public final class CommonNetworkHandler {
     }
 
     private static NetworkServiceImpl resolveClientNetworkService() {
-        Object service = com.luatweaker.core.service.LuaServiceRegistry.get("NetworkServiceImpl");
+        Object service = LuaServiceRegistry.get("NetworkServiceImpl");
         return service instanceof NetworkServiceImpl ns ? ns : null;
     }
 }

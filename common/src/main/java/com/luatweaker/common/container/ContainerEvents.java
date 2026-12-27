@@ -4,6 +4,7 @@ import com.luatweaker.api.event.IEventService;
 import com.luatweaker.api.log.LogStage;
 import com.luatweaker.api.vm.ILuaEngine;
 import com.luatweaker.api.vm.ILuaTable;
+import com.luatweaker.common.util.CallbackFirewall;
 import com.luatweaker.core.service.LuaServiceRegistry;
 
 import java.util.function.Function;
@@ -16,7 +17,7 @@ final class ContainerEvents {
     static void post(String eventName, Function<ILuaEngine, ILuaTable> payloadBuilder) {
         Object service = LuaServiceRegistry.get("Events");
         if (service instanceof IEventService events) {
-            com.luatweaker.common.util.CallbackFirewall.run(
+            CallbackFirewall.run(
                     () -> events.post(eventName, payloadBuilder.apply(events.getEngine())),
                     LogStage.SYSTEM,
                     () -> "Failed to fire container event '" + eventName + "'");

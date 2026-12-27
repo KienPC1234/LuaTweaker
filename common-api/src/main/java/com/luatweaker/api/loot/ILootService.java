@@ -5,6 +5,8 @@ import com.luatweaker.api.annotation.LuaDoc;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.Map;
+
 @LuaDoc(description = "Service for manipulating loot tables: mob drops, chest loot, fishing, block drops.")
 public interface ILootService {
 
@@ -107,7 +109,7 @@ public interface ILootService {
         returnType = "table"
     )
     @NotNull
-    java.util.Map<String, Object> getModifications();
+    Map<String, Object> getModifications();
 
     @LuaDoc(
         description = "Clear all pending loot modifications."

@@ -2,18 +2,39 @@ package com.luatweaker.common.recipe;
 
 import com.google.common.collect.ArrayListMultimap;
 import com.google.common.collect.Multimap;
+import com.luatweaker.api.log.LogStage;
+import com.luatweaker.api.log.LuaTweakerLog;
 import com.luatweaker.api.wrapper.IngredientWrapper;
 import com.luatweaker.api.wrapper.ItemCount;
+import com.luatweaker.common.CommonServerHolder;
+import com.luatweaker.common.util.CallbackFirewall;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import dev.architectury.platform.Platform;
+import dev.architectury.utils.Env;
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.Holder;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.NonNullList;
+import net.minecraft.core.RegistryAccess;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.TagParser;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.CustomData;
+import net.minecraft.world.item.component.ItemLore;
 import net.minecraft.world.item.crafting.*;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -23,6 +44,7 @@ import java.io.StringWriter;
 import java.lang.reflect.Field;
 import java.util.*;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.locks.ReentrantLock;
 
 public final class InterceptionHelper {
     private static final int MAX_FIELDS_TO_SCAN = 50;
@@ -56,8 +78,8 @@ public final class InterceptionHelper {
             Collections.synchronizedMap(new WeakHashMap<>());
 
     /** Guards the read-modify-write of {@link #RECIPE_SNAPSHOTS} and {@link #LAST_WRITTEN_MAPS}. */
-    private static final java.util.concurrent.locks.ReentrantLock SNAPSHOT_LOCK =
-            new java.util.concurrent.locks.ReentrantLock();
+    private static final ReentrantLock SNAPSHOT_LOCK =
+            new ReentrantLock();
 
     private record RecipeSnapshot(Object byTypeIdentity, Object byNameIdentity,
                                   Map<RecipeType<?>, Map<ResourceLocation, RecipeHolder<?>>> byType,
@@ -104,8 +126,8 @@ public final class InterceptionHelper {
         try {
             applyReflectively(recipeManager, modifications);
         } catch (ReflectiveOperationException e) {
-            com.luatweaker.api.log.LuaTweakerLog.get().error(
-                    com.luatweaker.api.log.LogStage.RECIPE_APPLY,
+            LuaTweakerLog.get().error(
+                    LogStage.RECIPE_APPLY,
                     "Failed to reflectively intercept RecipeManager: "
                             + e.getClass().getName() + ": " + e.getMessage());
             logStack(e);
@@ -118,14 +140,14 @@ public final class InterceptionHelper {
         Field byTypeField = findRecipesByTypeField(recipeManager);
         Field byNameField = findByNameMapField(recipeManager);
         if (byTypeField == null || byNameField == null) {
-            com.luatweaker.api.log.LuaTweakerLog.get().error(
-                    com.luatweaker.api.log.LogStage.RECIPE_APPLY,
+            LuaTweakerLog.get().error(
+                    LogStage.RECIPE_APPLY,
                     "Cannot find RecipeManager fields: byType=" + byTypeField + " byName=" + byNameField);
             return;
         }
         if (byTypeField.equals(byNameField)) {
-            com.luatweaker.api.log.LuaTweakerLog.get().error(
-                    com.luatweaker.api.log.LogStage.RECIPE_APPLY,
+            LuaTweakerLog.get().error(
+                    LogStage.RECIPE_APPLY,
                     "byType and byName fields are the same field, aborting.");
             return;
         }
@@ -141,14 +163,14 @@ public final class InterceptionHelper {
         var newByName = new HashMap<>(snapshot.byName());
         for (CommonRecipeManager.RecipeModification mod : modifications) {
             // One malformed recipe must not discard every other mod's changes.
-            com.luatweaker.common.util.CallbackFirewall.run(
+            CallbackFirewall.run(
                     () -> dispatch(mod, newRecipes, newByName, registries),
-                    com.luatweaker.api.log.LogStage.RECIPE_APPLY,
+                    LogStage.RECIPE_APPLY,
                     () -> "Skipped recipe modification " + mod.type());
         }
         writeBack(recipeManager, byTypeField, byNameField, newRecipes, newByName);
-        com.luatweaker.api.log.LuaTweakerLog.get().info(
-                com.luatweaker.api.log.LogStage.RECIPE_APPLY,
+        LuaTweakerLog.get().info(
+                LogStage.RECIPE_APPLY,
                 "Applied " + modifications.size() + " recipe modifications successfully to RecipeManager.");
     }
 
@@ -239,8 +261,8 @@ public final class InterceptionHelper {
         } else if (byTypeRaw instanceof Map<?, ?> rawMap) {
             collectMapEntries(baseRecipes, rawMap);
         } else {
-            com.luatweaker.api.log.LuaTweakerLog.get().warn(
-                    com.luatweaker.api.log.LogStage.RECIPE_APPLY,
+            LuaTweakerLog.get().warn(
+                    LogStage.RECIPE_APPLY,
                     "Unexpected byType type: " + (byTypeRaw != null ? byTypeRaw.getClass().getName() : "null"));
         }
         return baseRecipes;
@@ -324,8 +346,8 @@ public final class InterceptionHelper {
             if (vanillaRestored) {
                 snapshot = new RecipeSnapshot(byTypeRaw, byNameRaw, copyByType(baseRecipes), new HashMap<>(byName));
                 RECIPE_SNAPSHOTS.put(recipeManager, snapshot);
-                com.luatweaker.api.log.LuaTweakerLog.get().info(
-                        com.luatweaker.api.log.LogStage.RECIPE_APPLY,
+                LuaTweakerLog.get().info(
+                        LogStage.RECIPE_APPLY,
                         "Captured vanilla recipe snapshot (" + byName.size() + " recipes) for RecipeManager@"
                                 + System.identityHashCode(recipeManager));
             }
@@ -369,8 +391,8 @@ public final class InterceptionHelper {
         String escaped = separator.replace("\\", "\\\\").replace(".", "\\.").replace("|", "\\|");
         for (String line : writer.toString().split(escaped)) {
             if (!line.isBlank()) {
-                com.luatweaker.api.log.LuaTweakerLog.get().info(
-                        com.luatweaker.api.log.LogStage.RECIPE_APPLY, "  " + line);
+                LuaTweakerLog.get().info(
+                        LogStage.RECIPE_APPLY, "  " + line);
             }
         }
     }
@@ -569,16 +591,16 @@ public final class InterceptionHelper {
             return ItemStack.EMPTY;
         }
         if (registries != null) {
-            ItemStack resolved = com.luatweaker.common.util.CallbackFirewall.supply(
+            ItemStack resolved = CallbackFirewall.supply(
                     () -> recipe.getResultItem(registries), ItemStack.EMPTY,
-                    com.luatweaker.api.log.LogStage.RECIPE_APPLY, () -> "Recipe result lookup failed");
+                    LogStage.RECIPE_APPLY, () -> "Recipe result lookup failed");
             if (!resolved.isEmpty()) {
                 return resolved;
             }
         }
-        return com.luatweaker.common.util.CallbackFirewall.supply(
+        return CallbackFirewall.supply(
                 () -> recipe.getResultItem(null), ItemStack.EMPTY,
-                com.luatweaker.api.log.LogStage.RECIPE_APPLY, () -> "Recipe result lookup failed");
+                LogStage.RECIPE_APPLY, () -> "Recipe result lookup failed");
     }
 
     private static void removeByOutput(Map<RecipeType<?>, Map<ResourceLocation, RecipeHolder<?>>> recipes, Map<ResourceLocation, RecipeHolder<?>> byName, String outputId, HolderLookup.Provider registries) {
@@ -650,24 +672,24 @@ public final class InterceptionHelper {
     // ─── Pending schedulers (Anvil / Brewing / Trade) ───────────────────────────
     private static void schedulePendingAnvil(CommonRecipeManager.AnvilData data) {
         PENDING_ANVIL.add(data);
-        com.luatweaker.api.log.LuaTweakerLog.get().info(
-            com.luatweaker.api.log.LogStage.RECIPE_APPLY,
+        LuaTweakerLog.get().info(
+            LogStage.RECIPE_APPLY,
             "[Anvil] Scheduled anvil recipe: " + data.recipeId() + " -> " + data.output().itemId()
         );
     }
 
     private static void schedulePendingBrewing(CommonRecipeManager.BrewingData data) {
         PENDING_BREWING.add(data);
-        com.luatweaker.api.log.LuaTweakerLog.get().info(
-            com.luatweaker.api.log.LogStage.RECIPE_APPLY,
+        LuaTweakerLog.get().info(
+            LogStage.RECIPE_APPLY,
             "[Brewing] Scheduled brewing recipe: " + data.recipeId() + " (" + data.inputPotion() + " -> " + data.outputPotion() + ")"
         );
     }
 
     private static void schedulePendingTrade(CommonRecipeManager.TradeData data) {
         PENDING_TRADES.add(data);
-        com.luatweaker.api.log.LuaTweakerLog.get().info(
-            com.luatweaker.api.log.LogStage.RECIPE_APPLY,
+        LuaTweakerLog.get().info(
+            LogStage.RECIPE_APPLY,
             "[Trade] Scheduled villager trade for " + data.profession() + " lvl " + data.level()
         );
     }
@@ -687,14 +709,14 @@ public final class InterceptionHelper {
         }
     }
 
-    private static net.minecraft.network.chat.Component parseColoredText(String text) {
-        if (text == null || text.isEmpty()) { return net.minecraft.network.chat.Component.empty(); }
+    private static Component parseColoredText(String text) {
+        if (text == null || text.isEmpty()) { return Component.empty(); }
         String formatted = text.replace("Â§", "§").replaceAll("&([0-9a-fA-FK-ORk-or])", "§$1");
         
-        net.minecraft.network.chat.MutableComponent root = null;
+        MutableComponent root = null;
         for (String part : formatted.split("§")) {
             if (!part.isEmpty()) {
-                net.minecraft.network.chat.MutableComponent component = styledPart(part);
+                MutableComponent component = styledPart(part);
                 if (root == null) {
                     root = component;
                 } else {
@@ -702,33 +724,33 @@ public final class InterceptionHelper {
                 }
             }
         }
-        return root != null ? root : net.minecraft.network.chat.Component.literal(formatted);
+        return root != null ? root : Component.literal(formatted);
     }
 
     @Nullable
-    private static net.minecraft.network.chat.MutableComponent styledPart(String part) {
-        net.minecraft.ChatFormatting style = net.minecraft.ChatFormatting.getByCode(part.charAt(0));
+    private static MutableComponent styledPart(String part) {
+        ChatFormatting style = ChatFormatting.getByCode(part.charAt(0));
         String content = (style != null && part.length() > 1) ? part.substring(1) : part;
-        net.minecraft.network.chat.MutableComponent component = net.minecraft.network.chat.Component.literal(content);
+        MutableComponent component = Component.literal(content);
         if (style != null) {
             component.withStyle(style);
         }
         return component;
     }
 
-    public static net.minecraft.core.RegistryAccess getRegistryAccess() {
-        if (dev.architectury.platform.Platform.getEnvironment() == dev.architectury.utils.Env.CLIENT) {
-            net.minecraft.client.Minecraft client = net.minecraft.client.Minecraft.getInstance();
+    public static RegistryAccess getRegistryAccess() {
+        if (Platform.getEnvironment() == Env.CLIENT) {
+            Minecraft client = Minecraft.getInstance();
             if (client != null && client.level != null) {
                 return client.level.registryAccess();
             }
         }
-        return serverRegistryAccess(com.luatweaker.common.CommonServerHolder.get());
+        return serverRegistryAccess(CommonServerHolder.get());
     }
 
     @Nullable
-    private static net.minecraft.core.RegistryAccess serverRegistryAccess(
-            @Nullable net.minecraft.server.MinecraftServer server) {
+    private static RegistryAccess serverRegistryAccess(
+            @Nullable MinecraftServer server) {
         return server != null ? server.registryAccess() : null;
     }
 
@@ -738,8 +760,8 @@ public final class InterceptionHelper {
         }
         Item item = BuiltInRegistries.ITEM.get(ResourceLocation.parse(data.itemId()));
         if (item == Items.AIR) {
-            com.luatweaker.api.log.LuaTweakerLog.get().error(
-                    com.luatweaker.api.log.LogStage.RECIPE_APPLY,
+            LuaTweakerLog.get().error(
+                    LogStage.RECIPE_APPLY,
                     "Invalid or unregistered item ID: '" + data.itemId() + "'");
             return ItemStack.EMPTY;
         }
@@ -760,7 +782,7 @@ public final class InterceptionHelper {
 
     private static void applyName(ItemStack stack, ItemCount data) {
         if (data.customName() != null && !data.customName().isEmpty()) {
-            stack.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME, parseColoredText(data.customName()));
+            stack.set(DataComponents.CUSTOM_NAME, parseColoredText(data.customName()));
         }
     }
 
@@ -768,26 +790,26 @@ public final class InterceptionHelper {
         if (data.lore() == null || data.lore().isEmpty()) {
             return;
         }
-        List<net.minecraft.network.chat.Component> loreComponents = data.lore().stream()
+        List<Component> loreComponents = data.lore().stream()
                 .map(InterceptionHelper::parseColoredText)
                 .toList();
-        stack.set(net.minecraft.core.component.DataComponents.LORE,
-                new net.minecraft.world.item.component.ItemLore(loreComponents));
+        stack.set(DataComponents.LORE,
+                new ItemLore(loreComponents));
     }
 
     private static void applyEnchantments(ItemStack stack, ItemCount data) {
         if (data.enchantments() == null || data.enchantments().isEmpty()) {
             return;
         }
-        net.minecraft.core.RegistryAccess registryAccess = getRegistryAccess();
+        RegistryAccess registryAccess = getRegistryAccess();
         if (registryAccess == null) {
             return;
         }
         var enchantments = registryAccess.registryOrThrow(Registries.ENCHANTMENT);
-        net.minecraft.world.item.enchantment.EnchantmentHelper.updateEnchantments(stack, mutable -> {
+        EnchantmentHelper.updateEnchantments(stack, mutable -> {
             for (var entry : data.enchantments().entrySet()) {
                 ResourceLocation location = ResourceLocation.parse(entry.getKey());
-                var key = net.minecraft.resources.ResourceKey.create(Registries.ENCHANTMENT, location);
+                var key = ResourceKey.create(Registries.ENCHANTMENT, location);
                 enchantments.getHolder(key).ifPresent(holder -> mutable.set(holder, entry.getValue()));
             }
         });
@@ -798,12 +820,12 @@ public final class InterceptionHelper {
             return;
         }
         try {
-            net.minecraft.nbt.CompoundTag compound = net.minecraft.nbt.TagParser.parseTag(data.nbtJson());
-            net.minecraft.world.item.component.CustomData.update(
-                    net.minecraft.core.component.DataComponents.CUSTOM_DATA, stack, tag -> tag.merge(compound));
-        } catch (com.mojang.brigadier.exceptions.CommandSyntaxException e) {
-            com.luatweaker.api.log.LuaTweakerLog.get().error(
-                    com.luatweaker.api.log.LogStage.RECIPE_APPLY,
+            CompoundTag compound = TagParser.parseTag(data.nbtJson());
+            CustomData.update(
+                    DataComponents.CUSTOM_DATA, stack, tag -> tag.merge(compound));
+        } catch (CommandSyntaxException e) {
+            LuaTweakerLog.get().error(
+                    LogStage.RECIPE_APPLY,
                     "Failed to parse NBT JSON for " + data.itemId() + ": " + data.nbtJson()
                             + " (" + e.getMessage() + ")");
         }
@@ -812,7 +834,7 @@ public final class InterceptionHelper {
         ResourceLocation id = ResourceLocation.parse(data.recipeId());
         ItemStack outputStack = createItemStack(data.output());
         if (outputStack.isEmpty()) {
-            com.luatweaker.api.log.LuaTweakerLog.get().error(com.luatweaker.api.log.LogStage.RECIPE_APPLY, "Skipping shapeless recipe '" + id + "' because output item is invalid or empty!");
+            LuaTweakerLog.get().error(LogStage.RECIPE_APPLY, "Skipping shapeless recipe '" + id + "' because output item is invalid or empty!");
             return;
         }
 
@@ -832,7 +854,7 @@ public final class InterceptionHelper {
         ResourceLocation id = ResourceLocation.parse(data.recipeId());
         ItemStack outputStack = createItemStack(data.output());
         if (outputStack.isEmpty()) {
-            com.luatweaker.api.log.LuaTweakerLog.get().error(com.luatweaker.api.log.LogStage.RECIPE_APPLY, "Skipping shaped recipe '" + id + "' because output item is invalid or empty!");
+            LuaTweakerLog.get().error(LogStage.RECIPE_APPLY, "Skipping shaped recipe '" + id + "' because output item is invalid or empty!");
             return;
         }
 
@@ -1070,7 +1092,7 @@ public final class InterceptionHelper {
         String normalized = IngredientWrapper.normalizeDescriptor(wrapper.descriptor());
         if (normalized.startsWith("#")) {
             TagKey<Item> tagKey = TagKey.create(Registries.ITEM, ResourceLocation.parse(normalized.substring(1)));
-            for (net.minecraft.core.Holder<Item> holder : BuiltInRegistries.ITEM.getTagOrEmpty(tagKey)) {
+            for (Holder<Item> holder : BuiltInRegistries.ITEM.getTagOrEmpty(tagKey)) {
                 out.add(new ItemStack(holder.value()));
             }
         } else {

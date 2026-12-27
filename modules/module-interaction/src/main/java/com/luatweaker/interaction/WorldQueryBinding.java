@@ -3,12 +3,16 @@ package com.luatweaker.interaction;
 import com.luatweaker.api.entity.IEntity;
 import com.luatweaker.api.interaction.IInteractableBlock;
 import com.luatweaker.api.interaction.IInteractableEntity;
+import com.luatweaker.api.interaction.IInteractableItem;
 import com.luatweaker.api.interaction.IInteractionService;
+import com.luatweaker.api.pal.Platform;
 import com.luatweaker.api.vm.ILuaEngine;
 import com.luatweaker.api.vm.ILuaTable;
 import com.luatweaker.api.vm.ILuaValue;
 import com.luatweaker.core.bind.LuaBinder;
 import com.luatweaker.entities.EntitiesLuaBinding;
+
+import java.util.List;
 
 /** Binds block/entity lookup queries (GetBlock, GetEntity, FindNearest, GetItem, ...). */
 final class WorldQueryBinding {
@@ -60,8 +64,8 @@ final class WorldQueryBinding {
             if (center == null || radius <= 0) {
                 return engine.nilValue();
             }
-            java.util.List<IEntity> entities =
-                    com.luatweaker.api.pal.Platform.getInteraction().getNearbyEntities(center, radius);
+            List<IEntity> entities =
+                    Platform.getInteraction().getNearbyEntities(center, radius);
             ILuaTable result = engine.createTable();
             for (int i = 0; i < entities.size(); i++) {
                 result.rawset(i + 1, EntitiesLuaBinding.createEntityLuaTable(engine, entities.get(i)));
@@ -85,8 +89,8 @@ final class WorldQueryBinding {
             if (filter.radius() <= 0) {
                 return engine.nilValue();
             }
-            java.util.List<IEntity> entities =
-                    com.luatweaker.api.pal.Platform.getInteraction().getNearbyEntities(center, filter.radius());
+            List<IEntity> entities =
+                    Platform.getInteraction().getNearbyEntities(center, filter.radius());
             IEntity best = selectNearest(entities, center, filter.typeFilter());
             return best != null ? EntitiesLuaBinding.createEntityLuaTable(engine, best) : engine.nilValue();
         });
@@ -110,7 +114,7 @@ final class WorldQueryBinding {
         return new FindFilter(typeFilter, radius);
     }
 
-    private static IEntity selectNearest(java.util.List<IEntity> entities, IEntity center, String typeFilter) {
+    private static IEntity selectNearest(List<IEntity> entities, IEntity center, String typeFilter) {
         IEntity best = null;
         double bestDist = Double.MAX_VALUE;
         for (IEntity candidate : entities) {
@@ -138,15 +142,15 @@ final class WorldQueryBinding {
                 return engine.nilValue();
             }
             ILuaValue target = args[off];
-            com.luatweaker.api.interaction.IInteractableItem item = readGetItemTarget(service, target, args, off);
+            IInteractableItem item = readGetItemTarget(service, target, args, off);
             return item != null ? InteractionLuaBinding.wrapItem(engine, item) : engine.nilValue();
         });
         workspaceTable.rawset("getItem", workspaceTable.rawget("GetItem"));
     }
 
-    private static com.luatweaker.api.interaction.IInteractableItem readGetItemTarget(
+    private static IInteractableItem readGetItemTarget(
             IInteractionService service, ILuaValue target, ILuaValue[] args, int off) {
-        com.luatweaker.api.interaction.IInteractableItem fromBlock = readBlockItemTarget(service, target, args, off);
+        IInteractableItem fromBlock = readBlockItemTarget(service, target, args, off);
         if (fromBlock != null || isBlockTarget(target, args, off)) {
             return fromBlock;
         }
@@ -169,7 +173,7 @@ final class WorldQueryBinding {
                 || InteractionBindingSupport.hasMinArgs(args, off, 4) && args[off].isNumber();
     }
 
-    private static com.luatweaker.api.interaction.IInteractableItem readBlockItemTarget(
+    private static IInteractableItem readBlockItemTarget(
             IInteractionService service, ILuaValue target, ILuaValue[] args, int off) {
         if (target.isTable() && hasPositionKeys(target.asTable())) {
             ILuaTable posTable = target.asTable();

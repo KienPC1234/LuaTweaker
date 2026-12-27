@@ -4,6 +4,7 @@ import com.luatweaker.api.log.LogStage;
 import com.luatweaker.api.log.LuaTweakerLog;
 import com.luatweaker.api.vm.ILuaEngine;
 import com.luatweaker.api.vm.ILuaTable;
+import com.luatweaker.core.logger.AsyncFileLogger;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.luava.runtime.LuaException;
@@ -54,7 +55,7 @@ final class ModLoader {
             @NotNull Map<String, Map<String, String>> integrationStatus,
             @NotNull Map<String, String> installedMods,
             @Nullable String engineVersion, @Nullable String minecraftVersion) {
-        com.luatweaker.core.logger.AsyncFileLogger.get().closeModLogs();
+        AsyncFileLogger.get().closeModLogs();
         ModLifecycleHooks.fireModTeardownHooks(engine, loadedMods);
         loadedMods.clear();
         loadErrors.clear();
@@ -170,7 +171,7 @@ final class ModLoader {
 
     private void loadModBody(@NotNull DiscoveredMod found, @NotNull String modId,
             @NotNull File luamodsDir) {
-        com.luatweaker.core.logger.AsyncFileLogger.get().initModLog(modId);
+        AsyncFileLogger.get().initModLog(modId);
         LuaTweakerLog.get().info(LogStage.SYSTEM,
                 LOG_MANAGER + "Loading active LuaMod: " + modId + " v" + found.manifest().version()
                         + " by " + found.manifest().author() + " (" + found.file().getName() + ")");

@@ -1,5 +1,7 @@
 package com.luatweaker.network;
 
+import com.luatweaker.api.log.LogStage;
+import com.luatweaker.api.log.LuaTweakerLog;
 import com.luatweaker.api.vm.ILuaEngine;
 import com.luatweaker.api.vm.ILuaTable;
 import com.luatweaker.api.vm.ILuaValue;
@@ -125,14 +127,14 @@ final class PendingRpcTracker {
         PendingRpc pending = requestId == null ? null : pendingRpcs.get(requestId);
         if (pending == null) {
             // Late answer for a timed-out/cancelled request, or a spoofed id.
-            com.luatweaker.api.log.LuaTweakerLog.get().debug(
-                    com.luatweaker.api.log.LogStage.SYSTEM,
+            LuaTweakerLog.get().debug(
+                    LogStage.SYSTEM,
                     "[Network] Ignored RemoteFunction response for unknown request " + requestId);
             return;
         }
         if (pending.state.get() != RpcState.PENDING) {
-            com.luatweaker.api.log.LuaTweakerLog.get().debug(
-                    com.luatweaker.api.log.LogStage.SYSTEM,
+            LuaTweakerLog.get().debug(
+                    LogStage.SYSTEM,
                     "[Network] Ignored duplicate RemoteFunction response " + requestId);
             return;
         }

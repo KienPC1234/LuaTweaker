@@ -6,6 +6,8 @@ import com.luatweaker.api.doc.LuaDocFragments;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.Map;
+
 /**
  * Block state/world read-write primitives kept separate from {@link IInteractableBlock} so the
  * core block contract stays focused. Lua bindings scan inherited methods, so every primitive here
@@ -35,7 +37,7 @@ public interface IBlockStateExtras {
 
     @LuaDoc(description = "Every block-state property as a name-to-value table.",
             returnType = LuaDocFragments.Types.TABLE)
-    default @NotNull java.util.Map<String, String> getProperties() { return java.util.Map.of(); }
+    default @NotNull Map<String, String> getProperties() { return Map.of(); }
 
     @LuaDoc(description = "Biome id at this block position.", returnType = LuaDocFragments.Types.STRING)
     default @NotNull String getBiome() { return "minecraft:plains"; }

@@ -1,6 +1,7 @@
 package com.luatweaker.dimension;
 
 import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.luatweaker.api.vm.ILuaEngine;
 import com.luatweaker.api.vm.ILuaTable;
@@ -24,7 +25,7 @@ final class BiomeSpawnView {
         if (spawners == null) {
             return;
         }
-        for (Map.Entry<String, com.google.gson.JsonElement> cat : spawners.entrySet()) {
+        for (Map.Entry<String, JsonElement> cat : spawners.entrySet()) {
             result.rawset(cat.getKey(), copySpawnCategory(cat.getValue().getAsJsonArray()));
         }
     }

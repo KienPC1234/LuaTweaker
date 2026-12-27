@@ -1,6 +1,7 @@
 package com.luatweaker.api.interaction;
 
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 public interface IInteractableEntity {
     @NotNull
@@ -47,7 +48,7 @@ public interface IInteractableEntity {
     // NBT snapshot/restore lives on IEntity only: every IInteractableEntity implementation is also
     // an IEntity, and the unified Lua entity table binds IEntity, so a second copy here would be a
     // duplicate surface with different semantics (persistent data vs full entity NBT).
-    default @org.jetbrains.annotations.Nullable String getAttribute(@NotNull String key) { return null; }
+    default @Nullable String getAttribute(@NotNull String key) { return null; }
     default void setAttribute(@NotNull String key, @NotNull String value) {}
 
     default void SendMessage(@NotNull String message) {}

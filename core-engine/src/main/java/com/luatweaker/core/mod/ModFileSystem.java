@@ -5,6 +5,7 @@ import com.luatweaker.api.mod.IModFiles;
 import com.luatweaker.api.vm.ILuaEngine;
 import com.luatweaker.api.vm.ILuaTable;
 import com.luatweaker.api.vm.ILuaValue;
+import com.luatweaker.core.json.JsonServiceImpl;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -173,7 +174,7 @@ final class ModFileSystem {
             return fallbackOrNil(fallback);
         }
         try {
-            return com.luatweaker.core.json.JsonServiceImpl.decodeJson(engine, text);
+            return JsonServiceImpl.decodeJson(engine, text);
         } catch (IllegalArgumentException e) {
             return fallbackOrNil(fallback);
         }
@@ -197,7 +198,7 @@ final class ModFileSystem {
         public ILuaValue readJson(String path) {
             String text = readText(path);
             try {
-                return com.luatweaker.core.json.JsonServiceImpl.decodeJson(engine, text);
+                return JsonServiceImpl.decodeJson(engine, text);
             } catch (IllegalArgumentException e) {
                 throw new IllegalArgumentException("[mod:Files():readJson] '" + path + "': " + e.getMessage(), e);
             }
@@ -246,7 +247,7 @@ final class ModFileSystem {
         public ILuaValue readJson(String path) {
             String text = readText(path);
             try {
-                return com.luatweaker.core.json.JsonServiceImpl.decodeJson(engine, text);
+                return JsonServiceImpl.decodeJson(engine, text);
             } catch (IllegalArgumentException e) {
                 throw new IllegalArgumentException("[mod:Exports():readJson] '" + path + "': " + e.getMessage(), e);
             }
@@ -272,7 +273,7 @@ final class ModFileSystem {
             }
             String json;
             try {
-                json = com.luatweaker.core.json.JsonServiceImpl.encodeJson(value, pretty);
+                json = JsonServiceImpl.encodeJson(value, pretty);
             } catch (IllegalArgumentException e) {
                 throw new IllegalArgumentException(errors.label(OP_WRITE_JSON, path) + ": " + e.getMessage(), e);
             }

@@ -17,7 +17,9 @@ import java.util.List;
 /**
  * Runtime loot-injection and loot-removal interceptor for NeoForge, delegating pool
  * construction to {@link RuntimeLootPoolInjector} and matching rules to
- * {@link RuntimeLootRemovalMatcher}.
+ * {@link RuntimeLootRemovalMatcher}. Loot-table load events stay loader-specific because
+ * Architectury's {@code LootEvent} does not expose the {@code HolderLookup.Provider}
+ * required to build the looting bonus function.
  */
 public final class NeoForgeRuntimeLootHandler {
 

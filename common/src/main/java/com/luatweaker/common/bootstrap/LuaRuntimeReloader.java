@@ -3,20 +3,28 @@ package com.luatweaker.common.bootstrap;
 import com.luatweaker.api.log.LogStage;
 import com.luatweaker.api.log.LuaTweakerLog;
 import com.luatweaker.api.vm.ILuaEngine;
+import com.luatweaker.client.TweenServiceImpl;
 import com.luatweaker.command.CommandServiceImpl;
 import com.luatweaker.common.LuaTweakerCommon;
 import com.luatweaker.common.config.LuaTweakerConfig;
+import com.luatweaker.common.container.ContainerSpecRebinder;
 import com.luatweaker.common.content.ContentVirtualFiles;
+import com.luatweaker.common.content.registrar.BlockShapeRebinder;
+import com.luatweaker.common.content.registrar.ItemRegistrar;
 import com.luatweaker.common.datapack.DatapackMaterializer;
 import com.luatweaker.common.integration.IntegrationManager;
+import com.luatweaker.common.integration.jei.CommonJeiGuiService;
+import com.luatweaker.common.modsync.ServerModSync;
 import com.luatweaker.common.recipe.CommonRecipeManager;
 import com.luatweaker.common.recipe.InterceptionHelper;
 import com.luatweaker.content.ContentServiceImpl;
 import com.luatweaker.content.DatapackServiceImpl;
 import com.luatweaker.core.mod.LuaModLoadObserver;
 import com.luatweaker.core.mod.LuaModManager;
+import com.luatweaker.core.service.LuaServiceRegistry;
 import com.luatweaker.core.vm.LuaEngineFactory;
 import com.luatweaker.events.EventServiceImpl;
+import com.luatweaker.storage.StorageServiceImpl;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -51,7 +59,7 @@ public final class LuaRuntimeReloader {
                                           @NotNull DatapackServiceImpl datapackService,
                                           boolean isStartup) {
         LuaTweakerConfig.load();
-        com.luatweaker.common.modsync.ServerModSync.syncConfig();
+        ServerModSync.syncConfig();
         if (!isStartup) {
             LuaTweakerLog.get().info(LogStage.SYSTEM, "=== BEGIN RELOAD ===");
             teardownPreviousEngine(LuaTweakerCommon.getActiveEngine());
@@ -62,6 +70,9 @@ public final class LuaRuntimeReloader {
         InterceptionHelper.clearPending();
 
         CommonRecipeManager recipeManager = new CommonRecipeManager(datapackService);
+        LuaServiceRegistry.register(
+                CommonJeiGuiService.SERVICE_KEY,
+                new CommonJeiGuiService());
 
         ILuaEngine engine = LuaEngineFactory.create(
                 LuaTweakerConfig.isDebug(), LuaTweakerConfig.toEngineLimits());
@@ -79,11 +90,11 @@ public final class LuaRuntimeReloader {
         if (!isStartup) {
             // Registries are frozen at runtime; re-point the live item/block objects at the
             // builders the new engine just created, otherwise handlers call the dead VM.
-            com.luatweaker.common.content.registrar.ItemRegistrar.rebindAll(
+            ItemRegistrar.rebindAll(
                     contentService, LuaTweakerCommon::parseLocation);
-            com.luatweaker.common.container.ContainerSpecRebinder.rebindAll(
+            ContainerSpecRebinder.rebindAll(
                     contentService, LuaTweakerCommon::parseLocation);
-            com.luatweaker.common.content.registrar.BlockShapeRebinder.rebindAll(
+            BlockShapeRebinder.rebindAll(
                     contentService, LuaTweakerCommon::parseLocation);
             finalizeDatapackAndStubs(gameDir, luaDir, contentService, datapackService);
             LuaTweakerLog.get().info(LogStage.SYSTEM, "=== END RELOAD ===");
@@ -107,9 +118,9 @@ public final class LuaRuntimeReloader {
         EventServiceImpl.fireTeardownHooks();
         // Flush+close the old VM's storage before the new one loads from disk, otherwise
         // each reload leaks the old instance (and its engine) forever.
-        com.luatweaker.storage.StorageServiceImpl.closeAllActive();
+        StorageServiceImpl.closeAllActive();
         // Active client tweens hold closures from the old VM.
-        com.luatweaker.client.TweenServiceImpl.clearAll();
+        TweenServiceImpl.clearAll();
         if (previous != null) {
             previous.shutdown();
         }

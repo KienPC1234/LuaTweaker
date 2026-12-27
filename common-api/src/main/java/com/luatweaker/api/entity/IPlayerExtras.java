@@ -3,6 +3,7 @@ package com.luatweaker.api.entity;
 import com.luatweaker.api.annotation.LuaDefault;
 import com.luatweaker.api.annotation.LuaDoc;
 import com.luatweaker.api.doc.LuaDocFragments;
+import com.luatweaker.api.text.TextSpec;
 import org.jetbrains.annotations.NotNull;
 
 /**
@@ -15,17 +16,17 @@ public interface IPlayerExtras {
 
     @LuaDoc(description = "Sends a rich text component built with the Text service.",
             params = {"text: TextSpec"})
-    default void sendText(@NotNull com.luatweaker.api.text.TextSpec text) {}
+    default void sendText(@NotNull TextSpec text) {}
 
     @LuaDoc(description = "Displays a rich text component on the action bar.",
             params = {"text: TextSpec"})
-    default void sendActionBarText(@NotNull com.luatweaker.api.text.TextSpec text) {}
+    default void sendActionBarText(@NotNull TextSpec text) {}
 
     @LuaDoc(description = "Displays a rich text title and subtitle on the player's screen.",
             params = {"title: TextSpec", "subtitle: TextSpec", "[fadeInTicks: integer]",
                       "[stayTicks: integer]", "[fadeOutTicks: integer]"})
-    default void sendTitleText(@NotNull com.luatweaker.api.text.TextSpec title,
-                               @NotNull com.luatweaker.api.text.TextSpec subtitle,
+    default void sendTitleText(@NotNull TextSpec title,
+                               @NotNull TextSpec subtitle,
                                @LuaDefault("10") int fadeInTicks,
                                @LuaDefault("70") int stayTicks,
                                @LuaDefault("20") int fadeOutTicks) {}

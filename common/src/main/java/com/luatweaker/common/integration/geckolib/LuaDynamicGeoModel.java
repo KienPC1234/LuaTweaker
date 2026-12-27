@@ -5,6 +5,7 @@ import net.minecraft.resources.ResourceLocation;
 import org.jetbrains.annotations.NotNull;
 import software.bernie.geckolib.animatable.GeoAnimatable;
 import software.bernie.geckolib.model.GeoModel;
+import software.bernie.geckolib.renderer.GeoRenderer;
 
 import java.util.Objects;
 
@@ -40,7 +41,7 @@ public class LuaDynamicGeoModel<T extends GeoAnimatable> extends GeoModel<T> {
     }
 
     @Override
-    public ResourceLocation getModelResource(T animatable, software.bernie.geckolib.renderer.GeoRenderer<T> renderer) {
+    public ResourceLocation getModelResource(T animatable, GeoRenderer<T> renderer) {
         return this.modelLocation;
     }
 
@@ -50,7 +51,7 @@ public class LuaDynamicGeoModel<T extends GeoAnimatable> extends GeoModel<T> {
     }
 
     @Override
-    public ResourceLocation getTextureResource(T animatable, software.bernie.geckolib.renderer.GeoRenderer<T> renderer) {
+    public ResourceLocation getTextureResource(T animatable, GeoRenderer<T> renderer) {
         return this.textureLocation;
     }
 

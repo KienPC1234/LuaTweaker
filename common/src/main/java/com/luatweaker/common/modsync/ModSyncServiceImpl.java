@@ -6,6 +6,8 @@ import com.luatweaker.core.serverpacks.ServerBundleInfo;
 import com.luatweaker.core.serverpacks.ServerBundleJson;
 import org.jetbrains.annotations.NotNull;
 
+import java.util.Map;
+
 /** LuaBinder implementation of the low-level mod-sync primitives. */
 public final class ModSyncServiceImpl implements IModSyncService {
 
@@ -76,10 +78,10 @@ public final class ModSyncServiceImpl implements IModSyncService {
         }
     }
 
-    private static @NotNull String toJson(java.util.Map<String, String> mods) {
+    private static @NotNull String toJson(Map<String, String> mods) {
         StringBuilder sb = new StringBuilder("{");
         boolean first = true;
-        for (java.util.Map.Entry<String, String> entry : mods.entrySet()) {
+        for (Map.Entry<String, String> entry : mods.entrySet()) {
             if (!first) {
                 sb.append(',');
             }

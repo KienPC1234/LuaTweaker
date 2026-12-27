@@ -1,5 +1,6 @@
 package com.luatweaker.update;
 
+import com.google.gson.Gson;
 import com.google.gson.JsonSyntaxException;
 import com.luatweaker.api.log.LogStage;
 import com.luatweaker.api.log.LuaTweakerLog;
@@ -157,7 +158,7 @@ public class WebServiceImpl implements IWebService {
     /** @return the parsed JSON value graph (Map/List/String/Double/Boolean), or null. */
     private static Object tryParseJson(String body) {
         try {
-            return new com.google.gson.Gson().fromJson(body, Object.class);
+            return new Gson().fromJson(body, Object.class);
         } catch (JsonSyntaxException e) {
             return null;
         }

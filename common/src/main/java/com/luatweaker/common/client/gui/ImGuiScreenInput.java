@@ -6,9 +6,9 @@ import net.minecraft.client.gui.screens.Screen;
 import org.lwjgl.glfw.GLFW;
 
 /**
- * Shared keyboard/mouse forwarding for Minecraft screens that host Dear ImGui.
- * Keeps {@link GuiEditorScreen} and the Lua overlay on the same event path so
- * focus and close-key behavior cannot drift between them.
+ * Shared keyboard/mouse helpers for Minecraft screens that host Dear ImGui.
+ * Raw mouse/keyboard/character events are forwarded once by
+ * {@code ImGuiInputHook}; screens only mirror the cursor and handle Escape.
  */
 public final class ImGuiScreenInput {
 
@@ -24,36 +24,15 @@ public final class ImGuiScreenInput {
     }
 
     /**
-     * Forwards a key press to ImGui and closes the screen on Escape.
+     * Closes the screen on Escape.
      *
-     * @return true when the key was consumed by the screen itself
+     * @return true when the screen was closed
      */
     public static boolean keyPressed(Screen screen, int keyCode, int scanCode, int modifiers) {
-        forwardKey(keyCode, scanCode, modifiers, GLFW.GLFW_PRESS);
         if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
             screen.onClose();
             return true;
         }
         return false;
-    }
-
-    /** Forwards a key release to ImGui. */
-    public static void keyReleased(int keyCode, int scanCode, int modifiers) {
-        forwardKey(keyCode, scanCode, modifiers, GLFW.GLFW_RELEASE);
-    }
-
-    /** Forwards a typed character to ImGui. */
-    public static void charTyped(char codePoint) {
-        if (Minecraft.getInstance().getWindow() != null) {
-            long window = Minecraft.getInstance().getWindow().getWindow();
-            ImGuiManager.onChar(window, codePoint);
-        }
-    }
-
-    private static void forwardKey(int keyCode, int scanCode, int modifiers, int action) {
-        if (Minecraft.getInstance().getWindow() != null) {
-            long window = Minecraft.getInstance().getWindow().getWindow();
-            ImGuiManager.onKey(window, keyCode, scanCode, action, modifiers);
-        }
     }
 }

@@ -1,9 +1,12 @@
 package com.luatweaker.interaction;
 
+import com.luatweaker.api.pal.Platform;
 import com.luatweaker.api.vm.ILuaEngine;
 import com.luatweaker.api.vm.ILuaTable;
 import com.luatweaker.api.vm.ILuaValue;
 import com.luatweaker.core.bind.LuaBinder;
+
+import java.util.Map;
 
 /** Binds block-state and block-entity data operations. */
 final class WorldStateBinding {
@@ -47,7 +50,7 @@ final class WorldStateBinding {
             if (coords == null) {
                 return engine.nilValue();
             }
-            java.util.Map<String, Object> state = com.luatweaker.api.pal.Platform.getInteraction()
+            Map<String, Object> state = Platform.getInteraction()
                     .getBlockState(coords.dimension(), coords.x(), coords.y(), coords.z());
             return state != null ? InteractionLuaBinding.wrapValue(engine, state) : engine.nilValue();
         });
@@ -63,11 +66,11 @@ final class WorldStateBinding {
                 return engine.nilValue();
             }
             String blockId = args[off].asString();
-            java.util.Map<String, Object> properties = null;
+            Map<String, Object> properties = null;
             if (off + 1 < args.length && args[off + 1].isTable()) {
                 properties = InteractionLuaBinding.toJavaMap(args[off + 1].asTable());
             }
-            return engine.wrapBoolean(com.luatweaker.api.pal.Platform.getInteraction()
+            return engine.wrapBoolean(Platform.getInteraction()
                     .setBlockState(coords.dimension(), coords.x(), coords.y(), coords.z(), blockId, properties));
         });
         workspaceTable.rawset("setBlockState", workspaceTable.rawget("SetBlockState"));
@@ -81,7 +84,7 @@ final class WorldStateBinding {
             if (coords == null) {
                 return engine.nilValue();
             }
-            java.util.Map<String, Object> data = com.luatweaker.api.pal.Platform.getInteraction()
+            Map<String, Object> data = Platform.getInteraction()
                     .getBlockEntityData(coords.dimension(), coords.x(), coords.y(), coords.z());
             return data != null ? InteractionLuaBinding.wrapValue(engine, data) : engine.nilValue();
         });
@@ -96,8 +99,8 @@ final class WorldStateBinding {
             if (coords == null || off >= args.length || !args[off].isTable()) {
                 return engine.wrapBoolean(false);
             }
-            java.util.Map<String, Object> data = InteractionLuaBinding.toJavaMap(args[off].asTable());
-            return engine.wrapBoolean(com.luatweaker.api.pal.Platform.getInteraction()
+            Map<String, Object> data = InteractionLuaBinding.toJavaMap(args[off].asTable());
+            return engine.wrapBoolean(Platform.getInteraction()
                     .setBlockEntityData(coords.dimension(), coords.x(), coords.y(), coords.z(), data));
         });
         workspaceTable.rawset("setBlockEntityData", workspaceTable.rawget("SetBlockEntityData"));
@@ -114,7 +117,7 @@ final class WorldStateBinding {
             }
             int slot = args[off].asInt();
             int count = InteractionBindingSupport.hasMinArgs(args, off, 2) ? args[off + 1].asInt() : 1;
-            return engine.wrapBoolean(com.luatweaker.api.pal.Platform.getInteraction()
+            return engine.wrapBoolean(Platform.getInteraction()
                     .ejectContainerItem(coords.dimension(), coords.x(), coords.y(), coords.z(), slot, count));
         });
         workspaceTable.rawset("ejectContainerItem", workspaceTable.rawget("EjectContainerItem"));

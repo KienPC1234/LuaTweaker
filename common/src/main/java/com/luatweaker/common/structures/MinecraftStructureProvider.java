@@ -5,12 +5,14 @@ import com.google.gson.JsonObject;
 import com.luatweaker.api.content.IDatapackService;
 import com.luatweaker.api.log.LogStage;
 import com.luatweaker.api.log.LuaTweakerLog;
+import com.luatweaker.core.service.AppliedEventHelper;
 import com.luatweaker.structures.NbtStructureLoader;
 import com.luatweaker.structures.StructureServiceImpl;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.File;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -85,7 +87,7 @@ public class MinecraftStructureProvider {
 
         LuaTweakerLog.get().info(LogStage.SYSTEM,
                 "[StructureProvider] Applied: " + emitted + " structures, " + skipped + " skipped (missing template)");
-        com.luatweaker.core.service.AppliedEventHelper.fire("StructuresApplied", java.util.Map.of(
+        AppliedEventHelper.fire("StructuresApplied", Map.of(
             "applied", emitted,
             "skipped", skipped));
     }

@@ -23,6 +23,8 @@ import java.util.Map;
 class ArchitecturyServiceBindingTest {
 
     private static final String MOD_JEI = "jei";
+    private static final String EMERALD_ID = "minecraft:emerald";
+    private static final String BREAD_ID = "minecraft:bread";
 
     private ILuaEngine engine;
 
@@ -46,6 +48,9 @@ class ArchitecturyServiceBindingTest {
                 assert(arch:IsDevelopmentEnvironment() == true)
                 assert(arch:IsModLoaded("jei") == true)
                 assert(#arch:GetLoadedMods() == 2)
+                assert(arch:GetGameFolder() == "/game")
+                assert(arch:GetConfigFolder() == "/game/config")
+                assert(arch:GetModsFolder() == "/game/mods")
                 local info = arch:GetModInfo("jei")
                 assert(info.Name == "Just Enough Items" and info.Version == "19.0.0")
                 assert(arch:GetModInfo("missing") == nil)
@@ -61,13 +66,17 @@ class ArchitecturyServiceBindingTest {
                     Buy2 = "minecraft:gold_ingot",
                     Buy2Count = 4
                 }) == true)
+                assert(arch:AddVillagerTrade("minecraft:farmer", 2,
+                    "minecraft:emerald", "minecraft:bread") == true)
                 """, "architectury_service_lua_test");
 
         Assertions.assertAll("Architectury service recorded invocations",
                 () -> Assertions.assertEquals("strip:minecraft:oak_log->minecraft:stripped_oak_log",
                         recorder.lastTransform, "tool transform must be forwarded"),
                 () -> Assertions.assertEquals("minecraft:emerald->minecraft:netherite_scrap|12|2|true",
-                        recorder.lastTrade, "wandering trade options must unpack cleanly"));
+                        recorder.lastTrade, "wandering trade options must unpack cleanly"),
+                () -> Assertions.assertEquals("minecraft:farmer|2|minecraft:emerald->minecraft:bread",
+                        recorder.lastVillagerTrade, "villager trade must be forwarded with profession and level"));
     }
 
     @Test
@@ -87,13 +96,25 @@ class ArchitecturyServiceBindingTest {
                         "blocks without AXIS property must reject strip registration"),
                 () -> Assertions.assertFalse(impl.addWanderingTrade("", "minecraft:diamond", null),
                         "blank buy item must fail wandering trade registration"),
-                () -> Assertions.assertFalse(impl.addWanderingTrade("minecraft:emerald", "minecraft:unknown_item", Map.of()),
-                        "unknown sell item must fail wandering trade registration"));
+                () -> Assertions.assertFalse(impl.addWanderingTrade(EMERALD_ID, "minecraft:unknown_item", Map.of()),
+                        "unknown sell item must fail wandering trade registration"),
+                () -> Assertions.assertFalse(impl.addVillagerTrade("", 1, EMERALD_ID,
+                        BREAD_ID, null), "blank profession must fail villager trade registration"),
+                () -> Assertions.assertFalse(impl.addVillagerTrade("minecraft:farmer", 0,
+                        EMERALD_ID, BREAD_ID, null),
+                        "non-positive villager level must fail villager trade registration"),
+                () -> Assertions.assertFalse(impl.addVillagerTrade("minecraft:unknown", 1,
+                        EMERALD_ID, BREAD_ID, null),
+                        "unknown profession must fail villager trade registration"),
+                () -> Assertions.assertFalse(impl.addVillagerTrade("minecraft:farmer", 1,
+                        EMERALD_ID, "minecraft:unknown_item", null),
+                        "unknown sell item must fail villager trade registration"));
     }
 
     private static final class RecordingArchitecturyService implements IArchitecturyService {
         String lastTransform = "";
         String lastTrade = "";
+        String lastVillagerTrade = "";
         int coalFuel;
 
         @Override public @NotNull String getLoader() { return "neoforge"; }
@@ -101,6 +122,9 @@ class ArchitecturyServiceBindingTest {
         @Override public boolean isDevelopmentEnvironment() { return true; }
         @Override public boolean isModLoaded(@NotNull String modId) { return MOD_JEI.equals(modId); }
         @Override public @NotNull List<String> getLoadedMods() { return List.of("luatweaker", MOD_JEI); }
+        @Override public @NotNull String getGameFolder() { return "/game"; }
+        @Override public @NotNull String getConfigFolder() { return "/game/config"; }
+        @Override public @NotNull String getModsFolder() { return "/game/mods"; }
 
         @Override
         public @Nullable Map<String, Object> getModInfo(@NotNull String modId) {
@@ -136,6 +160,15 @@ class ArchitecturyServiceBindingTest {
             Object rare = opts.getOrDefault("Rare", false);
             lastTrade = buyItemId + "->" + sellItemId + "|" + buyCount + "|" + sellCount + "|" + rare;
             Assertions.assertTrue(opts.isEmpty() || opts.containsKey("BuyCount"), "options map passed cleanly");
+            return true;
+        }
+
+        @Override
+        public boolean addVillagerTrade(@NotNull String professionId, int level,
+                                        @NotNull String buyItemId, @NotNull String sellItemId,
+                                        @Nullable Map<String, Object> options) {
+            lastVillagerTrade = professionId + "|" + level + "|" + buyItemId + "->" + sellItemId;
+            Assertions.assertTrue(options != null, "villager trade options default to an empty table");
             return true;
         }
     }

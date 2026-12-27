@@ -1,5 +1,6 @@
 package com.luatweaker.events;
 
+import com.luatweaker.api.event.EventNames;
 import com.luatweaker.api.event.IEventService;
 import com.luatweaker.api.log.LogStage;
 import com.luatweaker.api.log.LuaTweakerLog;
@@ -117,7 +118,7 @@ public class EventServiceImpl implements IEventService {
     }
 
     public static void fireTeardownHooks() {
-        List<ListenerEntry> entries = LISTENERS.get(com.luatweaker.api.event.EventNames.ON_SCRIPT_UNLOAD);
+        List<ListenerEntry> entries = LISTENERS.get(EventNames.ON_SCRIPT_UNLOAD);
         if (entries != null) {
             for (ListenerEntry entry : entries) {
                 if (entry.function() != null && entry.function().isFunction()) {

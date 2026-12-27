@@ -1,9 +1,13 @@
 package com.luatweaker.api.entity;
 
+import com.luatweaker.api.annotation.LuaDefault;
 import com.luatweaker.api.annotation.LuaDoc;
 import com.luatweaker.api.doc.LuaDocFragments;
-import com.luatweaker.api.annotation.LuaDefault;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.List;
+import java.util.Map;
 
 @LuaDoc(description = "Represents a Minecraft player entity wrapper with messaging, inventory, and stats interaction.")
 public interface IPlayer extends IEntity, IPlayerExtras {
@@ -64,7 +68,7 @@ public interface IPlayer extends IEntity, IPlayerExtras {
         description = "Lists every non-empty inventory slot as a table of {Slot, Id, Count, Name?, Damage?}. Slot is the raw inventory index (0-based).",
         returnType = "table"
     )
-    default java.util.List<java.util.Map<String, Object>> getInventory() { return java.util.List.of(); }
+    default List<Map<String, Object>> getInventory() { return List.of(); }
 
     @LuaDoc(
         description = "Counts how many of the item the player carries (all inventory slots, including armor and offhand).",
@@ -113,11 +117,70 @@ public interface IPlayer extends IEntity, IPlayerExtras {
     @LuaDoc(description = "Closes any custom canvas screen on the player's client.")
     default void closeScreen() {}
 
-    @LuaDoc(description = "Returns item stack data at inventory slot (0-based) as table {Slot, Id, Count, Name?, Damage?} or nil.", params = {"slot: integer"}, returnType = "table | nil")
-    default @org.jetbrains.annotations.Nullable java.util.Map<String, Object> getInventorySlot(int slot) { return null; }
+    @LuaDoc(description = "Returns item stack data at inventory slot (0-based) as table {Slot, Id, Count, Name?, Damage?} or nil.", params = {LuaDocFragments.Common.SLOT_INTEGER}, returnType = "table | nil")
+    default @Nullable Map<String, Object> getInventorySlot(int slot) { return null; }
 
-    @LuaDoc(description = "Sets item stack in player inventory slot (0-based).", params = {"slot: integer", LuaDocFragments.Content.ITEM_ID, "[count: integer]"})
+    @LuaDoc(description = "Sets item stack in player inventory slot (0-based).", params = {LuaDocFragments.Common.SLOT_INTEGER, LuaDocFragments.Content.ITEM_ID, "[count: integer]"})
     default void setInventorySlot(int slot, @NotNull String itemId, @LuaDefault("1") int count) {}
+
+    @LuaDoc(
+        description = "Returns the full item stack in an inventory slot (0-based) as SNBT, or nil when empty. "
+                    + "Preserves components/NBT; feed the string back to ApplyInventorySlotNbt or GiveItemStackNbt.",
+        params = {LuaDocFragments.Common.SLOT_INTEGER}, returnType = "string | nil"
+    )
+    default @Nullable String getInventorySlotNbt(int slot) { return null; }
+
+    @LuaDoc(
+        description = "Writes a full item stack from SNBT into an inventory slot (0-based); blank, '{}' or air clears "
+                    + "the slot. Returns false for an invalid slot or malformed NBT.",
+        params = {LuaDocFragments.Common.SLOT_INTEGER, "nbt: string"}, returnType = LuaDocFragments.Types.BOOLEAN
+    )
+    default boolean applyInventorySlotNbt(int slot, @NotNull String nbt) { return false; }
+
+    @LuaDoc(
+        description = "Returns the stack currently carried by the open container menu cursor as SNBT, or nil when "
+                    + "empty. Preserves components/NBT.",
+        returnType = "string | nil"
+    )
+    default @Nullable String getCarriedItemNbt() { return null; }
+
+    @LuaDoc(
+        description = "Sets the open container menu's carried stack from SNBT (blank, '{}' or air clears it) and "
+                    + "broadcasts the change on the server. Returns false for malformed NBT or no open menu.",
+        params = {"nbt: string"}, returnType = LuaDocFragments.Types.BOOLEAN
+    )
+    default boolean applyCarriedItemNbt(@NotNull String nbt) { return false; }
+
+    @LuaDoc(
+        description = "Returns the stack carried by the open container menu cursor as {Id, Count, Name?, Damage?}, or nil when empty.",
+        returnType = "table | nil"
+    )
+    default @Nullable Map<String, Object> getCarriedItem() { return null; }
+
+    @LuaDoc(
+        description = "Adds a full item stack from SNBT to the player's inventory (overflow drops at the player) and "
+                    + "broadcasts the change. Returns false for malformed/empty NBT or a missing player.",
+        params = {"nbt: string"}, returnType = LuaDocFragments.Types.BOOLEAN
+    )
+    default boolean giveItemStackNbt(@NotNull String nbt) { return false; }
+
+    @LuaDoc(
+        description = "Returns the number of slots in the player's open container menu (container slots plus player "
+                    + "inventory slots), or 0 when unavailable.",
+        returnType = LuaDocFragments.Types.INTEGER
+    )
+    default int getContainerSlotCount() { return 0; }
+
+    @LuaDoc(
+        description = "Clicks one slot (0-based) of the player's open container menu using vanilla click rules. "
+                    + "clickType: PICKUP, QUICK_MOVE, SWAP, CLONE, THROW, PICKUP_ALL, QUICK_CRAFT. "
+                    + "Server side applies the click and broadcasts menu changes; client side predicts it locally "
+                    + "(call it before forwarding the intent over Network, like vanilla does). Returns false when "
+                    + "the player/menu is missing, the slot is out of range, or the click type is unknown.",
+        params = {"slotIndex: integer (0-based)", "button: integer", "clickType: string"},
+        returnType = LuaDocFragments.Types.BOOLEAN
+    )
+    default boolean clickContainerSlot(int slotIndex, int button, @NotNull String clickType) { return false; }
 
     @LuaDoc(description = "Returns true when this player is a fake/simulated player (via Architectury PlayerHooks).", returnType = "boolean")
     default boolean isFake() { return false; }

@@ -2,25 +2,29 @@ package com.luatweaker.common.dimension;
 
 import com.luatweaker.api.log.LogStage;
 import com.luatweaker.api.log.LuaTweakerLog;
+import com.luatweaker.common.CommonServerHolder;
+import com.luatweaker.common.interaction.EntitySpawner;
+import com.luatweaker.common.spawn.SpawnRuleEvaluator;
+import com.luatweaker.core.service.LuaServiceRegistry;
 import com.luatweaker.dimension.DensityField;
 import com.luatweaker.dimension.DimensionConfig;
-import com.luatweaker.dimension.DimensionServiceImpl;
 import com.luatweaker.dimension.DimensionServiceImpl.TerrainMode;
+import com.luatweaker.dimension.DimensionServiceImpl;
 import com.luatweaker.dimension.TerrainColumn;
-import com.luatweaker.common.spawn.SpawnRuleEvaluator;
 import com.luatweaker.dimension.TerrainSampler;
 import com.luatweaker.dimension.TerrainSpec;
+import com.luatweaker.spawn.SpawnRuleServiceImpl;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.HolderLookup;
-import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.core.Holder;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.WorldGenRegion;
 import net.minecraft.util.random.WeightedRandomList;
@@ -28,10 +32,11 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.level.ChunkPos;
-import net.minecraft.world.level.LevelHeightAccessor;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LevelHeightAccessor;
 import net.minecraft.world.level.NoiseColumn;
 import net.minecraft.world.level.StructureManager;
+import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.BiomeManager;
 import net.minecraft.world.level.biome.BiomeSource;
@@ -52,6 +57,8 @@ import org.jetbrains.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
 import java.util.Random;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
@@ -301,8 +308,8 @@ public class LuaChunkGenerator extends ChunkGenerator {
 
     private void spawnOriginalEntry(WorldGenRegion region, DimensionConfig config,
                                     DimensionConfig.SpawnEntry entry, ChunkPos center, Random random) {
-        java.util.Optional<EntityType<?>> type =
-                com.luatweaker.common.interaction.EntitySpawner.resolveEntityType(entry.entity());
+        Optional<EntityType<?>> type =
+                EntitySpawner.resolveEntityType(entry.entity());
         if (type.isEmpty()) {
             LuaTweakerLog.get().error(LogStage.SYSTEM,
                     "spawnEntities for dimension '" + dimensionId + "' references unknown entity '"
@@ -359,7 +366,7 @@ public class LuaChunkGenerator extends ChunkGenerator {
             Holder<Biome> biome, MobCategory category, BlockPos pos,
             List<SpawnRuleEvaluator.Resolved> rules) {
         ServerLevel level = currentLevel();
-        com.luatweaker.spawn.SpawnRuleServiceImpl spawnService = currentSpawnRules();
+        SpawnRuleServiceImpl spawnService = currentSpawnRules();
         if (level == null || spawnService == null) {
             return WeightedRandomList.create();
         }
@@ -383,8 +390,8 @@ public class LuaChunkGenerator extends ChunkGenerator {
         }
         List<MobSpawnSettings.SpawnerData> spawners = new ArrayList<>();
         for (DimensionConfig.SpawnEntry entry : config.spawnEntities()) {
-            java.util.Optional<EntityType<?>> type =
-                    com.luatweaker.common.interaction.EntitySpawner.resolveEntityType(entry.entity());
+            Optional<EntityType<?>> type =
+                    EntitySpawner.resolveEntityType(entry.entity());
             if (type.isEmpty() || type.get().getCategory() != category) { continue; }
             spawners.add(new MobSpawnSettings.SpawnerData(type.get(), entry.weight(),
                     entry.minGroup(), entry.maxGroup()));
@@ -395,7 +402,7 @@ public class LuaChunkGenerator extends ChunkGenerator {
     /** Resolved declarative spawn rules, rebuilt only when the spawn service version changes. */
     @NotNull
     private List<SpawnRuleEvaluator.Resolved> spawnRules() {
-        com.luatweaker.spawn.SpawnRuleServiceImpl spawnService = currentSpawnRules();
+        SpawnRuleServiceImpl spawnService = currentSpawnRules();
         if (spawnService == null) { return List.of(); }
         long version = spawnService.getRulesVersion();
         if (version != cachedSpawnRulesVersion.get()) {
@@ -406,16 +413,16 @@ public class LuaChunkGenerator extends ChunkGenerator {
     }
 
     @Nullable
-    private static com.luatweaker.spawn.SpawnRuleServiceImpl currentSpawnRules() {
-        Object service = com.luatweaker.core.service.LuaServiceRegistry.get("SpawnRuleServiceImpl");
-        return service instanceof com.luatweaker.spawn.SpawnRuleServiceImpl spawn ? spawn : null;
+    private static SpawnRuleServiceImpl currentSpawnRules() {
+        Object service = LuaServiceRegistry.get("SpawnRuleServiceImpl");
+        return service instanceof SpawnRuleServiceImpl spawn ? spawn : null;
     }
 
     /** The ServerLevel of this dimension, or null before the server exists. */
     @Nullable
     private ServerLevel currentLevel() {
-        net.minecraft.server.MinecraftServer server =
-                com.luatweaker.common.CommonServerHolder.get();
+        MinecraftServer server =
+                CommonServerHolder.get();
         return server != null ? server.getLevel(dimensionKey) : null;
     }
 
@@ -542,7 +549,7 @@ public class LuaChunkGenerator extends ChunkGenerator {
     ChunkColumnData columnDataForChunk(DimensionServiceImpl service, DimensionConfig config,
                                        int chunkX, int chunkZ) {
         long version = service.getGenerationVersion();
-        if (!java.util.Objects.equals(service, cachedService.get()) || version != cachedGenerationVersion.get()) {
+        if (!Objects.equals(service, cachedService.get()) || version != cachedGenerationVersion.get()) {
             columnCache.clear();
             cachedService.set(service);
             cachedGenerationVersion.set(version);
@@ -726,7 +733,7 @@ public class LuaChunkGenerator extends ChunkGenerator {
     }
 
     private DimensionServiceImpl currentService() {
-        Object service = com.luatweaker.core.service.LuaServiceRegistry.get("DimensionServiceImpl");
+        Object service = LuaServiceRegistry.get("DimensionServiceImpl");
         return service instanceof DimensionServiceImpl dim ? dim : null;
     }
 

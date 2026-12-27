@@ -338,7 +338,7 @@ Machine blocks can define container layouts with slots, FE/fluid bars, interacti
 |---|---|---|
 | `:Container(rows, cols, dropMode)` | `rows: int, cols: int, dropMode: "spill"|"packed"|"none"` | Turns block into a container |
 | `:SlotPosition(slot, x, y)` | `slot: int, x: int, y: int` | Positions a slot on the screen |
-| `:ManualSlots()` | — | Skips the automatic grid: only slots with an explicit `:SlotPosition` join the menu (machine GUIs with a few hand-placed slots); storage and panel size stay unchanged |
+| `:ManualSlots()` | - | Skips the automatic grid: only slots with an explicit `:SlotPosition` join the menu (machine GUIs with a few hand-placed slots); storage and panel size stay unchanged |
 | `:GuiBar(id, x, y, w, h, source, color[, anchor])` | `anchor: "topleft"|"top"|"topright"|"left"|"center"|"right"|"bottomleft"|"bottom"|"bottomright" (default "topleft")` | Adds a fill bar widget (x/y become offsets from the anchor) |
 | `:Button(id, x, y, w, h, text[, anchor])` | `anchor: same set (default "topleft")` | Adds a clickable button (x/y become offsets from the anchor) |
 | `:Label(x, y, text[, color, align, scale, shadow])` | `align: "left"|"center"|"right" (default "left")`, `scale: 0.5..3.0 (default 1.0)`, `shadow: boolean`; `\n` = multi-line, `{Key}` = synced value placeholder | Adds a text label |

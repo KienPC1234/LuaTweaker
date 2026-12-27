@@ -3,6 +3,9 @@ package com.luatweaker.core.serverpacks;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
+import java.nio.charset.StandardCharsets;
+import java.util.Locale;
+
 import static org.junit.jupiter.api.Assertions.*;
 
 /** Validation of server-advertised bundles: fail-closed on any problem. */
@@ -72,7 +75,7 @@ class ServerBundleInfoTest {
         @Test
         void uppercaseShaIsNormalized() {
             ServerBundleInfo bundle = ServerBundleValidation.create(
-                    spec(URL, SHA.toUpperCase(java.util.Locale.ROOT)));
+                    spec(URL, SHA.toUpperCase(Locale.ROOT)));
 
             assertEquals(SHA, bundle.sha256(),
                     "an uppercase digest must be accepted and normalized to lowercase");
@@ -99,7 +102,7 @@ class ServerBundleInfoTest {
     }
 
     private static boolean digestMatches(String text) {
-        return valid().verifySha256(text.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        return valid().verifySha256(text.getBytes(StandardCharsets.UTF_8));
     }
 
     @Nested

@@ -9,8 +9,11 @@ import com.luatweaker.api.vm.ILuaValue;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
@@ -63,7 +66,7 @@ public class SpawnRuleServiceImpl implements ISpawnRuleService {
         SpawnRuleParser.validateDimensionId(DIMENSION_ID_FIELD, dimensionId);
         SpawnRule parsed = SpawnRuleParser.parse(dimensionId, rule);
         rulesByDimension.compute(dimensionId, (key, existing) -> {
-            List<SpawnRule> merged = new java.util.ArrayList<>(existing == null ? List.of() : existing);
+            List<SpawnRule> merged = new ArrayList<>(existing == null ? List.of() : existing);
             merged.add(parsed);
             return List.copyOf(merged);
         });
@@ -106,8 +109,8 @@ public class SpawnRuleServiceImpl implements ISpawnRuleService {
 
     /** Dimensions that currently have at least one declarative rule. */
     @NotNull
-    public java.util.Set<String> getRuleDimensions() {
-        return java.util.Collections.unmodifiableSet(rulesByDimension.keySet());
+    public Set<String> getRuleDimensions() {
+        return Collections.unmodifiableSet(rulesByDimension.keySet());
     }
 
     /**
@@ -139,8 +142,8 @@ public class SpawnRuleServiceImpl implements ISpawnRuleService {
 
     @Override
     @NotNull
-    public java.util.Set<String> getRegisteredDimensions() {
-        return java.util.Collections.unmodifiableSet(handlersByDimension.keySet());
+    public Set<String> getRegisteredDimensions() {
+        return Collections.unmodifiableSet(handlersByDimension.keySet());
     }
 
     // -------------------------------------------------------------------------

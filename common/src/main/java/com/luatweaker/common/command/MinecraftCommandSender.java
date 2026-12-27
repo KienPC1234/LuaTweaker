@@ -2,7 +2,9 @@ package com.luatweaker.common.command;
 
 import com.luatweaker.api.command.ICommandSender;
 import com.luatweaker.api.entity.IPlayer;
+import com.luatweaker.common.entity.MinecraftPlayerWrapper;
 import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
@@ -55,7 +57,7 @@ public class MinecraftCommandSender implements ICommandSender {
     @Override
     public @Nullable IPlayer getPlayer() {
         if (source.getEntity() instanceof ServerPlayer serverPlayer) {
-            return new com.luatweaker.common.entity.MinecraftPlayerWrapper(serverPlayer);
+            return new MinecraftPlayerWrapper(serverPlayer);
         }
         return null;
     }
@@ -70,7 +72,7 @@ public class MinecraftCommandSender implements ICommandSender {
         if (!(source.getEntity() instanceof Player player)) { return ""; }
         ItemStack held = player.getMainHandItem();
         if (held.isEmpty() || held.getItem() == Items.AIR) { return ""; }
-        return net.minecraft.core.registries.BuiltInRegistries.ITEM
+        return BuiltInRegistries.ITEM
                 .getKey(held.getItem())
                 .toString();
     }

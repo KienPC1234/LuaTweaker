@@ -6,19 +6,17 @@ import com.luatweaker.api.log.LogStage;
 import com.luatweaker.api.log.LuaTweakerLog;
 import com.luatweaker.common.container.CustomContainerBlock;
 import com.luatweaker.common.container.CustomContainerBlockEntity;
-import com.luatweaker.common.container.CustomContainerMenu;
 import com.luatweaker.common.container.CustomContainerRegistry;
-import com.luatweaker.common.container.CustomContainerScreen;
-import com.luatweaker.common.container.ContainerSpec;
+import com.luatweaker.common.content.ContentRendererRegistrar;
 import com.luatweaker.common.util.CallbackFirewall;
+import dev.architectury.platform.Platform;
 import dev.architectury.registry.registries.Registrar;
 import dev.architectury.registry.registries.RegistrarManager;
 import dev.architectury.registry.registries.RegistrySupplier;
+import dev.architectury.utils.Env;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.SimpleContainer;
-import net.minecraft.world.flag.FeatureFlags;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
@@ -153,8 +151,8 @@ public final class BlockRegistrar {
             CustomContainerRegistry.CONTAINER_BE_TYPES.put(id, type);
             CustomContainerRegistry.BLOCKS.put(id, containerBlock);
             CustomContainerRegistry.BLOCK_BY_TYPE.put(type, containerBlock);
-            if (dev.architectury.platform.Platform.getEnvironment() == dev.architectury.utils.Env.CLIENT) {
-                com.luatweaker.common.content.ContentRendererRegistrar.registerBlockRenderer(builder, type);
+            if (Platform.getEnvironment() == Env.CLIENT) {
+                ContentRendererRegistrar.registerBlockRenderer(builder, type);
             }
             return type;
         });
@@ -166,43 +164,8 @@ public final class BlockRegistrar {
             if (!builder.isContainer() && !builder.isConnectionState()) {
                 continue;
             }
-            registerContainerMenu(registrar, builder);
+            ContainerMenuRegistrar.registerContainerMenu(registrar, locationParser.apply(builder.getId()), builder);
         }
-    }
-
-    private void registerContainerMenu(Registrar<MenuType<?>> registrar, IBlockBuilder builder) {
-        ResourceLocation id = locationParser.apply(builder.getId());
-        var spec = ContainerSpec.from(builder);
-        int slotCount = spec.rows() * spec.cols();
-        var ref = new MenuType[1];
-        ref[0] = new MenuType<>(
-                (containerId, inventory) -> new CustomContainerMenu(
-                        ref[0], containerId, inventory,
-                        new SimpleContainer(slotCount), spec.rows(), spec.cols(),
-                        spec.slotPositions(), spec.lockedSlots(), spec.manualSlots()),
-                FeatureFlags.DEFAULT_FLAGS);
-        var menuType = ref[0];
-        CustomContainerRegistry.CONTAINER_MENUS.put(id, menuType);
-        putIfPresent(CustomContainerRegistry.CONTAINER_TEXTURES,
-                menuType, builder.getContainerTexture());
-        putIfPresent(CustomContainerRegistry.CONTAINER_SLOT_TEXTURES,
-                menuType, builder.getSlotTexture());
-        if (!builder.getGuiBars().isEmpty()) {
-            CustomContainerRegistry.CONTAINER_BARS.put(
-                    menuType, builder.getGuiBars());
-        }
-        if (!builder.getButtons().isEmpty()) {
-            CustomContainerRegistry.CONTAINER_BUTTONS.put(
-                    menuType, builder.getButtons());
-        }
-        if (!builder.getLabels().isEmpty()) {
-            CustomContainerRegistry.CONTAINER_LABELS.put(
-                    menuType, builder.getLabels());
-        }
-        if (dev.architectury.platform.Platform.getEnvironment() == dev.architectury.utils.Env.CLIENT) {
-            dev.architectury.registry.menu.MenuRegistry.registerScreenFactory(menuType, CustomContainerScreen::new);
-        }
-        registrar.register(id, () -> menuType);
     }
 
     private static <K, V> void putIfPresent(Map<K, V> target, K key, V value) {

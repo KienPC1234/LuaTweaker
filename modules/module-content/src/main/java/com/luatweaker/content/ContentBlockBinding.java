@@ -7,6 +7,8 @@ import com.luatweaker.api.vm.ILuaTable;
 import com.luatweaker.api.vm.ILuaValue;
 import com.luatweaker.core.bind.LuaBinder;
 
+import java.util.List;
+
 /** Binds the Lua block-builder table (startup:createBlock family and NewBlock). */
 final class ContentBlockBinding {
 
@@ -254,7 +256,7 @@ final class ContentBlockBinding {
                 builder.tag(tagId);
                 if (datapackService != null) {
                     String fullId = builder.getId().contains(":") ? builder.getId() : "luatweaker:" + builder.getId();
-                    datapackService.addTag(ContentBindingSupport.TAG_TYPE_BLOCK, tagId, java.util.List.of(fullId));
+                    datapackService.addTag(ContentBindingSupport.TAG_TYPE_BLOCK, tagId, List.of(fullId));
                 }
             }
             return table;

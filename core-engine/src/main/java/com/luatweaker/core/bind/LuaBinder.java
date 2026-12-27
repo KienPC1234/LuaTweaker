@@ -5,6 +5,8 @@ import com.luatweaker.api.vm.ILuaFunction;
 import com.luatweaker.api.vm.ILuaTable;
 import com.luatweaker.api.vm.ILuaValue;
 import com.luatweaker.core.bind.LuaBindPlan.BoundMethod;
+import com.luatweaker.core.stub.StubCatalog;
+import com.luatweaker.core.vm.NativeModuleResolver;
 import org.jetbrains.annotations.Nullable;
 
 import java.lang.reflect.InvocationTargetException;
@@ -43,8 +45,8 @@ public final class LuaBinder {
             engine.registerService(alias, table);
             engine.getGlobalEnvironment().rawset(alias, table);
         }
-        com.luatweaker.core.stub.StubCatalog.register(name, api);
-        com.luatweaker.core.vm.NativeModuleResolver.registerModule(name, aliases);
+        StubCatalog.register(name, api);
+        NativeModuleResolver.registerModule(name, aliases);
         return table;
     }
 

@@ -9,6 +9,7 @@ import com.google.gson.JsonParser;
 import com.luatweaker.api.log.LogStage;
 import com.luatweaker.api.log.LuaTweakerLog;
 import com.luatweaker.core.vm.LuaEngineLimits;
+import dev.architectury.platform.Platform;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.BufferedReader;
@@ -23,7 +24,7 @@ import java.util.concurrent.locks.ReentrantLock;
 
 public final class LuaTweakerConfig {
 
-    private static final String CONFIG_FILE_PATH = "config/luatweaker.json";
+    private static final String CONFIG_FILE_PATH = "luatweaker.json";
     private static final ReentrantLock LOCK = new ReentrantLock();
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 
@@ -63,7 +64,7 @@ public final class LuaTweakerConfig {
 
     private static Path resolveConfigPath() {
         try {
-            return dev.architectury.platform.Platform.getGameFolder().resolve(CONFIG_FILE_PATH);
+            return Platform.getConfigFolder().resolve(CONFIG_FILE_PATH);
         } catch (IllegalStateException | LinkageError | AssertionError e) {
             return Path.of("build/tmp/luatweaker-config/luatweaker.json");
         }

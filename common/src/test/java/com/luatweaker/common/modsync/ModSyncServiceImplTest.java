@@ -1,5 +1,8 @@
 package com.luatweaker.common.modsync;
 
+import com.luatweaker.core.serverpacks.ServerBundleInfo;
+import com.luatweaker.core.serverpacks.ServerBundleSpec;
+import com.luatweaker.core.serverpacks.ServerBundleValidation;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
@@ -45,10 +48,10 @@ class ModSyncServiceImplTest {
                 "the last verdict offer must be exposed, got: " + service.getBundleInfoJson());
     }
 
-    private static com.luatweaker.core.serverpacks.ServerBundleInfo bundle() {
-        com.luatweaker.core.serverpacks.ServerBundleInfo bundle =
-                com.luatweaker.core.serverpacks.ServerBundleValidation.create(
-                        new com.luatweaker.core.serverpacks.ServerBundleSpec(
+    private static ServerBundleInfo bundle() {
+        ServerBundleInfo bundle =
+                ServerBundleValidation.create(
+                        new ServerBundleSpec(
                                 URL, SHA, VERSION, "Aurora", "aurora.zip"));
         if (bundle == null) {
             throw new AssertionError("the fixture bundle must be valid");

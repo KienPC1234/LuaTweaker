@@ -4,7 +4,11 @@ import com.luatweaker.api.log.LogStage;
 import com.luatweaker.api.log.LuaTweakerLog;
 import com.luatweaker.api.vm.ILuaTable;
 import com.luatweaker.api.vm.ILuaValue;
+import com.luatweaker.common.CommonServerHolder;
+import com.luatweaker.common.interaction.EntitySpawner;
+import com.luatweaker.core.service.LuaServiceRegistry;
 import com.luatweaker.dimension.DimensionServiceImpl;
+import com.luatweaker.spawn.SpawnRuleServiceImpl;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
@@ -18,12 +22,14 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.MobSpawnType;
 import net.minecraft.world.entity.SpawnPlacements;
 import net.minecraft.world.phys.AABB;
-import com.luatweaker.common.CommonServerHolder;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * Full-control mob spawner for Lua dimensions.
@@ -65,15 +71,15 @@ public final class DimensionMobSpawner {
     public static void onServerTick() {
         tickCounter++;
         if (tickCounter % SPAWN_INTERVAL != 0) { return; }
-        com.luatweaker.spawn.SpawnRuleServiceImpl spawnRules = currentSpawnRules();
+        SpawnRuleServiceImpl spawnRules = currentSpawnRules();
         if (spawnRules == null) { return; }
         MinecraftServer server = CommonServerHolder.get();
         if (server == null) { return; }
 
-        Object serviceObj = com.luatweaker.core.service.LuaServiceRegistry.get("DimensionServiceImpl");
+        Object serviceObj = LuaServiceRegistry.get("DimensionServiceImpl");
         DimensionServiceImpl service = serviceObj instanceof DimensionServiceImpl s ? s : null;
 
-        java.util.Set<String> dimensionsToProcess = new java.util.LinkedHashSet<>(spawnRules.getRegisteredDimensions());
+        Set<String> dimensionsToProcess = new LinkedHashSet<>(spawnRules.getRegisteredDimensions());
         if (service != null) {
             dimensionsToProcess.addAll(service.getDimensionIds());
         }
@@ -87,18 +93,18 @@ public final class DimensionMobSpawner {
         }
     }
 
-    private static com.luatweaker.spawn.SpawnRuleServiceImpl currentSpawnRules() {
-        Object service = com.luatweaker.core.service.LuaServiceRegistry.get("SpawnRuleServiceImpl");
-        return service instanceof com.luatweaker.spawn.SpawnRuleServiceImpl rules ? rules : null;
+    private static SpawnRuleServiceImpl currentSpawnRules() {
+        Object service = LuaServiceRegistry.get("SpawnRuleServiceImpl");
+        return service instanceof SpawnRuleServiceImpl rules ? rules : null;
     }
 
     /** Handler-driven spawning: the Lua function receives (dimensionId, players) and returns spawn requests. */
     private static void spawnViaHandler(ServerLevel level, String dimensionId,
-                                        com.luatweaker.spawn.SpawnRuleServiceImpl spawnRules) {
+                                        SpawnRuleServiceImpl spawnRules) {
         List<ServerPlayer> players = level.getPlayers(player -> true);
         ILuaTable playersTable = spawnRules.getEngine().createTable();
         for (int i = 0; i < players.size(); i++) {
-            playersTable.rawset(i + 1, playerLuaTable(spawnRules, players.get(i)));
+            playersTable.rawset(i + 1, DimensionSpawnEvents.playerLuaTable(spawnRules, players.get(i)));
         }
         ILuaValue result = spawnRules.getEngine().callFunction(
                 spawnRules.getHandler(dimensionId),
@@ -121,15 +127,6 @@ public final class DimensionMobSpawner {
         }
     }
 
-    /** Wraps one player for the handler; extracted so no wrapper is allocated in the loop. */
-    private static ILuaTable playerLuaTable(com.luatweaker.spawn.SpawnRuleServiceImpl spawnRules,
-                                             ServerPlayer player) {
-        com.luatweaker.common.entity.MinecraftPlayerWrapper wrapper =
-                new com.luatweaker.common.entity.MinecraftPlayerWrapper(player);
-        return com.luatweaker.entities.EntitiesLuaBinding.createPlayerLuaTable(
-                spawnRules.getEngine(), wrapper);
-    }
-
     /** Parses one handler entry; null when it has no entity or no usable coordinates. */
     static @Nullable SpawnRequest parseRequest(@NotNull ILuaTable entry) {
         ILuaValue entityVal = entry.rawget("entity");
@@ -146,7 +143,7 @@ public final class DimensionMobSpawner {
 
     private static void spawnGroup(ServerLevel level, String dimensionId, SpawnRequest request) {
         Optional<EntityType<?>> resolved =
-                com.luatweaker.common.interaction.EntitySpawner.resolveEntityType(request.entity());
+                EntitySpawner.resolveEntityType(request.entity());
         if (resolved.isEmpty()) {
             LuaTweakerLog.get().warn(LogStage.SYSTEM,
                     "Spawn handler for '" + dimensionId + "' references unknown entity '"
@@ -192,7 +189,7 @@ public final class DimensionMobSpawner {
     public static boolean spawnEntity(@NotNull ServerLevel level, @NotNull String dimensionId,
                                       @NotNull String entityId, @NotNull BlockPos pos) {
         Optional<EntityType<?>> resolved =
-                com.luatweaker.common.interaction.EntitySpawner.resolveEntityType(entityId);
+                EntitySpawner.resolveEntityType(entityId);
         if (resolved.isEmpty()) {
             LuaTweakerLog.get().warn(LogStage.SYSTEM,
                     "Cannot spawn unknown entity '" + entityId + "' in '" + dimensionId + "'");
@@ -206,7 +203,7 @@ public final class DimensionMobSpawner {
     private static boolean spawnOne(ServerLevel level, String dimensionId, String entityId,
                                     EntityType<?> type, BlockPos pos, String reason) {
         if (!canSpawnAt(level, type, pos)) { return false; }
-        if (!fireSpawnAttempt(dimensionId, entityId, pos, reason)) { return false; }
+        if (!DimensionSpawnEvents.fireSpawnAttempt(dimensionId, entityId, pos, reason)) { return false; }
         Entity entity = type.create(level);
         if (entity == null) { return false; }
         entity.moveTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5,
@@ -215,7 +212,7 @@ public final class DimensionMobSpawner {
             mob.finalizeSpawn(level, level.getCurrentDifficultyAt(pos), MobSpawnType.COMMAND, null);
         }
         if (!level.addFreshEntity(entity)) { return false; }
-        fireSpawned(dimensionId, entityId, pos);
+        DimensionSpawnEvents.fireSpawned(dimensionId, entityId, pos);
         return true;
     }
 
@@ -244,7 +241,7 @@ public final class DimensionMobSpawner {
 
     private static int countNearby(ServerLevel level, EntityType<?> type, BlockPos pos) {
         AABB area = new AABB(pos).inflate(NEARBY_RADIUS, NEARBY_RADIUS / 2.0, NEARBY_RADIUS);
-        return level.getEntitiesOfClass(Entity.class, area, entity -> java.util.Objects.equals(entity.getType(), type)).size();
+        return level.getEntitiesOfClass(Entity.class, area, entity -> Objects.equals(entity.getType(), type)).size();
     }
 
     /**
@@ -268,32 +265,5 @@ public final class DimensionMobSpawner {
         if (!Double.isFinite(raw)) { return fallback; }
         int parsed = (int) Math.floor(raw);
         return Math.clamp(parsed, min, max);
-    }
-
-    /** Fires the cancellable "MobSpawnAttempt" event; false = cancelled. */
-    private static boolean fireSpawnAttempt(String dimensionId, String entityId, BlockPos pos, String reason) {
-        Object events = com.luatweaker.core.service.LuaServiceRegistry.get("Events");
-        if (!(events instanceof com.luatweaker.api.event.IEventService eventService)) { return true; }
-        ILuaTable payload = eventService.getEngine().createTable();
-        payload.rawset("dimensionId", dimensionId);
-        payload.rawset("entityId", entityId);
-        payload.rawset("x", pos.getX());
-        payload.rawset("y", pos.getY());
-        payload.rawset("z", pos.getZ());
-        payload.rawset("reason", reason);
-        return eventService.fireCancellable("MobSpawnAttempt", payload);
-    }
-
-    /** Fires the "MobSpawned" event after a successful spawn. */
-    private static void fireSpawned(String dimensionId, String entityId, BlockPos pos) {
-        Object events = com.luatweaker.core.service.LuaServiceRegistry.get("Events");
-        if (!(events instanceof com.luatweaker.api.event.IEventService eventService)) { return; }
-        ILuaTable payload = eventService.getEngine().createTable();
-        payload.rawset("dimensionId", dimensionId);
-        payload.rawset("entityId", entityId);
-        payload.rawset("x", pos.getX());
-        payload.rawset("y", pos.getY());
-        payload.rawset("z", pos.getZ());
-        eventService.fireEvent("MobSpawned", payload);
     }
 }

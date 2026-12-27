@@ -1,10 +1,15 @@
 package com.luatweaker.api.entity;
 
+import com.luatweaker.api.annotation.LuaDefault;
 import com.luatweaker.api.annotation.LuaDoc;
 import com.luatweaker.api.doc.LuaDocFragments;
-import com.luatweaker.api.annotation.LuaDefault;
+import com.luatweaker.api.pal.Platform;
+import com.luatweaker.api.spatial.RaycastResult;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+
+import java.util.List;
+import java.util.Map;
 
 @LuaDoc(description = "Represents a generic Minecraft entity wrapper for manipulating health, effects, position, damage, and sounds.")
 public interface IEntity {
@@ -50,7 +55,7 @@ public interface IEntity {
         params = {"slot: string"},
         returnType = "table | nil"
     )
-    default @Nullable java.util.Map<String, Object> getEquipmentData(String slot) { return null; }
+    default @Nullable Map<String, Object> getEquipmentData(String slot) { return null; }
 
     /**
      * Look direction components, matching Minecraft's {@code Entity#getLookAngle()}:
@@ -72,8 +77,8 @@ public interface IEntity {
     }
 
     @LuaDoc(description = "Raycasts from eye position forward along look vector.", params = {"[maxDistance: number]", "[ignoreLiquids: boolean]"}, returnType = LuaDocFragments.Types.TABLE)
-    default com.luatweaker.api.spatial.RaycastResult raycast(@LuaDefault("64.0") double maxDistance, @LuaDefault("true") boolean ignoreLiquids) {
-        return com.luatweaker.api.spatial.RaycastResult.miss(getX(), getY(), getZ());
+    default RaycastResult raycast(@LuaDefault("64.0") double maxDistance, @LuaDefault("true") boolean ignoreLiquids) {
+        return RaycastResult.miss(getX(), getY(), getZ());
     }
 
     @LuaDoc(description = "Deals generic damage to the entity.", params = {LuaDocFragments.Content.AMOUNT_NUMBER})
@@ -88,7 +93,7 @@ public interface IEntity {
     default boolean triggerAnimation(String animName, @LuaDefault("controller") String controllerName,
             @LuaDefault("1.0") double speed, @LuaDefault("false") boolean loop,
             @LuaDefault("-1.0") double transitionTicks) {
-        return com.luatweaker.api.pal.Platform.getInteraction()
+        return Platform.getInteraction()
                 .triggerGeoAnimation(this, controllerName, animName, speed, loop, transitionTicks);
     }
 
@@ -190,7 +195,7 @@ public interface IEntity {
     default boolean removeCustomData(@NotNull String key) { return false; }
 
     @LuaDoc(description = "Returns a sorted list of all keys in the entity's persistent data.", returnType = "table")
-    default @NotNull java.util.List<String> getCustomDataKeys() { return java.util.List.of(); }
+    default @NotNull List<String> getCustomDataKeys() { return List.of(); }
 
     @LuaDoc(description = "Removes all keys from the entity's persistent data and returns how many were removed.", returnType = LuaDocFragments.Types.INTEGER)
     default int clearCustomData() { return 0; }
@@ -248,8 +253,8 @@ public interface IEntity {
         params = {LuaDocFragments.Content.ATTRIBUTE_ID},
         returnType = "table"
     )
-    default @NotNull java.util.List<java.util.Map<String, Object>> getAttributeModifiers(String attributeId) {
-        return java.util.List.of();
+    default @NotNull List<Map<String, Object>> getAttributeModifiers(String attributeId) {
+        return List.of();
     }
 
     @LuaDoc(
@@ -383,7 +388,7 @@ public interface IEntity {
                     + "LastHurtByMobAt, LastHurtMobAt, LastDamageType; players also get GameMode and Ping.",
         returnType = LuaDocFragments.Types.TABLE
     )
-    default java.util.Map<String, Object> getMovementData() { return java.util.Map.of(); }
+    default Map<String, Object> getMovementData() { return Map.of(); }
 
     @LuaDoc(description = "Teleports the entity to coordinates.", params = {"x: number", "y: number", "z: number"})
     default void teleport(double x, double y, double z) {}
@@ -543,7 +548,7 @@ public interface IEntity {
         returnType = LuaDocFragments.Types.BOOLEAN
     )
     default boolean stopAnimation(@NotNull String animName, @LuaDefault("controller") String controllerName) {
-        return com.luatweaker.api.pal.Platform.getInteraction().stopGeoAnimation(this, controllerName, animName);
+        return Platform.getInteraction().stopGeoAnimation(this, controllerName, animName);
     }
 
     @LuaDoc(description = "Returns whether the entity has gravity disabled.", returnType = LuaDocFragments.Types.BOOLEAN)
@@ -612,7 +617,7 @@ public interface IEntity {
     default @Nullable IEntity getVehicle() { return null; }
 
     @LuaDoc(description = "Returns list of passenger entities.", returnType = LuaDocFragments.Types.TABLE)
-    default @NotNull java.util.List<IEntity> getPassengers() { return java.util.List.of(); }
+    default @NotNull List<IEntity> getPassengers() { return List.of(); }
 
     @LuaDoc(description = "Checks whether entity is currently riding a vehicle.", returnType = LuaDocFragments.Types.BOOLEAN)
     default boolean isPassenger() { return false; }

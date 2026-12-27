@@ -2,6 +2,7 @@ package com.luatweaker.core.mod;
 
 import org.jetbrains.annotations.NotNull;
 
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -41,7 +42,7 @@ final class ModDirLister {
                 names.add(child.getFileName().toString());
                 errors.checkEntryCap(names.size(), op, rel);
             });
-        } catch (java.io.IOException e) {
+        } catch (IOException e) {
             throw errors.fail(op, rel, e);
         }
         names.sort(String.CASE_INSENSITIVE_ORDER);
@@ -52,7 +53,7 @@ final class ModDirLister {
             @NotNull String op, @NotNull ModFileErrors errors) {
         try (ZipFile zip = new ZipFile(zipPath.toFile())) {
             return collectZipChildren(zip, rel, op, errors);
-        } catch (java.io.IOException e) {
+        } catch (IOException e) {
             throw errors.fail(op, rel, e);
         }
     }

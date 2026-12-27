@@ -1,5 +1,6 @@
 package com.luatweaker.api.event;
 
+import com.luatweaker.api.vm.ILuaEngine;
 import com.luatweaker.api.vm.ILuaTable;
 import org.jetbrains.annotations.NotNull;
 
@@ -17,5 +18,5 @@ public interface IEventService {
 
     /** Engine that owns this service (used to build payload tables before posting). */
     @NotNull
-    com.luatweaker.api.vm.ILuaEngine getEngine();
+    ILuaEngine getEngine();
 }

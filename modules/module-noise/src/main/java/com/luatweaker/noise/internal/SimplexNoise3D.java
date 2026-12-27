@@ -1,5 +1,8 @@
 package com.luatweaker.noise.internal;
 
+import java.util.Random;
+
+
 /**
  * Deterministic 3D simplex noise (Stefan Gustavson's public-domain reference
  * algorithm: skew factor 1/3, 12-gradient table, permutation shuffle).
@@ -29,7 +32,7 @@ public final class SimplexNoise3D {
         for (int i = 0; i < PERMUTATION_SIZE; i++) {
             base[i] = i;
         }
-        java.util.Random random = new java.util.Random(seed);
+        Random random = new Random(seed);
         for (int i = PERMUTATION_SIZE - 1; i > 0; i--) {
             int j = random.nextInt(i + 1);
             int swap = base[i];

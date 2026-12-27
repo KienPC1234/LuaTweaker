@@ -1,5 +1,6 @@
 package com.luatweaker.common.event;
 
+import com.luatweaker.api.vm.ILuaValue;
 import com.luatweaker.common.event.payload.PayloadTables;
 
 import com.luatweaker.api.vm.ILuaEngine;
@@ -43,7 +44,7 @@ class PayloadTablesTest {
                         "the PascalCase alias must exist"));
     }
 
-    private static boolean isAbsent(com.luatweaker.api.vm.ILuaValue value) {
+    private static boolean isAbsent(ILuaValue value) {
         return value == null || value.isNil();
     }
 }

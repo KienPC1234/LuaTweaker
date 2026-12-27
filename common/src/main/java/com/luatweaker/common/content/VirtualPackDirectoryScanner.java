@@ -1,6 +1,7 @@
 package com.luatweaker.common.content;
 
 import com.luatweaker.api.content.IDatapackService;
+import net.minecraft.ResourceLocationException;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.PackType;
 import net.minecraft.server.packs.resources.IoSupplier;
@@ -98,7 +99,7 @@ final class VirtualPackDirectoryScanner {
     static ResourceLocation safeResourceLocation(String namespace, String path) {
         try {
             return ResourceLocation.fromNamespaceAndPath(namespace, path);
-        } catch (net.minecraft.ResourceLocationException e) {
+        } catch (ResourceLocationException e) {
             return null;
         }
     }

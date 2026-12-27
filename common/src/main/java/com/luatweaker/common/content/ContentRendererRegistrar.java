@@ -9,6 +9,8 @@ import com.luatweaker.common.LuaTweakerCommon;
 import com.luatweaker.common.client.LuaBlockEntityRenderer;
 import com.luatweaker.common.client.LuaMobRenderers;
 import com.luatweaker.common.container.CustomContainerRegistry;
+import com.luatweaker.common.integration.geckolib.LuaGeoBlockRenderer;
+import com.luatweaker.common.integration.geckolib.LuaGeoEntityRenderer;
 import com.luatweaker.common.util.CallbackFirewall;
 import dev.architectury.registry.client.level.entity.EntityRendererRegistry;
 import dev.architectury.registry.client.rendering.BlockEntityRendererRegistry;
@@ -18,6 +20,9 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
 
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Supplier;
 
 /** Client renderer registration for Lua entities and block entities. */
 public final class ContentRendererRegistrar {
@@ -37,7 +42,7 @@ public final class ContentRendererRegistrar {
 
     @SuppressWarnings({UNCHECKED, RAWTYPES})
     public static void register(IContentService contentService,
-                                Map<ResourceLocation, java.util.function.Supplier<EntityType<?>>> createdEntitySuppliers) {
+                                Map<ResourceLocation, Supplier<EntityType<?>>> createdEntitySuppliers) {
         LuaMobRenderers.registerLayerDefinitions();
         for (IEntityBuilder builder : contentService.getRegisteredEntities()) {
             CallbackFirewall.run(() -> registerEntityRenderer(builder, createdEntitySuppliers), LogStage.SYSTEM,
@@ -48,19 +53,19 @@ public final class ContentRendererRegistrar {
 
     @SuppressWarnings({UNCHECKED, RAWTYPES})
     private static void registerEntityRenderer(IEntityBuilder builder,
-                                               Map<ResourceLocation, java.util.function.Supplier<EntityType<?>>> createdEntitySuppliers) {
+                                               Map<ResourceLocation, Supplier<EntityType<?>>> createdEntitySuppliers) {
         ResourceLocation id = LuaTweakerCommon.parseLocation(builder.getId());
         if (id == null) {
             return;
         }
-        java.util.function.Supplier<EntityType<?>> typeSupplier = createdEntitySuppliers.get(id);
+        Supplier<EntityType<?>> typeSupplier = createdEntitySuppliers.get(id);
         if (typeSupplier == null) {
             return;
         }
         if (builder.getGeoModel() != null) {
             var geoSpec = builder.getGeoModel();
-            EntityRendererRegistry.register((java.util.function.Supplier) typeSupplier,
-                    ctx -> new com.luatweaker.common.integration.geckolib.LuaGeoEntityRenderer(ctx, geoSpec));
+            EntityRendererRegistry.register((Supplier) typeSupplier,
+                    ctx -> new LuaGeoEntityRenderer(ctx, geoSpec));
             LuaTweakerLog.get().info(LogStage.SYSTEM, "Registered GeckoLib EntityRenderer for: " + id);
             return;
         }
@@ -74,24 +79,24 @@ public final class ContentRendererRegistrar {
 
     @SuppressWarnings({UNCHECKED, RAWTYPES})
     private static void registerParentRenderer(IEntityBuilder builder, ResourceLocation id,
-                                               java.util.function.Supplier<EntityType<?>> typeSupplier) {
+                                               Supplier<EntityType<?>> typeSupplier) {
         ResourceLocation texture = builder.getTexture() != null
                 ? ResourceLocation.tryParse(builder.getTexture())
                 : ResourceLocation.fromNamespaceAndPath(ResourceLocation.DEFAULT_NAMESPACE, FALLBACK_ENTITY_TEXTURE);
         ClientMobParentRegistry.RendererFactory factory = ClientMobParentRegistry.getFactory(builder.getParentMob());
-        EntityRendererRegistry.register((java.util.function.Supplier) typeSupplier, ctx -> factory.create(ctx, texture));
+        EntityRendererRegistry.register((Supplier) typeSupplier, ctx -> factory.create(ctx, texture));
         LuaTweakerLog.get().info(LogStage.SYSTEM, "Registered Custom EntityRenderer for: " + id);
     }
 
     @SuppressWarnings({UNCHECKED, RAWTYPES})
     private static void registerGeneric(IEntityBuilder builder, ResourceLocation id,
-                                        java.util.function.Supplier<EntityType<?>> typeSupplier, String rig) {
+                                        Supplier<EntityType<?>> typeSupplier, String rig) {
         ResourceLocation texture = builder.getTexture() != null && !builder.getTexture().isBlank()
                 ? ResourceLocation.tryParse(builder.getTexture())
                 : fallbackTexture(builder, rig);
         float shadow = Math.max(MIN_SHADOW, Math.min(MAX_SHADOW, builder.getWidth() * SHADOW_PER_BLOCK_WIDTH));
         double renderScale = builder.getRenderScale();
-        java.util.function.Supplier customTypeSupplier = typeSupplier;
+        Supplier customTypeSupplier = typeSupplier;
         if (RIG_QUADRUPED.equals(rig)) {
             EntityRendererRegistry.register(customTypeSupplier,
                     ctx -> LuaMobRenderers.createQuadruped(ctx, texture, shadow, renderScale));
@@ -110,7 +115,7 @@ public final class ContentRendererRegistrar {
         return ResourceLocation.fromNamespaceAndPath(ResourceLocation.DEFAULT_NAMESPACE, FALLBACK_ENTITY_TEXTURE);
     }
 
-    private static final java.util.Set<ResourceLocation> REGISTERED_BLOCK_RENDERERS = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    private static final Set<ResourceLocation> REGISTERED_BLOCK_RENDERERS = ConcurrentHashMap.newKeySet();
 
     @SuppressWarnings({UNCHECKED, RAWTYPES})
     public static void registerBlockRenderer(IBlockBuilder builder, BlockEntityType<?> type) {
@@ -121,7 +126,7 @@ public final class ContentRendererRegistrar {
         BlockEntityType rawType = type;
         if (builder.getGeoModel() != null) {
             var geoSpec = builder.getGeoModel();
-            BlockEntityRendererRegistry.register(rawType, ctx -> new com.luatweaker.common.integration.geckolib.LuaGeoBlockRenderer(geoSpec));
+            BlockEntityRendererRegistry.register(rawType, ctx -> new LuaGeoBlockRenderer(geoSpec));
             LuaTweakerLog.get().info(LogStage.SYSTEM, "Registered GeckoLib BlockEntityRenderer for: " + id);
         } else if (builder.getRenderHandler() != null) {
             BlockEntityRendererRegistry.register(rawType, ctx -> new LuaBlockEntityRenderer(rawType, ctx));

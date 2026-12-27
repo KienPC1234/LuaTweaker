@@ -2,6 +2,9 @@ package com.luatweaker.api.content;
 
 import com.luatweaker.api.annotation.LuaDoc;
 import com.luatweaker.api.doc.LuaDocFragments;
+import com.luatweaker.api.entity.IPlayer;
+
+import java.util.function.Consumer;
 
 @LuaDoc(description = "Builder interface for defining custom Fluid properties.")
 public interface IFluidBuilder {
@@ -45,7 +48,7 @@ public interface IFluidBuilder {
     IFluidBuilder rarity(String rarity);
 
     @LuaDoc(description = "Sets handler when an entity/player touches or enters the fluid.", params = {"handler: function(player)"}, returnType = LuaDocFragments.Builder.I_FLUID_BUILDER)
-    IFluidBuilder onTouch(java.util.function.Consumer<com.luatweaker.api.entity.IPlayer> handler);
+    IFluidBuilder onTouch(Consumer<IPlayer> handler);
 
     @LuaDoc(description = "Sets the target creative mode tab for this fluid bucket.", params = {"tabId: string"}, returnType = LuaDocFragments.Builder.I_FLUID_BUILDER)
     IFluidBuilder creativeTab(String tabId);
@@ -64,6 +67,6 @@ public interface IFluidBuilder {
     int getTickRate();
     float getExplosionResistance();
     String getRarity();
-    java.util.function.Consumer<com.luatweaker.api.entity.IPlayer> getTouchHandler();
+    Consumer<IPlayer> getTouchHandler();
     String getCreativeTab();
 }

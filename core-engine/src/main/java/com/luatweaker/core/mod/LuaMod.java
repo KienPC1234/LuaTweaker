@@ -2,6 +2,7 @@ package com.luatweaker.core.mod;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonSyntaxException;
 
@@ -136,8 +137,8 @@ public class LuaMod {
     }
 
     private static void deepMerge(JsonObject base, JsonObject override) {
-        for (Map.Entry<String, com.google.gson.JsonElement> entry : override.entrySet()) {
-            com.google.gson.JsonElement value = entry.getValue();
+        for (Map.Entry<String, JsonElement> entry : override.entrySet()) {
+            JsonElement value = entry.getValue();
             if (value.isJsonObject() && base.has(entry.getKey())
                     && base.get(entry.getKey()).isJsonObject()) {
                 deepMerge(base.getAsJsonObject(entry.getKey()), value.getAsJsonObject());

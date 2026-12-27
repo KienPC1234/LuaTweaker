@@ -6,6 +6,7 @@ import net.minecraft.commands.CommandSourceStack;
 import org.junit.jupiter.api.Test;
 
 import java.io.File;
+import java.util.Arrays;
 import java.util.Objects;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -37,7 +38,7 @@ class CoreCommandTreeTest {
     void everyCoreCommandHasNoArgExecutor() {
         CommandNode<CommandSourceStack> lt = root();
 
-        assertTrue(java.util.Arrays.stream(CORE_NAMES)
+        assertTrue(Arrays.stream(CORE_NAMES)
                         .allMatch(name -> lt.getChild(name) != null && lt.getChild(name).getCommand() != null),
                 "all core commands must expose a no-argument execution variant, got: "
                         + lt.getChildren().stream().map(CommandNode::getName).toList());

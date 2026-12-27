@@ -6,6 +6,8 @@ import com.luatweaker.api.vm.ILuaTable;
 import com.luatweaker.api.vm.ILuaValue;
 import com.luatweaker.core.bind.LuaBinder;
 
+import java.util.Locale;
+
 /** Binds block methods, capabilities, properties and dynamic fallbacks. */
 final class BlockTableBinding {
 
@@ -79,7 +81,7 @@ final class BlockTableBinding {
             IInteractableBlock block) {
         meta.rawset("__index", args -> {
             String key = args[1].asString();
-            switch (key.toLowerCase(java.util.Locale.ROOT)) {
+            switch (key.toLowerCase(Locale.ROOT)) {
                 case "id":
                     return engine.wrapString(block.getId());
                 case "nbt":

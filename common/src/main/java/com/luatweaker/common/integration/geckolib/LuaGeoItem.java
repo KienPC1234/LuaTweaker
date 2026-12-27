@@ -1,10 +1,11 @@
 package com.luatweaker.common.integration.geckolib;
 
-import com.luatweaker.integration.geo.GeoModelSpec;
 import com.luatweaker.api.content.IItemBuilder;
 import com.luatweaker.common.content.registrar.ItemRegistrar;
+import com.luatweaker.integration.geo.GeoModelSpec;
 import org.jetbrains.annotations.NotNull;
 import software.bernie.geckolib.animatable.GeoItem;
+import software.bernie.geckolib.animatable.SingletonGeoAnimatable;
 import software.bernie.geckolib.animatable.client.GeoRenderProvider;
 import software.bernie.geckolib.animatable.instance.AnimatableInstanceCache;
 import software.bernie.geckolib.animation.AnimatableManager;
@@ -22,7 +23,7 @@ public class LuaGeoItem extends ItemRegistrar.CustomGenericItem implements GeoIt
     public LuaGeoItem(Properties props, IItemBuilder builder, @NotNull GeoModelSpec geoSpec) {
         super(props, builder);
         this.geoSpec = geoSpec;
-        software.bernie.geckolib.animatable.SingletonGeoAnimatable.registerSyncedAnimatable(this);
+        SingletonGeoAnimatable.registerSyncedAnimatable(this);
     }
 
     @Override

@@ -2,8 +2,10 @@ package com.luatweaker.common.content;
 
 import com.luatweaker.api.content.IDatapackService;
 import com.luatweaker.common.LuaTweakerCommon;
+import dev.architectury.platform.Platform;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.packs.PackLocationInfo;
+import net.minecraft.server.packs.PackResources;
 import net.minecraft.server.packs.PackSelectionConfig;
 import net.minecraft.server.packs.PackType;
 import net.minecraft.server.packs.repository.Pack;
@@ -59,7 +61,7 @@ public final class VirtualPackSource implements RepositorySource {
             return explicit;
         }
         try {
-            return dev.architectury.platform.Platform.getGameFolder().resolve("luamods").toFile();
+            return Platform.getGameFolder().resolve("luamods").toFile();
         } catch (IllegalStateException | LinkageError | AssertionError e) {
             return new File("lua");
         }
@@ -76,13 +78,13 @@ public final class VirtualPackSource implements RepositorySource {
         PackSelectionConfig selectionConfig = new PackSelectionConfig(true, Pack.Position.TOP, fixedPosition);
         Pack.ResourcesSupplier resources = new Pack.ResourcesSupplier() {
             @Override
-            public net.minecraft.server.packs.PackResources openPrimary(PackLocationInfo info) {
+            public PackResources openPrimary(PackLocationInfo info) {
                 @Nullable IDatapackService service = LuaTweakerCommon.getDatapackService();
                 return new LuaTweakerVirtualPackResources(info, packType, resolveLuaDir(), service);
             }
 
             @Override
-            public net.minecraft.server.packs.PackResources openFull(PackLocationInfo info, Pack.Metadata metadata) {
+            public PackResources openFull(PackLocationInfo info, Pack.Metadata metadata) {
                 return openPrimary(info);
             }
         };

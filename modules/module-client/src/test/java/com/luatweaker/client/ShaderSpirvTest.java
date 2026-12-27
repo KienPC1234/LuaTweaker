@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Test;
 
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
+import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.List;
 
@@ -45,7 +46,7 @@ class ShaderSpirvTest extends ShaderTestFixture {
     }
 
     private String nonSpirvRejection() {
-        String notSpirv = base64("hello world, not spirv!!".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        String notSpirv = base64("hello world, not spirv!!".getBytes(StandardCharsets.UTF_8));
         return assertThrows(IllegalArgumentException.class,
                 () -> service.registerSpirvPass("s1", notSpirv),
                 "a payload without the SPIR-V magic must be rejected").getMessage();
@@ -62,7 +63,7 @@ class ShaderSpirvTest extends ShaderTestFixture {
     void spirvRejectsNonSpirvPayload() {
         assertThrows(IllegalArgumentException.class,
                 () -> service.registerSpirvPass("s1", base64("plain text".getBytes(
-                        java.nio.charset.StandardCharsets.UTF_8))),
+                        StandardCharsets.UTF_8))),
                 "a decoded payload without the SPIR-V magic must be rejected");
     }
 

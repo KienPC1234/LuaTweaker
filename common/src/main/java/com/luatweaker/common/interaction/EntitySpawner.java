@@ -1,7 +1,9 @@
 package com.luatweaker.common.interaction;
 
+import com.luatweaker.api.interaction.IInteractableEntity;
 import com.luatweaker.api.log.LogStage;
 import com.luatweaker.api.log.LuaTweakerLog;
+import com.luatweaker.common.CommonServerHolder;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -12,11 +14,15 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
 
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.Iterator;
 import java.util.Optional;
+import java.util.UUID;
+import java.util.stream.StreamSupport;
 
 /** Entity-type resolution and world spawning for the Lua entity API. */
 public final class EntitySpawner {
@@ -29,7 +35,7 @@ public final class EntitySpawner {
     private EntitySpawner() {
     }
 
-    public static Optional<net.minecraft.world.entity.EntityType<?>> resolveEntityType(String entityId) {
+    public static Optional<EntityType<?>> resolveEntityType(String entityId) {
         if (entityId == null || entityId.isBlank()) {
             return Optional.empty();
         }
@@ -49,12 +55,12 @@ public final class EntitySpawner {
     }
 
     @Nullable
-    static com.luatweaker.api.interaction.IInteractableEntity findInteractable(@Nullable MinecraftServer server,
-                                                                              @NotNull java.util.UUID id) {
+    static IInteractableEntity findInteractable(@Nullable MinecraftServer server,
+                                                                              @NotNull UUID id) {
         if (server == null) {
             return null;
         }
-        java.util.Iterator<ServerLevel> levels = server.getAllLevels().iterator();
+        Iterator<ServerLevel> levels = server.getAllLevels().iterator();
         while (levels.hasNext()) {
             Entity entity = levels.next().getEntity(id);
             if (entity != null) {
@@ -65,7 +71,7 @@ public final class EntitySpawner {
     }
 
     public static Object spawnEntity(@NotNull String entityId, double x, double y, double z) {
-        return spawnIn(com.luatweaker.common.CommonServerHolder.get(), entityId, x, y, z);
+        return spawnIn(CommonServerHolder.get(), entityId, x, y, z);
     }
 
     /**
@@ -75,7 +81,7 @@ public final class EntitySpawner {
      */
     @Nullable
     public static Object spawnFromNbt(@NotNull String dimension, double x, double y, double z,
-                                      @NotNull String nbtJson) {        MinecraftServer server = com.luatweaker.common.CommonServerHolder.get();
+                                      @NotNull String nbtJson) {        MinecraftServer server = CommonServerHolder.get();
         if (server == null) {
             return null;
         }
@@ -86,7 +92,7 @@ public final class EntitySpawner {
         }
         try {
             CompoundTag tag = TagParser.parseTag(nbtJson);
-            Entity entity = net.minecraft.world.entity.EntityType.create(tag, level).orElse(null);
+            Entity entity = EntityType.create(tag, level).orElse(null);
             if (entity == null) {
                 log(LogStage.SYSTEM, "SpawnFromNbt ignored: snapshot has no valid entity id");
                 return null;
@@ -121,7 +127,7 @@ public final class EntitySpawner {
         if (server == null) {
             return null;
         }
-        Optional<net.minecraft.world.entity.EntityType<?>> type = resolveEntityType(entityId);
+        Optional<EntityType<?>> type = resolveEntityType(entityId);
         if (type.isEmpty()) {
             return null;
         }
@@ -135,7 +141,7 @@ public final class EntitySpawner {
     }
 
     private static ServerLevel pickSpawnLevel(MinecraftServer server, double x, double y, double z) {
-        return java.util.stream.StreamSupport.stream(server.getAllLevels().spliterator(), false)
+        return StreamSupport.stream(server.getAllLevels().spliterator(), false)
                 .filter(level -> !level.getPlayers(p -> p.distanceToSqr(x, y, z) < NEARBY_PLAYER_DISTANCE_SQ).isEmpty())
                 .findFirst()
                 .orElse(server.overworld());

@@ -2,16 +2,19 @@ package com.luatweaker.common.command.core;
 
 import com.luatweaker.api.command.ICommandSender;
 import com.luatweaker.api.command.ILuaTweakerCommand;
+import com.luatweaker.api.content.IDatapackService;
+import com.luatweaker.api.vm.ILuaEngine;
 import com.luatweaker.command.CommandDefinition;
 import com.luatweaker.command.CommandRejectionRegistry;
 import com.luatweaker.command.CommandServiceImpl;
+import com.luatweaker.common.LuaTweakerCommon;
+import com.luatweaker.common.content.DatapackLayoutValidator;
 import com.luatweaker.core.mod.LuaMod;
 import com.luatweaker.core.mod.LuaModManager;
 import com.luatweaker.core.service.LuaServiceRegistry;
-import com.luatweaker.common.LuaTweakerCommon;
-import com.luatweaker.common.content.DatapackLayoutValidator;
 import com.luatweaker.update.UpdateServiceImpl;
 import com.luatweaker.update.UpdateStatus;
+import dev.architectury.platform.Platform;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.File;
@@ -55,7 +58,7 @@ public class DoctorCommand implements ILuaTweakerCommand {
     }
 
     private void reportEngine(@NotNull ICommandSender sender) {
-        com.luatweaker.api.vm.ILuaEngine engine = LuaTweakerCommon.getActiveEngine();
+        ILuaEngine engine = LuaTweakerCommon.getActiveEngine();
         boolean engineOk = engine != null;
         sender.sendMessage("§7Engine: §" + (engineOk ? "aACTIVE" : "cMISSING"));
         if (engineOk) {
@@ -115,12 +118,12 @@ public class DoctorCommand implements ILuaTweakerCommand {
 
     private void reportDatapack(@NotNull ICommandSender sender) {
         Object datapack = LuaServiceRegistry.get("Datapack");
-        if (datapack instanceof com.luatweaker.api.content.IDatapackService datapackService) {
+        if (datapack instanceof IDatapackService datapackService) {
             sender.sendMessage("§7Virtual datapack files: §e" + datapackService.getVirtualFiles().size());
         }
         File gameFolder;
         try {
-            gameFolder = dev.architectury.platform.Platform.getGameFolder().toFile();
+            gameFolder = Platform.getGameFolder().toFile();
         } catch (IllegalStateException | LinkageError | AssertionError t) {
             gameFolder = new File(".");
         }

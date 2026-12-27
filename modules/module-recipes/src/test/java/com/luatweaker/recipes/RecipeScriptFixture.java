@@ -1,6 +1,8 @@
 package com.luatweaker.recipes;
 
 import java.io.File;
+import java.net.URISyntaxException;
+import java.net.URL;
 
 import com.luatweaker.api.objects.IItem;
 import com.luatweaker.api.objects.IRecipe;
@@ -97,11 +99,11 @@ class RecipeScriptFixture {
 
     File findScriptFile(String path) {
         ClassLoader loader = Thread.currentThread().getContextClassLoader();
-        java.net.URL resource = loader != null ? loader.getResource(path) : null;
+        URL resource = loader != null ? loader.getResource(path) : null;
         if (resource != null) {
             try {
                 return new File(resource.toURI());
-            } catch (java.net.URISyntaxException e) {
+            } catch (URISyntaxException e) {
                 throw new IllegalStateException("Invalid test resource URI: " + resource, e);
             }
         }

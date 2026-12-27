@@ -11,6 +11,7 @@ import com.luatweaker.common.event.payload.MiningPayloads;
 import com.luatweaker.common.event.payload.PayloadEntities;
 import com.luatweaker.common.event.payload.PlayerPayloads;
 import com.luatweaker.common.modsync.ServerModSync;
+import com.luatweaker.core.mod.LuaModManager;
 import dev.architectury.event.CompoundEventResult;
 import dev.architectury.event.EventResult;
 import dev.architectury.event.events.common.BlockEvent;
@@ -20,6 +21,7 @@ import dev.architectury.event.events.common.InteractionEvent;
 import dev.architectury.event.events.common.LifecycleEvent;
 import dev.architectury.event.events.common.PlayerEvent;
 import dev.architectury.event.events.common.TickEvent;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.LivingEntity;
@@ -141,9 +143,9 @@ public final class UniversalEventForwarder {
             }
             if (player != null) {
                 ServerModSync.onPlayerJoin(player);
-                var loadErrors = com.luatweaker.core.mod.LuaModManager.getLoadErrors();
+                var loadErrors = LuaModManager.getLoadErrors();
                 for (String line : LuaTweakerCommon.buildLoadWarningLines(loadErrors, 5)) {
-                    player.sendSystemMessage(net.minecraft.network.chat.Component.literal(line));
+                    player.sendSystemMessage(Component.literal(line));
                 }
             }
         });

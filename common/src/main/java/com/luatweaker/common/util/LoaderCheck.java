@@ -2,6 +2,7 @@ package com.luatweaker.common.util;
 
 import com.luatweaker.api.log.LogStage;
 import com.luatweaker.api.log.LuaTweakerLog;
+import dev.architectury.platform.Platform;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
@@ -19,7 +20,7 @@ public final class LoaderCheck {
 
     public static boolean isFabric() {
         try {
-            return dev.architectury.platform.Platform.isFabric();
+            return Platform.isFabric();
         } catch (IllegalStateException | LinkageError | AssertionError e) {
             if (WARNED.compareAndSet(false, true)) {
                 LuaTweakerLog.get().warn(LogStage.SYSTEM,

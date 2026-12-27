@@ -1,6 +1,7 @@
 package com.luatweaker.api.biome;
 
 import com.luatweaker.api.annotation.LuaDoc;
+import com.luatweaker.api.vm.ILuaValue;
 import org.jetbrains.annotations.NotNull;
 
 /**
@@ -50,7 +51,7 @@ public interface IBiomesService {
                   + " features={ vegetal_decoration={ 'mymod:crystal_trees', 'minecraft:flower_plain' } } }"},
         returnType = "void"
     )
-    void define(@NotNull String biomeId, @NotNull com.luatweaker.api.vm.ILuaValue config);
+    void define(@NotNull String biomeId, @NotNull ILuaValue config);
 
     @LuaDoc(
         description = "Returns the spawn entries of a biome as a table {category = {{type=..., weight=..., minCount=..., maxCount=...}, ...}}.",

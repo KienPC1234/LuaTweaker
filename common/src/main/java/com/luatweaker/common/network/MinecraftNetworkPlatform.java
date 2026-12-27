@@ -3,10 +3,11 @@ package com.luatweaker.common.network;
 import com.luatweaker.api.log.LogStage;
 import com.luatweaker.api.log.LuaTweakerLog;
 import com.luatweaker.api.pal.IPlatformNetwork;
+import com.luatweaker.common.CommonServerHolder;
 import com.luatweaker.network.ChunkAssembler;
+import dev.architectury.networking.NetworkManager;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
-import dev.architectury.networking.NetworkManager;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -43,7 +44,7 @@ public class MinecraftNetworkPlatform implements IPlatformNetwork {
         LuaTweakerLog.get().debug(LogStage.SYSTEM,
                 "[Network] [SERVER -> ALL CLIENTS] '" + channelName + "'");
         sendS2CFrames(channelName, data, payload -> {
-            MinecraftServer s = com.luatweaker.common.CommonServerHolder.get();
+            MinecraftServer s = CommonServerHolder.get();
             if (s != null) {
                 NetworkManager.sendToPlayers(s.getPlayerList().getPlayers(), payload);
             }
@@ -55,7 +56,7 @@ public class MinecraftNetworkPlatform implements IPlatformNetwork {
         if (playerUuids == null || playerUuids.isEmpty()) {
             return;
         }
-        MinecraftServer server = com.luatweaker.common.CommonServerHolder.get();
+        MinecraftServer server = CommonServerHolder.get();
         if (server == null) {
             LuaTweakerLog.get().warn(LogStage.SYSTEM,
                     "[Network] Dropped server packet '" + channelName + "': no server running");
@@ -171,7 +172,7 @@ public class MinecraftNetworkPlatform implements IPlatformNetwork {
 
     private static @Nullable ServerPlayer resolvePlayer(@NotNull String playerUuid,
                                                         @NotNull String channelName) {
-        return resolvePlayerOn(com.luatweaker.common.CommonServerHolder.get(), playerUuid, channelName);
+        return resolvePlayerOn(CommonServerHolder.get(), playerUuid, channelName);
     }
 
     private static @Nullable ServerPlayer resolvePlayerOn(@Nullable MinecraftServer server,

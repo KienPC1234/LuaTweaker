@@ -4,6 +4,7 @@ import com.luatweaker.api.content.IContentService;
 import com.luatweaker.api.content.ICreativeTabBuilder;
 import com.luatweaker.api.log.LogStage;
 import com.luatweaker.api.log.LuaTweakerLog;
+import dev.architectury.registry.CreativeTabRegistry;
 import dev.architectury.registry.registries.Registrar;
 import dev.architectury.registry.registries.RegistrarManager;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -16,6 +17,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
 import java.util.Collection;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
@@ -47,7 +49,7 @@ public final class TabRegistrar {
             return ResourceLocation.parse(tabId);
         }
         ResourceLocation mcLoc =
-                ResourceLocation.fromNamespaceAndPath("minecraft", tabId.toLowerCase(java.util.Locale.ROOT));
+                ResourceLocation.fromNamespaceAndPath("minecraft", tabId.toLowerCase(Locale.ROOT));
         if (BuiltInRegistries.CREATIVE_MODE_TAB.containsKey(mcLoc)) {
             return mcLoc;
         }
@@ -79,7 +81,7 @@ public final class TabRegistrar {
     }
 
     private CreativeModeTab buildTab(ICreativeTabBuilder tabBuilder, ResourceLocation tabLoc) {
-        return dev.architectury.registry.CreativeTabRegistry.create(builder -> builder
+        return CreativeTabRegistry.create(builder -> builder
                 .title(Component.literal(tabBuilder.getTitle() != null ? tabBuilder.getTitle() : tabBuilder.getId()))
                 .icon(() -> iconFor(tabBuilder))
                 .displayItems((parameters, output) -> contentFiller.fillCustomTab(tabLoc, output)));
@@ -97,7 +99,7 @@ public final class TabRegistrar {
     private void registerDefaultTab(Registrar<CreativeModeTab> registrar) {
         ResourceLocation defaultTabId = locationParser.apply(DEFAULT_TAB_ID);
         createdCustomTabs.add(defaultTabId);
-        registrar.register(defaultTabId, () -> dev.architectury.registry.CreativeTabRegistry.create(builder -> builder
+        registrar.register(defaultTabId, () -> CreativeTabRegistry.create(builder -> builder
                 .title(Component.literal("LuaTweaker Content"))
                 .icon(() -> new ItemStack(createdItems.values().stream().findFirst().orElse(Items.DIAMOND)))
                 .displayItems((parameters, output) -> {

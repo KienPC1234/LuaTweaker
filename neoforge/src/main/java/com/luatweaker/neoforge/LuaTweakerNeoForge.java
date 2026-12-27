@@ -12,12 +12,13 @@ import com.luatweaker.neoforge.bootstrap.FmlLoadingScreenProgress;
 import com.luatweaker.neoforge.capability.NeoForgeCapabilityPlatform;
 import com.luatweaker.neoforge.capability.NeoForgeEnergyStorage;
 import com.luatweaker.neoforge.capability.NeoForgeFluidHandler;
+import com.luatweaker.neoforge.capability.NeoForgeTransferCapability;
 import com.luatweaker.neoforge.client.NeoForgeClientExtensions;
-import com.luatweaker.neoforge.content.ClientPackFinder;
 import com.luatweaker.neoforge.content.registrar.FluidBucketAssets;
 import com.luatweaker.neoforge.event.NeoForgeGameEvents;
 import com.luatweaker.neoforge.loot.NeoForgeRuntimeLootHandler;
 import com.luatweaker.neoforge.recipe.NeoForgeRecipeHandler;
+import dev.architectury.utils.Env;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.neoforged.bus.api.IEventBus;
@@ -29,7 +30,7 @@ import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.wrapper.SidedInvWrapper;
 
-import java.io.File;
+import static dev.architectury.platform.Platform.getEnvironment;
 
 @Mod("luatweaker")
 public class LuaTweakerNeoForge {
@@ -39,7 +40,7 @@ public class LuaTweakerNeoForge {
         DatapackMaterializer.addRebuildHook(FluidBucketAssets::inject);
         // Capability layer must exist before startup Lua scripts execute.
         Platform.setCapability(new NeoForgeCapabilityPlatform());
-        Platform.setTransferCapability(new com.luatweaker.neoforge.capability.NeoForgeTransferCapability());
+        Platform.setTransferCapability(new NeoForgeTransferCapability());
         LuaTweakerCommon.init();
 
         modBus.addListener(this::registerCapabilities);
@@ -48,18 +49,15 @@ public class LuaTweakerNeoForge {
         IDatapackService datapackService = LuaTweakerCommon.getDatapackService();
         if (contentService != null && datapackService != null) {
             FluidBucketAssets.inject(datapackService, contentService);
-            File luaDir = new File(dev.architectury.platform.Platform.getGameFolder().toFile(), "luamods");
-            new ClientPackFinder(luaDir, datapackService).register(modBus);
         }
 
-        if (dev.architectury.platform.Platform.getEnvironment() == dev.architectury.utils.Env.CLIENT) {
+        if (getEnvironment() == Env.CLIENT) {
             NeoForgeClientExtensions.register(modBus);
             NeoForgeGameEvents.register();
         }
 
         NeoForgeRecipeHandler.register();
         NeoForgeRuntimeLootHandler.register();
-        com.luatweaker.neoforge.event.NeoForgePlayerDataCloneHandler.register();
     }
 
     private void registerCapabilities(RegisterCapabilitiesEvent event) {

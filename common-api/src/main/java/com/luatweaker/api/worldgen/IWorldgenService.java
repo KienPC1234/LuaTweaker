@@ -3,6 +3,10 @@ package com.luatweaker.api.worldgen;
 import com.luatweaker.api.annotation.LuaDefault;
 import com.luatweaker.api.annotation.LuaDoc;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.List;
+import java.util.Map;
 
 @LuaDoc(description = "Service for world generation: ore placement, biome modification, feature placement.")
 public interface IWorldgenService {
@@ -64,7 +68,7 @@ public interface IWorldgenService {
         returnType = "table"
     )
     @NotNull
-    java.util.Map<String, Object> getModifications();
+    Map<String, Object> getModifications();
 
     @LuaDoc(
         description = "Register a raw configured feature from verbatim JSON (any vanilla type: tree, geode, random_patch, ...). The JSON must parse and carry a string 'type'; the type is checked against the 1.21.1 vanilla list so typos fail fast. Reference it as 'luatweaker:<id>' from ModifyBiome add or a biome features list; pair it with AddRawPlacedFeature for a working pipeline.",
@@ -86,14 +90,14 @@ public interface IWorldgenService {
         returnType = "table"
     )
     @NotNull
-    java.util.List<String> getRemovalFeatures(@NotNull String blockId);
+    List<String> getRemovalFeatures(@NotNull String blockId);
 
     @LuaDoc(
         description = "Get the biome tag (or single biome) a dimension maps to for ore/feature placement, or nil when the dimension is not registered.",
         params = {"dimension: DimensionId - dimension ID (e.g. 'minecraft:overworld')"},
         returnType = "string|nil"
     )
-    @org.jetbrains.annotations.Nullable
+    @Nullable
     String getDimensionBiomeTag(@NotNull String dimension);
 
     @LuaDoc(description = "Clear all pending modifications.")

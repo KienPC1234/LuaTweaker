@@ -3,6 +3,7 @@ package com.luatweaker.common.client;
 import com.luatweaker.api.client.IKeyBindService;
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 
@@ -18,9 +19,10 @@ class DynamicKeyMappingHandlerTest {
 
     private static final String PAYLOAD_ONE = "cast:1";
     private static final String PAYLOAD_TWO = "cast:2";
+    private static final String INPUT_KEY = "key";
 
     private static IKeyBindService.KeyBindEntry entry(String id) {
-        return new IKeyBindService.KeyBindEntry(id, id, "LuaTweaker", 32, "payload:" + id, "key", "none");
+        return new IKeyBindService.KeyBindEntry(id, id, "LuaTweaker", 32, "payload:" + id, INPUT_KEY, "none");
     }
 
     @Test
@@ -42,10 +44,10 @@ class DynamicKeyMappingHandlerTest {
 
     @Test
     void collectUnsyncedSkipsNullEntriesAndNullIds() {
-        List<IKeyBindService.KeyBindEntry> withNulls = new java.util.ArrayList<>();
+        List<IKeyBindService.KeyBindEntry> withNulls = new ArrayList<>();
         withNulls.add(entry("a"));
         withNulls.add(null);
-        withNulls.add(new IKeyBindService.KeyBindEntry(null, "x", "y", 32, "p", "key", "none"));
+        withNulls.add(new IKeyBindService.KeyBindEntry(null, "x", "y", 32, "p", INPUT_KEY, "none"));
         List<IKeyBindService.KeyBindEntry> result = DynamicKeyMappingHandler.collectUnsynced(
                 withNulls, Set.of());
         assertEquals(List.of("a"), result.stream().map(IKeyBindService.KeyBindEntry::id).toList(),
@@ -87,5 +89,42 @@ class DynamicKeyMappingHandlerTest {
                                 null, DynamicKeyMappingHandler.KeyModifier.NONE,
                                 PAYLOAD_ONE, DynamicKeyMappingHandler.KeyModifier.NONE)),
                 "hot-reload must refresh existing keybind states whenever payload or modifier changes");
+    }
+
+    @Test
+    void normalizeCategoryMapsLegacyAndBlankToTranslationKey() {
+        assertEquals(List.of(
+                        DynamicKeyMappingHandler.DEFAULT_CATEGORY_KEY,
+                        DynamicKeyMappingHandler.DEFAULT_CATEGORY_KEY,
+                        DynamicKeyMappingHandler.DEFAULT_CATEGORY_KEY,
+                        "key.categories.custom"),
+                List.of(
+                        DynamicKeyMappingHandler.normalizeCategory(null),
+                        DynamicKeyMappingHandler.normalizeCategory("  "),
+                        DynamicKeyMappingHandler.normalizeCategory("LuaTweaker"),
+                        DynamicKeyMappingHandler.normalizeCategory("key.categories.custom")),
+                "legacy and blank categories must map to key.categories.luatweaker");
+    }
+
+    @Test
+    void normalizeDefaultKeyMapsInvalidKeyCodesToUnknown() {
+        assertEquals(List.of(-1, -1, 90, 0, -1),
+                List.of(
+                        DynamicKeyMappingHandler.normalizeDefaultKey(0, INPUT_KEY),
+                        DynamicKeyMappingHandler.normalizeDefaultKey(-5, INPUT_KEY),
+                        DynamicKeyMappingHandler.normalizeDefaultKey(90, INPUT_KEY),
+                        DynamicKeyMappingHandler.normalizeDefaultKey(0, "mouse"),
+                        DynamicKeyMappingHandler.normalizeDefaultKey(-1, "mouse")),
+                "invalid key codes must normalize to UNKNOWN (-1) while keeping mouse button 0 valid");
+    }
+
+    @Test
+    void shouldFireReleaseOnlyWhenPressActuallyFired() {
+        assertEquals(List.of(false, false, true),
+                List.of(
+                        DynamicKeyMappingHandler.shouldFireRelease(true, true),
+                        DynamicKeyMappingHandler.shouldFireRelease(false, false),
+                        DynamicKeyMappingHandler.shouldFireRelease(false, true)),
+                "release callbacks must only fire for key presses that were actually dispatched");
     }
 }

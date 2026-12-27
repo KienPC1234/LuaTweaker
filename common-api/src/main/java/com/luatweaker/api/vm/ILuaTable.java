@@ -1,5 +1,9 @@
 package com.luatweaker.api.vm;
 
+import java.util.Map;
+import java.util.function.BiConsumer;
+
+
 public interface ILuaTable extends ILuaValue {
     void rawset(String key, ILuaValue value);
     void rawset(String key, String value);
@@ -17,10 +21,10 @@ public interface ILuaTable extends ILuaValue {
     ILuaValue rawget(int index);
     
     int length();
-    void forEach(java.util.function.BiConsumer<ILuaValue, ILuaValue> action);
+    void forEach(BiConsumer<ILuaValue, ILuaValue> action);
 
     void setMetatable(ILuaTable meta);
     
     // For iteration
-    java.util.Map<ILuaValue, ILuaValue> asMap();
+    Map<ILuaValue, ILuaValue> asMap();
 }

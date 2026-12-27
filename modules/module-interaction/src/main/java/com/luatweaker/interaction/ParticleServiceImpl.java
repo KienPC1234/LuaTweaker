@@ -1,5 +1,6 @@
 package com.luatweaker.interaction;
 
+import com.luatweaker.api.pal.Platform;
 import com.luatweaker.api.particle.IParticleService;
 import com.luatweaker.api.particle.ParticleOptionsSpec;
 import com.luatweaker.api.particle.ParticleSpawn;
@@ -24,7 +25,7 @@ public final class ParticleServiceImpl implements IParticleService {
                       double vx, double vy, double vz, int count, double speed, String dimension) {
         ParticleSpawnSupport.validate(particleId, dimension);
         ParticleSpawnSupport.requireCount(count);
-        com.luatweaker.api.pal.Platform.getInteraction().spawnParticle(dimension, particleId,
+        Platform.getInteraction().spawnParticle(dimension, particleId,
                 x, y, z, vx, vy, vz, count, speed);
     }
 
@@ -37,7 +38,7 @@ public final class ParticleServiceImpl implements IParticleService {
             throw new IllegalArgumentException("Particle:SpawnOptions requires an options table");
         }
         ParticleOptionsSpec spec = ParticleOptionsReader.read(options);
-        com.luatweaker.api.pal.Platform.getInteraction().spawnParticleOptions(
+        Platform.getInteraction().spawnParticleOptions(
                 dimension, particleId,
                 new ParticleSpawn(x, y, z, ParticleSpawnSupport.ZERO_VELOCITY,
                         ParticleSpawnSupport.ZERO_VELOCITY, ParticleSpawnSupport.ZERO_VELOCITY,

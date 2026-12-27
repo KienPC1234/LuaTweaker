@@ -12,11 +12,12 @@ import java.util.Map;
 public interface IArchitecturyService {
 
     String TYPE_BOOLEAN = "boolean";
+    String TYPE_STRING = "string";
 
-    @LuaDoc(description = "Returns the active mod loader identifier ('neoforge', 'fabric', or 'architectury').", returnType = "string")
+    @LuaDoc(description = "Returns the active mod loader identifier ('neoforge', 'fabric', or 'architectury').", returnType = TYPE_STRING)
     @NotNull String getLoader();
 
-    @LuaDoc(description = "Returns the running Minecraft version string (e.g. '1.21.1').", returnType = "string")
+    @LuaDoc(description = "Returns the running Minecraft version string (e.g. '1.21.1').", returnType = TYPE_STRING)
     @NotNull String getMinecraftVersion();
 
     @LuaDoc(description = "Returns true when running inside a development workspace.", returnType = TYPE_BOOLEAN)
@@ -31,6 +32,15 @@ public interface IArchitecturyService {
 
     @LuaDoc(description = "Returns the list of all loaded mod IDs reported by Architectury Platform.", returnType = "string[]")
     @NotNull List<String> getLoadedMods();
+
+    @LuaDoc(description = "Returns the absolute game directory path reported by Architectury Platform.", returnType = TYPE_STRING)
+    @NotNull String getGameFolder();
+
+    @LuaDoc(description = "Returns the absolute config directory path reported by Architectury Platform.", returnType = TYPE_STRING)
+    @NotNull String getConfigFolder();
+
+    @LuaDoc(description = "Returns the absolute mods directory path reported by Architectury Platform.", returnType = TYPE_STRING)
+    @NotNull String getModsFolder();
 
     @LuaDoc(
             description = "Returns metadata {Id, Name, Version, Description, Authors, License, Homepage?, Sources?, IssueTracker?} for a loaded mod, or nil when absent.",
@@ -67,4 +77,14 @@ public interface IArchitecturyService {
     )
     boolean addWanderingTrade(@NotNull String buyItemId, @NotNull String sellItemId,
                               @LuaDefault("{}") @Nullable Map<String, Object> options);
+
+    @LuaDoc(
+            description = "Registers a villager profession trade via Architectury TradeRegistry. Options: {BuyCount, SellCount, MaxTrades, Xp, PriceMultiplier, Buy2, Buy2Count}.",
+            params = {"professionId: string", "level: integer", "buyItemId: ItemId", "sellItemId: ItemId",
+                    "[options: table]"},
+            returnType = TYPE_BOOLEAN
+    )
+    boolean addVillagerTrade(@NotNull String professionId, int level,
+                             @NotNull String buyItemId, @NotNull String sellItemId,
+                             @LuaDefault("{}") @Nullable Map<String, Object> options);
 }

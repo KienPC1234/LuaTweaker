@@ -6,8 +6,10 @@ import com.luatweaker.api.log.LogStage;
 import com.luatweaker.api.log.LuaTweakerLog;
 import com.luatweaker.common.content.MobParentRegistry;
 import com.luatweaker.common.entity.LuaCustomMob;
+import com.luatweaker.common.entity.LuaMobConfigs.Snapshot;
+import com.luatweaker.common.entity.LuaMobConfigs;
+import com.luatweaker.common.integration.geckolib.LuaGeoMob;
 import dev.architectury.registry.level.entity.EntityAttributeRegistry;
-import dev.architectury.registry.level.entity.SpawnPlacementsRegistry;
 import dev.architectury.registry.registries.Registrar;
 import dev.architectury.registry.registries.RegistrarManager;
 import dev.architectury.registry.registries.RegistrySupplier;
@@ -16,12 +18,13 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.MobCategory;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.Item;
-import net.minecraft.world.item.SpawnEggItem;
 
 import java.util.Locale;
 import java.util.Map;
 import java.util.function.Function;
+import java.util.function.Supplier;
 
 public final class EntityRegistrar {
     private static final String UNCHECKED = "unchecked";
@@ -31,13 +34,13 @@ public final class EntityRegistrar {
 
     private final IContentService contentService;
     private final Map<ResourceLocation, EntityType<?>> createdEntityTypes;
-    private final Map<ResourceLocation, java.util.function.Supplier<EntityType<?>>> createdEntitySuppliers;
+    private final Map<ResourceLocation, Supplier<EntityType<?>>> createdEntitySuppliers;
     private final Map<ResourceLocation, Item> createdItems;
     private final Function<String, ResourceLocation> locationParser;
 
     public EntityRegistrar(IContentService contentService,
                            Map<ResourceLocation, EntityType<?>> createdEntityTypes,
-                           Map<ResourceLocation, java.util.function.Supplier<EntityType<?>>> createdEntitySuppliers,
+                           Map<ResourceLocation, Supplier<EntityType<?>>> createdEntitySuppliers,
                            Map<ResourceLocation, Item> createdItems,
                            Function<String, ResourceLocation> locationParser) {
         this.contentService = contentService;
@@ -90,61 +93,34 @@ public final class EntityRegistrar {
         }
 
         registerAttributes(() -> (EntityType<Mob>) typeHolder.get(), builder);
-        registerSpawnEgg(itemRegistrar, builder, typeHolder);
-
-        // Register Spawn Placement
-        SpawnPlacementsRegistry.register(() -> (EntityType<Mob>) typeHolder.get(),
-                net.minecraft.world.entity.SpawnPlacementTypes.ON_GROUND,
-                net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING,
-                Mob::checkMobSpawnRules);
+        EntityAuxRegistrar.registerSpawnEgg(itemRegistrar, builder, typeHolder, createdItems, locationParser);
+        EntityAuxRegistrar.registerSpawnPlacement(typeHolder);
     }
 
-    private void registerAttributes(java.util.function.Supplier<EntityType<Mob>> type, IEntityBuilder builder) {
+    private void registerAttributes(Supplier<EntityType<Mob>> type, IEntityBuilder builder) {
         MobParentRegistry.MobParentAdapter adapter = MobParentRegistry.getAdapter(builder.getParentMob());
         EntityAttributeRegistry.register(type::get, () -> {
             var attributes = adapter.attributeSupplier().get();
             if (builder.hasExplicitMaxHealth()) {
-                attributes.add(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH, builder.getMaxHealth());
+                attributes.add(Attributes.MAX_HEALTH, builder.getMaxHealth());
             }
             if (builder.hasExplicitMovementSpeed()) {
-                attributes.add(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED, builder.getMovementSpeed());
+                attributes.add(Attributes.MOVEMENT_SPEED, builder.getMovementSpeed());
             }
             if (builder.hasExplicitAttackDamage()) {
-                attributes.add(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE, builder.getAttackDamage());
+                attributes.add(Attributes.ATTACK_DAMAGE, builder.getAttackDamage());
             }
             if (builder.hasExplicitFollowRange()) {
-                attributes.add(net.minecraft.world.entity.ai.attributes.Attributes.FOLLOW_RANGE, builder.getFollowRange());
+                attributes.add(Attributes.FOLLOW_RANGE, builder.getFollowRange());
             }
             if (builder.hasExplicitArmor()) {
-                attributes.add(net.minecraft.world.entity.ai.attributes.Attributes.ARMOR, builder.getArmor());
+                attributes.add(Attributes.ARMOR, builder.getArmor());
             }
             if (builder.hasExplicitKnockbackResistance()) {
-                attributes.add(net.minecraft.world.entity.ai.attributes.Attributes.KNOCKBACK_RESISTANCE, builder.getKnockbackResistance());
+                attributes.add(Attributes.KNOCKBACK_RESISTANCE, builder.getKnockbackResistance());
             }
             return attributes;
         });
-    }
-
-    @SuppressWarnings(UNCHECKED)
-    private void registerSpawnEgg(Registrar<Item> itemRegistrar, IEntityBuilder builder,
-                                  RegistrySupplier<EntityType<?>> typeHolder) {
-        if (builder.hasSpawnEgg()) {
-            ResourceLocation eggId = locationParser.apply(builder.getId() + "_spawn_egg");
-            RegistrySupplier<Item> eggHolder = itemRegistrar.register(eggId, () -> {
-                Item eggItem = new com.luatweaker.common.item.LuaSpawnEggItem(
-                        () -> (EntityType<Mob>) typeHolder.get(),
-                        builder.getPrimaryColor(), builder.getSecondaryColor(),
-                        new Item.Properties());
-                createdItems.put(eggId, eggItem);
-                return eggItem;
-            });
-            if (dev.architectury.platform.Platform.getEnvironment() == dev.architectury.utils.Env.CLIENT) {
-                dev.architectury.registry.client.rendering.ColorHandlerRegistry.registerItemColors(
-                        (stack, layer) -> net.minecraft.util.FastColor.ARGB32.opaque(((SpawnEggItem) stack.getItem()).getColor(layer)),
-                        eggHolder);
-            }
-            LuaTweakerLog.get().info(LogStage.SYSTEM, "Registered Custom Entity Spawn Egg Item: " + eggId);
-        }
     }
 
     @SuppressWarnings(UNCHECKED)
@@ -152,7 +128,7 @@ public final class EntityRegistrar {
         if (builder.getGeoModel() != null) {
             var geoSpec = builder.getGeoModel();
             storeMobConfig(rl, "geo", builder);
-            return (type, level) -> new com.luatweaker.common.integration.geckolib.LuaGeoMob(type, level, geoSpec, builder);
+            return (type, level) -> new LuaGeoMob(type, level, geoSpec, builder);
         }
         if (isGenericRig(rig)) {
             storeMobConfig(rl, rig, builder);
@@ -170,8 +146,8 @@ public final class EntityRegistrar {
     }
 
     private static void storeMobConfig(ResourceLocation rl, String rig, IEntityBuilder builder) {
-        com.luatweaker.common.entity.LuaMobConfigs.put(rl.toString(),
-                new com.luatweaker.common.entity.LuaMobConfigs.Snapshot(
+        LuaMobConfigs.put(rl.toString(),
+                new Snapshot(
                         rig, resolveDefaultGoals(builder), builder.getAmbientSound(),
                         builder.getHurtSound(), builder.getDeathSound()));
     }

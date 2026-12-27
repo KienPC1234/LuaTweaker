@@ -4,6 +4,7 @@ import com.luatweaker.api.log.LogStage;
 import com.luatweaker.api.log.LuaTweakerLog;
 import com.luatweaker.api.vm.ILuaEngine;
 import org.jetbrains.annotations.NotNull;
+import org.luava.runtime.LuaException;
 
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -98,7 +99,7 @@ final class ModIntegrationRunner {
             statuses.put(targetModId, "loaded (host v" + installed + ")");
             LuaTweakerLog.get().info(LogStage.SCRIPT_LOAD,
                     LOG_MOD + modId + INTEGRATION_TAG + targetModId + "' loaded (host v" + installed + ").");
-        } catch (org.luava.runtime.LuaException | IllegalStateException e) {
+        } catch (LuaException | IllegalStateException e) {
             String message = ModLoader.errorMessage(e);
             statuses.put(targetModId, "error: " + message);
             LuaTweakerLog.get().error(LogStage.SCRIPT_LOAD,

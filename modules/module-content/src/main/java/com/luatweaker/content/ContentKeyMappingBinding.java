@@ -1,12 +1,19 @@
 package com.luatweaker.content;
 
+import com.luatweaker.api.client.IKeyBindService;
+import com.luatweaker.api.client.KeyNames.KeyRef;
+import com.luatweaker.api.client.KeyNames;
 import com.luatweaker.api.vm.ILuaEngine;
 import com.luatweaker.api.vm.ILuaFunction;
 import com.luatweaker.api.vm.ILuaTable;
 import com.luatweaker.core.bind.LuaBinder;
+import com.luatweaker.core.service.LuaServiceRegistry;
 
 /** Registers the Content.NewKeyMapping builder table and its key/mouse/modifier helpers. */
 final class ContentKeyMappingBinding {
+
+    private static final String DEFAULT_CATEGORY_KEY = "key.categories.luatweaker";
+    private static final int DEFAULT_KEY_Z = 90;
 
     private ContentKeyMappingBinding() {
     }
@@ -18,10 +25,13 @@ final class ContentKeyMappingBinding {
                 throw new IllegalArgumentException("Content.NewKeyMapping requires (id)");
             }
             String id = args[off].asString();
+            if (id == null || id.isBlank()) {
+                throw new IllegalArgumentException("Content.NewKeyMapping requires a non-blank id");
+            }
             ILuaTable table = engine.createTable();
             final String[] displayName = { id };
-            final String[] category = { "luatweaker" };
-            final int[] defaultKey = { 90 };
+            final String[] category = { DEFAULT_CATEGORY_KEY };
+            final int[] defaultKey = { DEFAULT_KEY_Z };
             final String[] payload = { "" };
             final String[] inputType = { "key" };
             final String[] modifier = { "none" };
@@ -59,8 +69,8 @@ final class ContentKeyMappingBinding {
         ContentBindingSupport.bindMethod(table, "defaultKey", a -> {
             int o = LuaBinder.getOffset(a);
             if (ContentBindingSupport.hasMinArgs(a, o, 1)) {
-                com.luatweaker.api.client.KeyNames.KeyRef ref =
-                        com.luatweaker.api.client.KeyNames.parseKeyRef(a[o], "DefaultKey");
+                KeyRef ref =
+                        KeyNames.parseKeyRef(a[o], "DefaultKey");
                 defaultKey[0] = ref.code();
                 inputType[0] = ref.inputType();
             }
@@ -69,8 +79,8 @@ final class ContentKeyMappingBinding {
         ContentBindingSupport.bindMethod(table, "key", a -> {
             int o = LuaBinder.getOffset(a);
             if (ContentBindingSupport.hasMinArgs(a, o, 1)) {
-                com.luatweaker.api.client.KeyNames.KeyRef ref =
-                        com.luatweaker.api.client.KeyNames.parseKeyRef(a[o], "Key");
+                KeyRef ref =
+                        KeyNames.parseKeyRef(a[o], "Key");
                 defaultKey[0] = ref.code();
                 inputType[0] = ref.inputType();
             }
@@ -79,7 +89,7 @@ final class ContentKeyMappingBinding {
         ContentBindingSupport.bindMethod(table, "mouseButton", a -> {
             int o = LuaBinder.getOffset(a);
             if (ContentBindingSupport.hasMinArgs(a, o, 1)) {
-                defaultKey[0] = com.luatweaker.api.client.KeyNames.parseMouseButton(a[o].asString());
+                defaultKey[0] = KeyNames.parseMouseButton(a[o].asString());
                 inputType[0] = "mouse";
             }
             return table;
@@ -87,7 +97,7 @@ final class ContentKeyMappingBinding {
         ContentBindingSupport.bindMethod(table, "modifier", a -> {
             int o = LuaBinder.getOffset(a);
             if (ContentBindingSupport.hasMinArgs(a, o, 1)) {
-                modifier[0] = com.luatweaker.api.client.KeyNames.parseModifier(a[o].asString());
+                modifier[0] = KeyNames.parseModifier(a[o].asString());
             }
             return table;
         });
@@ -105,8 +115,8 @@ final class ContentKeyMappingBinding {
             return table;
         });
         ContentBindingSupport.bindMethod(table, "register", a -> {
-            Object keyBindService = com.luatweaker.core.service.LuaServiceRegistry.get("KeyBindService");
-            if (keyBindService instanceof com.luatweaker.api.client.IKeyBindService kbs) {
+            Object keyBindService = LuaServiceRegistry.get("KeyBindService");
+            if (keyBindService instanceof IKeyBindService kbs) {
                 kbs.registerKeyBind(id, displayName[0], category[0], defaultKey[0], payload[0],
                         inputType[0], modifier[0]);
             }

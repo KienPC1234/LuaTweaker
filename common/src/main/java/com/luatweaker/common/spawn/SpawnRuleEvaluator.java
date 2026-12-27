@@ -3,6 +3,7 @@ package com.luatweaker.common.spawn;
 import com.luatweaker.api.log.LogStage;
 import com.luatweaker.api.log.LuaTweakerLog;
 import com.luatweaker.api.vm.ILuaTable;
+import com.luatweaker.common.interaction.EntitySpawner;
 import com.luatweaker.spawn.SpawnRule;
 import com.luatweaker.spawn.SpawnRuleServiceImpl;
 import net.minecraft.core.BlockPos;
@@ -61,7 +62,7 @@ public final class SpawnRuleEvaluator {
         List<Resolved> resolved = new ArrayList<>(rules.size());
         for (SpawnRule rule : rules) {
             Optional<EntityType<?>> type =
-                    com.luatweaker.common.interaction.EntitySpawner.resolveEntityType(rule.entity());
+                    EntitySpawner.resolveEntityType(rule.entity());
             if (type.isEmpty()) {
                 LuaTweakerLog.get().error(LogStage.SYSTEM,
                         "Spawn rule for '" + dimensionId + "' references unknown entity '"

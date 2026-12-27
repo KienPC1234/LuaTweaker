@@ -5,6 +5,8 @@ import com.luatweaker.api.vm.ILuaTable;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.List;
+
 /**
  * Service for screen-space visual effects.
  *
@@ -91,7 +93,7 @@ public interface IShaderService {
         description = "Active custom pass ids in execution order (empty table when none).",
         returnType = "string[]"
     )
-    @NotNull java.util.List<String> getActivePasses();
+    @NotNull List<String> getActivePasses();
 
     @LuaDoc(
         description = "Sets one single-float uniform on the active pass (matches the chain API; vec uniforms go through setPassUniformVec). Fails loudly with no active pass. Dynamic values should be set every tick; Time needs no updates.",

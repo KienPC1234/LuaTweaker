@@ -1,10 +1,14 @@
 package com.luatweaker.api.pal;
 
 import com.luatweaker.api.entity.IEntity;
+import com.luatweaker.api.entity.IPlayer;
 import com.luatweaker.api.vm.ILuaEngine;
 import com.luatweaker.api.vm.ILuaTable;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+
+import java.util.List;
+import java.util.Map;
 
 public interface IPlatformEntity {
     void addCustomGoal(@NotNull IEntity entity, int priority, @NotNull ILuaTable goalTable, @NotNull ILuaEngine engine, boolean isTargetSelector);
@@ -26,14 +30,14 @@ public interface IPlatformEntity {
     void addTemptGoal(@NotNull IEntity entity, int priority, double speed, @NotNull String itemId);
     void addMoveToTargetGoal(@NotNull IEntity entity, int priority, double speed, double maxDistance);
 
-    java.util.@NotNull List<java.util.Map<String, Object>> listGoals(@NotNull IEntity entity);
+    @NotNull List<Map<String, Object>> listGoals(@NotNull IEntity entity);
 
     @Nullable
-    com.luatweaker.api.entity.IPlayer getPlayer(@NotNull String uuid);
-    java.util.List<com.luatweaker.api.entity.IPlayer> getAllPlayers();
+    IPlayer getPlayer(@NotNull String uuid);
+    List<IPlayer> getAllPlayers();
 
     @Nullable
-    default com.luatweaker.api.entity.IPlayer getLocalPlayer() { return null; }
+    default IPlayer getLocalPlayer() { return null; }
 
     @Nullable
     Object spawnEntity(@NotNull String entityId, double x, double y, double z);

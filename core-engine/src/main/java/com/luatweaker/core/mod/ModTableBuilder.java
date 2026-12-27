@@ -6,10 +6,12 @@ import com.luatweaker.api.log.LogStage;
 import com.luatweaker.api.log.LuaTweakerLog;
 import com.luatweaker.api.mod.IModExports;
 import com.luatweaker.api.mod.IModFiles;
+import com.luatweaker.api.update.IUpdateService;
 import com.luatweaker.api.vm.ILuaEngine;
 import com.luatweaker.api.vm.ILuaTable;
 import com.luatweaker.api.vm.ILuaValue;
 import com.luatweaker.core.bind.LuaBinder;
+import com.luatweaker.core.service.LuaServiceRegistry;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.File;
@@ -158,8 +160,8 @@ final class ModTableBuilder {
             if (args.length - off >= 1 && args[off] != null && !args[off].isNil()) {
                 targetId = args[off].asString();
             }
-            Object svc = com.luatweaker.core.service.LuaServiceRegistry.get("UpdateServiceImpl");
-            if (svc instanceof com.luatweaker.api.update.IUpdateService updateService) {
+            Object svc = LuaServiceRegistry.get("UpdateServiceImpl");
+            if (svc instanceof IUpdateService updateService) {
                 ILuaValue status = updateService.GetStatus(targetId);
                 return status != null ? status : engine.nilValue();
             }

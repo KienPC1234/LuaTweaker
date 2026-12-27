@@ -1,11 +1,13 @@
 package com.luatweaker.content;
 
-import com.luatweaker.api.content.IItemBuilder;
 import com.luatweaker.api.content.IDatapackService;
+import com.luatweaker.api.content.IItemBuilder;
 import com.luatweaker.api.vm.ILuaEngine;
 import com.luatweaker.api.vm.ILuaTable;
 import com.luatweaker.api.vm.ILuaValue;
 import com.luatweaker.core.bind.LuaBinder;
+
+import java.util.List;
 
 /** Binds the Lua item-builder table (startup:createItem family and NewItem). */
 final class ContentItemBinding {
@@ -163,7 +165,7 @@ final class ContentItemBinding {
                 builder.tag(tagId);
                 if (datapackService != null) {
                     String fullId = builder.getId().contains(":") ? builder.getId() : "luatweaker:" + builder.getId();
-                    datapackService.addTag(ContentBindingSupport.TAG_TYPE_ITEM, tagId, java.util.List.of(fullId));
+                    datapackService.addTag(ContentBindingSupport.TAG_TYPE_ITEM, tagId, List.of(fullId));
                 }
             }
             return table;

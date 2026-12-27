@@ -1,5 +1,6 @@
 package com.luatweaker.client;
 
+import com.luatweaker.api.client.IShaderService;
 import com.luatweaker.api.vm.ILuaEngine;
 import com.luatweaker.core.bind.LuaBinder;
 import com.luatweaker.core.stub.StubCatalog;
@@ -15,7 +16,7 @@ public final class ShaderLuaBinding {
     private ShaderLuaBinding() {}
 
     public static void registerBindings(@NotNull ILuaEngine engine, @NotNull ShaderServiceImpl shaderService) {
-        LuaBinder.bind(engine, "Shaders", shaderService, com.luatweaker.api.client.IShaderService.class);
-        StubCatalog.register("Shaders", com.luatweaker.api.client.IShaderService.class);
+        LuaBinder.bind(engine, "Shaders", shaderService, IShaderService.class);
+        StubCatalog.register("Shaders", IShaderService.class);
     }
 }

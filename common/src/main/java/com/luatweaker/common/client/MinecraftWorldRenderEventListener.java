@@ -3,8 +3,8 @@ package com.luatweaker.common.client;
 import com.luatweaker.api.vm.ILuaEngine;
 import com.luatweaker.api.vm.ILuaTable;
 import com.luatweaker.api.vm.ILuaValue;
-import com.luatweaker.core.bind.LuaBinder;
 import com.luatweaker.common.LuaTweakerCommon;
+import com.luatweaker.core.bind.LuaBinder;
 import com.luatweaker.core.signal.LuaSignalDispatcher;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -16,9 +16,14 @@ import net.minecraft.client.renderer.RenderType;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.joml.Matrix4f;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
+import org.joml.Vector4f;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -56,14 +61,14 @@ public final class MinecraftWorldRenderEventListener {
     private static final ThreadLocal<float[]> PROJECTION_BUFFER =
             ThreadLocal.withInitial(() -> new float[MATRIX_FLOAT_COUNT]);
     private static final ThreadLocal<Boolean> HAS_PROJECTION = ThreadLocal.withInitial(() -> Boolean.FALSE);
-    private static final ThreadLocal<org.joml.Vector3f> SCRATCH_VEC3 =
-            ThreadLocal.withInitial(org.joml.Vector3f::new);
-    private static final ThreadLocal<org.joml.Quaternionf> SCRATCH_QUAT =
-            ThreadLocal.withInitial(org.joml.Quaternionf::new);
-    private static final ThreadLocal<org.joml.Vector4f> SCRATCH_VEC4 =
-            ThreadLocal.withInitial(org.joml.Vector4f::new);
-    private static final ThreadLocal<org.joml.Matrix4f> SCRATCH_MAT4 =
-            ThreadLocal.withInitial(org.joml.Matrix4f::new);
+    private static final ThreadLocal<Vector3f> SCRATCH_VEC3 =
+            ThreadLocal.withInitial(Vector3f::new);
+    private static final ThreadLocal<Quaternionf> SCRATCH_QUAT =
+            ThreadLocal.withInitial(Quaternionf::new);
+    private static final ThreadLocal<Vector4f> SCRATCH_VEC4 =
+            ThreadLocal.withInitial(Vector4f::new);
+    private static final ThreadLocal<Matrix4f> SCRATCH_MAT4 =
+            ThreadLocal.withInitial(Matrix4f::new);
     private static final ThreadLocal<Map<UUID, Entity>> FRAME_ENTITY_INDEX =
             ThreadLocal.withInitial(ConcurrentHashMap::new);
     private static final ThreadLocal<Boolean> FRAME_ENTITY_INDEX_READY =
@@ -200,7 +205,7 @@ public final class MinecraftWorldRenderEventListener {
             return result;
         }
         float[] projection = PROJECTION_BUFFER.get();
-        org.joml.Vector4f clip = projectToClip(camera, projection,
+        Vector4f clip = projectToClip(camera, projection,
                 args[offset].asDouble(), args[offset + 1].asDouble(), args[offset + 2].asDouble());
         if (clip.w <= CLIP_W_EPSILON) {
             return result;
@@ -218,14 +223,14 @@ public final class MinecraftWorldRenderEventListener {
         return result;
     }
 
-    private static @NotNull org.joml.Vector4f projectToClip(@NotNull Camera camera,
+    private static @NotNull Vector4f projectToClip(@NotNull Camera camera,
                                                             float @NotNull [] projection,
                                                             double worldX, double worldY, double worldZ) {
-        net.minecraft.world.phys.Vec3 camPos = camera.getPosition();
-        org.joml.Vector3f view = SCRATCH_VEC3.get().set(
+        Vec3 camPos = camera.getPosition();
+        Vector3f view = SCRATCH_VEC3.get().set(
                 (float) (worldX - camPos.x), (float) (worldY - camPos.y), (float) (worldZ - camPos.z));
         camera.rotation().conjugate(SCRATCH_QUAT.get()).transform(view);
-        org.joml.Vector4f clip = SCRATCH_VEC4.get().set(view.x, view.y, view.z, 1.0f);
+        Vector4f clip = SCRATCH_VEC4.get().set(view.x, view.y, view.z, 1.0f);
         SCRATCH_MAT4.get().set(projection).transform(clip);
         return clip;
     }
@@ -270,7 +275,7 @@ public final class MinecraftWorldRenderEventListener {
     }
 
     public static void onRenderLevel(@NotNull PoseStack poseStack, @NotNull Camera camera,
-                                     @NotNull org.joml.Matrix4f projectionMatrix, float deltaTicks) {
+                                     @NotNull Matrix4f projectionMatrix, float deltaTicks) {
         ILuaEngine engine = LuaTweakerCommon.getActiveEngine();
         List<Object> ops = PENDING_OPS.get();
         if (engine == null) {
@@ -303,7 +308,7 @@ public final class MinecraftWorldRenderEventListener {
 
     private static void drawPendingOps(@NotNull List<Object> ops, @NotNull PoseStack poseStack,
                                        @NotNull Camera cam) {
-        net.minecraft.world.phys.Vec3 camera = cam.getPosition();
+        Vec3 camera = cam.getPosition();
         poseStack.pushPose();
         try {
             poseStack.translate(-camera.x, -camera.y, -camera.z);

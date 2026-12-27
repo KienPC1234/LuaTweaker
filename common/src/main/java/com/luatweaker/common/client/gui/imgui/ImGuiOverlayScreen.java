@@ -81,13 +81,11 @@ public class ImGuiOverlayScreen extends Screen {
 
     @Override
     public boolean keyReleased(int keyCode, int scanCode, int modifiers) {
-        ImGuiScreenInput.keyReleased(keyCode, scanCode, modifiers);
         return ImGuiManager.wantCaptureKeyboard() || super.keyReleased(keyCode, scanCode, modifiers);
     }
 
     @Override
     public boolean charTyped(char codePoint, int modifiers) {
-        ImGuiScreenInput.charTyped(codePoint);
         return ImGuiManager.wantCaptureKeyboard() || super.charTyped(codePoint, modifiers);
     }
 }

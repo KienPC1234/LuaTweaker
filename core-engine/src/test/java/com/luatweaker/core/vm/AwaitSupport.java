@@ -1,6 +1,7 @@
 package com.luatweaker.core.vm;
 
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.locks.LockSupport;
 import java.util.function.BooleanSupplier;
 
 import static org.junit.jupiter.api.Assertions.fail;
@@ -25,7 +26,7 @@ final class AwaitSupport {
             if (System.nanoTime() >= deadline) {
                 fail("timed out waiting for " + what);
             }
-            java.util.concurrent.locks.LockSupport.parkNanos(1_000_000L);
+            LockSupport.parkNanos(1_000_000L);
         }
     }
 }

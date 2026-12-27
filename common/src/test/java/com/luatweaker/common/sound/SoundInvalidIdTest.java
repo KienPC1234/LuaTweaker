@@ -1,6 +1,7 @@
 package com.luatweaker.common.sound;
 
 import net.minecraft.ResourceLocationException;
+import net.minecraft.resources.ResourceLocation;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -32,7 +33,7 @@ class SoundInvalidIdTest {
         // The reason this matters: MinecraftEntityWrapper used ResourceLocation.parse(), which
         // threw ResourceLocationException straight into the Lua call.
         assertThrows(ResourceLocationException.class,
-                () -> net.minecraft.resources.ResourceLocation.parse("Not A Valid Id"),
+                () -> ResourceLocation.parse("Not A Valid Id"),
                 "the vanilla parser must reject spaces so the wrapper has something to guard");
     }
 }

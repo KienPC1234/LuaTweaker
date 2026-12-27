@@ -1,5 +1,6 @@
 package com.luatweaker.neoforge.event;
 
+import com.luatweaker.client.CameraServiceImpl;
 import com.luatweaker.client.ShaderServiceImpl;
 import com.luatweaker.common.client.MinecraftWorldRenderEventListener;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -39,7 +40,7 @@ public final class NeoForgeGameEvents {
             event.setPitch(event.getPitch() + delta[1]);
             event.setRoll(event.getRoll() + delta[2]);
         }
-        float[] shake = com.luatweaker.client.CameraServiceImpl.getCameraShakeOffsets();
+        float[] shake = CameraServiceImpl.getCameraShakeOffsets();
         if (shake != null) {
             event.setYaw(event.getYaw() + shake[0]);
             event.setPitch(event.getPitch() + shake[1]);

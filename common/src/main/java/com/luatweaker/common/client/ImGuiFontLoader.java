@@ -1,10 +1,17 @@
 package com.luatweaker.common.client;
 
+import com.luatweaker.api.log.LogStage;
+import com.luatweaker.api.log.LuaTweakerLog;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * Finds a TrueType font with Vietnamese coverage for the ImGui atlas.
@@ -37,7 +44,7 @@ public final class ImGuiFontLoader {
     private ImGuiFontLoader() {}
 
     /** @return TTF bytes of the first usable candidate, or {@code null} when none is usable. */
-    public static @org.jetbrains.annotations.Nullable byte[] loadFontBytes() {
+    public static @Nullable byte[] loadFontBytes() {
         for (Path candidate : candidates()) {
             try {
                 if (!Files.isRegularFile(candidate)) {
@@ -51,9 +58,9 @@ public final class ImGuiFontLoader {
                 if (looksLikeTtf(bytes)) {
                     return bytes;
                 }
-            } catch (java.io.IOException | SecurityException e) {
-                com.luatweaker.api.log.LuaTweakerLog.get().debug(
-                        com.luatweaker.api.log.LogStage.SYSTEM,
+            } catch (IOException | SecurityException e) {
+                LuaTweakerLog.get().debug(
+                        LogStage.SYSTEM,
                         "[ImGui] font candidate unreadable: " + candidate + " (" + e.getMessage() + ")");
             }
         }
@@ -63,7 +70,7 @@ public final class ImGuiFontLoader {
     static List<Path> candidates() {
         List<Path> paths = new ArrayList<>();
         paths.add(Paths.get("config", "luatweaker_font.ttf"));
-        String os = System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT);
+        String os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
         String windir = System.getenv("WINDIR");
         if (windir == null || windir.isBlank()) {
             windir = System.getenv("SystemRoot");
@@ -84,7 +91,7 @@ public final class ImGuiFontLoader {
     }
 
     /** TrueType magic ({@code 0x00 0x01 0x00 0x00}) or {@code 'true'}/{@code 'typ1'}/{@code 'OTTO'}. */
-    static boolean looksLikeTtf(byte @org.jetbrains.annotations.Nullable [] bytes) {
+    static boolean looksLikeTtf(byte @Nullable [] bytes) {
         if (bytes == null || bytes.length < TTF_MAGIC_LENGTH) {
             return false;
         }
@@ -93,7 +100,7 @@ public final class ImGuiFontLoader {
     }
 
     /** Big-endian 32-bit tag of the first four bytes, the same value the sfnt table reader uses. */
-    private static int readMagic(byte @org.jetbrains.annotations.NotNull [] bytes) {
+    private static int readMagic(byte @NotNull [] bytes) {
         return ((bytes[0] & 0xFF) << 24) | ((bytes[1] & 0xFF) << 16)
                 | ((bytes[2] & 0xFF) << 8) | (bytes[3] & 0xFF);
     }

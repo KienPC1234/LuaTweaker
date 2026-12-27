@@ -5,9 +5,11 @@ import com.luatweaker.api.command.ILuaTweakerCommand;
 import com.luatweaker.api.log.LogStage;
 import com.luatweaker.api.pal.IPlatformClient;
 import com.luatweaker.api.pal.Platform;
-import com.luatweaker.core.logger.AsyncFileLogger;
+import com.luatweaker.common.CommonServerHolder;
+import com.luatweaker.common.LuaTweakerCommon;
 import com.luatweaker.common.command.CommandSuggestionSupport;
 import com.luatweaker.common.util.CallbackFirewall;
+import com.luatweaker.core.logger.AsyncFileLogger;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import org.jetbrains.annotations.NotNull;
@@ -46,7 +48,7 @@ public class ReloadCommand implements ILuaTweakerCommand {
 
     @Override
     public int execute(ICommandSender sender, String[] args) {
-        return runReload(com.luatweaker.common.CommonServerHolder.get(), sender, args);
+        return runReload(CommonServerHolder.get(), sender, args);
     }
 
     @Override
@@ -105,12 +107,12 @@ public class ReloadCommand implements ILuaTweakerCommand {
     /** Reloads Lua runtime, stubs, virtual datapack, and server DataPack resources. */
     private void reloadDatapack(@NotNull MinecraftServer server, @NotNull ICommandSender sender,
                                 @Nullable Runnable afterDatapack) {
-        com.luatweaker.common.LuaTweakerCommon.reloadLuaRuntime();
+        LuaTweakerCommon.reloadLuaRuntime();
         // thenRun/exceptionally fire on a background thread: route every sender
         // call (chat packets are thread-confined) back onto the server thread.
         server.reloadResources(server.getPackRepository().getSelectedIds())
                 .thenRun(() -> server.execute(() -> {
-                    com.luatweaker.common.LuaTweakerCommon.syncLuaCommandsAfterReload(server);
+                    LuaTweakerCommon.syncLuaCommandsAfterReload(server);
                     sender.sendSuccess("§a[OK] DataPack reload complete.");
                     if (afterDatapack != null) { afterDatapack.run(); }
                 }))

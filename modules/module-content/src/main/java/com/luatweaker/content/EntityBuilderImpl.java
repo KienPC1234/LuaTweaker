@@ -6,11 +6,14 @@ import com.luatweaker.api.content.EntityHurtHandler;
 import com.luatweaker.api.content.EntityInteractHandler;
 import com.luatweaker.api.content.EntityTickHandler;
 import com.luatweaker.api.content.IEntityBuilder;
+import com.luatweaker.api.interaction.GeoKeyframeHandler;
+import com.luatweaker.integration.geo.GeoModelSpec;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 
 public class EntityBuilderImpl implements IEntityBuilder {
     private static final String ENTITY_MSG_PREFIX = "entity '";
@@ -19,13 +22,13 @@ public class EntityBuilderImpl implements IEntityBuilder {
     private static final int MIN_TICK_RATE = 1;
 
     /** Valid classification categories (must match EntityRegistrar.parseCategory). */
-    private static final java.util.Set<String> VALID_CATEGORIES = java.util.Set.of(
+    private static final Set<String> VALID_CATEGORIES = Set.of(
             "CREATURE", "MONSTER", "AMBIENT", "WATER_CREATURE", "MISC");
     /** Valid boss bar colors (vanilla BossEvent.BossBarColor names). */
-    private static final java.util.Set<String> VALID_BOSS_COLORS = java.util.Set.of(
+    private static final Set<String> VALID_BOSS_COLORS = Set.of(
             "PINK", "BLUE", "RED", "GREEN", "YELLOW", "PURPLE", "WHITE");
     /** Valid boss bar overlays (vanilla BossEvent.BossBarOverlay names). */
-    private static final java.util.Set<String> VALID_BOSS_OVERLAYS = java.util.Set.of(
+    private static final Set<String> VALID_BOSS_OVERLAYS = Set.of(
             "PROGRESS", "NOTCHED_6", "NOTCHED_10", "NOTCHED_12", "NOTCHED_20");
 
     /** DSL defaults applied before any Lua callback runs. */
@@ -459,15 +462,15 @@ public class EntityBuilderImpl implements IEntityBuilder {
     }
 
     @Override
-    public IEntityBuilder onGeoKeyframe(com.luatweaker.api.interaction.GeoKeyframeHandler handler) {
+    public IEntityBuilder onGeoKeyframe(GeoKeyframeHandler handler) {
         geoState.keyframeHandler(handler);
         return this;
     }
 
     @Override public @Nullable EntityInteractHandler getOnInteractHandler() { return onInteractHandler; }
     @Override public String getCreativeTab() { return creativeTabId; }
-    @Override @Nullable public com.luatweaker.integration.geo.GeoModelSpec getGeoModel() { return geoState.getSpec(); }
-    @Override @Nullable public com.luatweaker.api.interaction.GeoKeyframeHandler getGeoKeyframeHandler() {
+    @Override @Nullable public GeoModelSpec getGeoModel() { return geoState.getSpec(); }
+    @Override @Nullable public GeoKeyframeHandler getGeoKeyframeHandler() {
         return geoState.getKeyframeHandler();
     }
 }

@@ -1,5 +1,6 @@
 package com.luatweaker.core.bind;
 
+import com.luatweaker.api.entity.IEntity;
 import com.luatweaker.core.vm.LuavaValues;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -67,7 +68,7 @@ public final class DynamicJavaProxy {
 
     private static boolean matchesInstance(@Nullable Object javaObj, @NotNull Object instance) {
         return javaObj == instance
-                || (javaObj instanceof com.luatweaker.api.entity.IEntity entity
+                || (javaObj instanceof IEntity entity
                 && entity.getRawEntity() == instance);
     }
 

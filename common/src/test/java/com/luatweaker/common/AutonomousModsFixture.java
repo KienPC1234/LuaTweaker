@@ -1,6 +1,10 @@
 package com.luatweaker.common;
 
 import com.luatweaker.api.vm.ILuaEngine;
+import com.luatweaker.command.CommandServiceImpl;
+import com.luatweaker.common.bootstrap.LuaServiceBootstrap;
+import com.luatweaker.common.recipe.CommonRecipeManager;
+import com.luatweaker.common.support.FakePlatform;
 import com.luatweaker.content.ContentServiceImpl;
 import com.luatweaker.content.DatapackServiceImpl;
 import com.luatweaker.core.logger.AsyncFileLogger;
@@ -8,9 +12,9 @@ import com.luatweaker.core.mod.LuaModManager;
 import com.luatweaker.core.service.LuaServiceRegistry;
 import com.luatweaker.core.vm.LuaEngineFactory;
 import com.luatweaker.dimension.DimensionServiceImpl;
-import com.luatweaker.common.bootstrap.LuaServiceBootstrap;
-import com.luatweaker.common.recipe.CommonRecipeManager;
-import com.luatweaker.common.support.FakePlatform;
+import com.luatweaker.network.NetworkServiceImpl;
+import com.luatweaker.noise.NoiseServiceImpl;
+import com.luatweaker.spawn.SpawnRuleServiceImpl;
 
 import java.io.File;
 import java.util.Map;
@@ -36,9 +40,9 @@ final class AutonomousModsFixture {
     private static File baseDir;
     private static ILuaEngine engine;
     private static DimensionServiceImpl dimensions;
-    private static com.luatweaker.spawn.SpawnRuleServiceImpl spawnRules;
-    private static com.luatweaker.network.NetworkServiceImpl networkService;
-    private static com.luatweaker.noise.NoiseServiceImpl noiseService;
+    private static SpawnRuleServiceImpl spawnRules;
+    private static NetworkServiceImpl networkService;
+    private static NoiseServiceImpl noiseService;
 
     private AutonomousModsFixture() {
     }
@@ -53,7 +57,7 @@ final class AutonomousModsFixture {
             FakePlatform.installPermissive("IntegrationTest", data -> {
             });
             LuaServiceRegistry.clear();
-            com.luatweaker.command.CommandServiceImpl.clear();
+            CommandServiceImpl.clear();
 
             baseDir = LuamodPaths.findLuamodsDir();
             engine = LuaEngineFactory.create(true);
@@ -72,15 +76,15 @@ final class AutonomousModsFixture {
                 dimensions = dimensionImpl;
             }
             Object spawnObj = LuaServiceRegistry.get("SpawnRuleServiceImpl");
-            if (spawnObj instanceof com.luatweaker.spawn.SpawnRuleServiceImpl spawnImpl) {
+            if (spawnObj instanceof SpawnRuleServiceImpl spawnImpl) {
                 spawnRules = spawnImpl;
             }
             Object netService = LuaServiceRegistry.get("NetworkServiceImpl");
-            if (netService instanceof com.luatweaker.network.NetworkServiceImpl netImpl) {
+            if (netService instanceof NetworkServiceImpl netImpl) {
                 networkService = netImpl;
             }
             Object noiseObj = LuaServiceRegistry.get("NoiseServiceImpl");
-            if (noiseObj instanceof com.luatweaker.noise.NoiseServiceImpl noiseImpl) {
+            if (noiseObj instanceof NoiseServiceImpl noiseImpl) {
                 noiseService = noiseImpl;
             }
             loaded = true;
@@ -126,11 +130,11 @@ final class AutonomousModsFixture {
         return dimensions;
     }
 
-    static com.luatweaker.spawn.SpawnRuleServiceImpl getSpawnRules() {
+    static SpawnRuleServiceImpl getSpawnRules() {
         return spawnRules;
     }
 
-    static com.luatweaker.network.NetworkServiceImpl getNetworkService() {
+    static NetworkServiceImpl getNetworkService() {
         return networkService;
     }
 

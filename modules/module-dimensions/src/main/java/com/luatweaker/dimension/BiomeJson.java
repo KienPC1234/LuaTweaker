@@ -2,6 +2,7 @@ package com.luatweaker.dimension;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
+import com.luatweaker.api.worldgen.GenerationSteps;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.regex.Pattern;
@@ -88,7 +89,7 @@ final class BiomeJson {
         json.add(KEY_SPAWN_COSTS, new JsonObject());
         json.add(KEY_CARVERS, new JsonObject());
         JsonArray features = new JsonArray();
-        com.luatweaker.api.worldgen.GenerationSteps.ORDER.forEach(step -> features.add(new JsonArray()));
+        GenerationSteps.ORDER.forEach(step -> features.add(new JsonArray()));
         json.add(KEY_FEATURES, features);
         return json;
     }

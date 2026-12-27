@@ -2,7 +2,13 @@ package com.luatweaker.recipes;
 
 import com.luatweaker.api.vm.ILuaTable;
 import com.luatweaker.api.vm.ILuaValue;
+import com.luatweaker.api.wrapper.IngredientWrapper;
 import com.luatweaker.api.wrapper.ItemCount;
+import com.luatweaker.core.bind.LuaBinder;
+
+import java.util.function.Consumer;
+import java.util.function.DoubleConsumer;
+import java.util.function.IntConsumer;
 
 /** Shared glue for the recipe binding collaborators: arg checks and well-known key names. */
 final class RecipeBindingSupport {
@@ -34,30 +40,30 @@ final class RecipeBindingSupport {
         return args.length - off >= min;
     }
 
-    static void bindFirstString(ILuaValue[] args, java.util.function.Consumer<String> setter) {
-        int off = com.luatweaker.core.bind.LuaBinder.getOffset(args);
+    static void bindFirstString(ILuaValue[] args, Consumer<String> setter) {
+        int off = LuaBinder.getOffset(args);
         if (hasMinArgs(args, off, 1)) {
             setter.accept(args[off].asString());
         }
     }
 
     static void bindFirstIngredientTo(ILuaValue[] args,
-            java.util.function.Consumer<com.luatweaker.api.wrapper.IngredientWrapper> setter) {
-        int off = com.luatweaker.core.bind.LuaBinder.getOffset(args);
+            Consumer<IngredientWrapper> setter) {
+        int off = LuaBinder.getOffset(args);
         if (hasMinArgs(args, off, 1)) {
             setter.accept(RecipeParse.parseIngredient(args[off], ARG_INPUT));
         }
     }
 
-    static void bindFirstDoubleTo(ILuaValue[] args, java.util.function.DoubleConsumer setter) {
-        int off = com.luatweaker.core.bind.LuaBinder.getOffset(args);
+    static void bindFirstDoubleTo(ILuaValue[] args, DoubleConsumer setter) {
+        int off = LuaBinder.getOffset(args);
         if (hasMinArgs(args, off, 1)) {
             setter.accept(args[off].asDouble());
         }
     }
 
-    static void bindFirstIntTo(ILuaValue[] args, java.util.function.IntConsumer setter) {
-        int off = com.luatweaker.core.bind.LuaBinder.getOffset(args);
+    static void bindFirstIntTo(ILuaValue[] args, IntConsumer setter) {
+        int off = LuaBinder.getOffset(args);
         if (hasMinArgs(args, off, 1)) {
             setter.accept(args[off].asInt());
         }
@@ -85,7 +91,7 @@ final class RecipeBindingSupport {
     /** Binds the shared {@code Output(item[, count])} setter used by recipe builders. */
     static void bindOutputWithCount(ILuaTable builder, ItemCount... output) {
         builder.rawset(METHOD_OUTPUT, a -> {
-            int aOff = com.luatweaker.core.bind.LuaBinder.getOffset(a);
+            int aOff = LuaBinder.getOffset(a);
             if (hasMinArgs(a, aOff, 1)) {
                 ItemCount out = RecipeParse.parseItemCount(a[aOff], ARG_OUTPUT);
                 if (hasMinArgs(a, aOff, 2) && !a[aOff + 1].isNil()) {

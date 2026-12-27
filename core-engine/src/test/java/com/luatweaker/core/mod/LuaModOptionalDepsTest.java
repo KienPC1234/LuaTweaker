@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -49,7 +50,7 @@ class LuaModOptionalDepsTest {
         return engine;
     }
 
-    private void writeMod(String id, String manifestJson, String mainLua) throws java.io.IOException {
+    private void writeMod(String id, String manifestJson, String mainLua) throws IOException {
         Path modDir = Files.createDirectories(root.resolve("luamods").resolve(id));
         Files.writeString(modDir.resolve("manifest.json"), manifestJson);
         Files.writeString(modDir.resolve("main.lua"), mainLua);
@@ -83,7 +84,7 @@ class LuaModOptionalDepsTest {
     class LoadBehaviour {
 
         @Test
-        void missingOptionalDependencyStillLoadsConsumer() throws java.io.IOException {
+        void missingOptionalDependencyStillLoadsConsumer() throws IOException {
             writeMod(CONSUMER_ID, GHOST_OPTIONAL_MANIFEST, CONSUMER_MAIN);
             load();
             assertTrue(LuaModManager.getLoadedMods().containsKey(CONSUMER_ID),
@@ -91,7 +92,7 @@ class LuaModOptionalDepsTest {
         }
 
         @Test
-        void missingOptionalDependencyStillLoadsConsumer2() throws java.io.IOException {
+        void missingOptionalDependencyStillLoadsConsumer2() throws IOException {
             writeMod(CONSUMER_ID, GHOST_OPTIONAL_MANIFEST, CONSUMER_MAIN);
             load();
             assertFalse(LuaModManager.getLoadErrors().containsKey(CONSUMER_ID),
@@ -99,7 +100,7 @@ class LuaModOptionalDepsTest {
         }
 
         @Test
-        void presentOptionalDependencyLoadsFirstBase() throws java.io.IOException {
+        void presentOptionalDependencyLoadsFirstBase() throws IOException {
             writeMod(BASE_ID, BASE_2_1_0_MANIFEST, "baseLoaded = true");
             writeMod(CONSUMER_ID, OPTIONAL_BASE_MANIFEST, CONSUMER_MAIN);
             load();
@@ -108,7 +109,7 @@ class LuaModOptionalDepsTest {
         }
 
         @Test
-        void presentOptionalDependencyLoadsFirstConsumer() throws java.io.IOException {
+        void presentOptionalDependencyLoadsFirstConsumer() throws IOException {
             writeMod(BASE_ID, BASE_2_1_0_MANIFEST, "baseLoaded = true");
             writeMod(CONSUMER_ID, OPTIONAL_BASE_MANIFEST, CONSUMER_MAIN);
             load();
@@ -121,7 +122,7 @@ class LuaModOptionalDepsTest {
     class ScriptApi {
 
         @Test
-        void hasModAndGetModVersionHelpers() throws java.io.IOException {
+        void hasModAndGetModVersionHelpers() throws IOException {
             Path mods = Files.createDirectories(root.resolve("luamods"));
             Map<String, LuaMod> registry = new ConcurrentHashMap<>();
             LuaModManifest baseManifest = new LuaModManifest(

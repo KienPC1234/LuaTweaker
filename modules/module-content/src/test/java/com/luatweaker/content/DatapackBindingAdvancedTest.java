@@ -1,6 +1,7 @@
 package com.luatweaker.content;
 
 import java.io.IOException;
+import java.util.Base64;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
@@ -56,9 +57,9 @@ class DatapackBindingAdvancedTest extends ContentFixture {
 
         assertEquals(List.of("AQIDBA==", "BQY="),
                 List.of(
-                        java.util.Base64.getEncoder().encodeToString(
+                        Base64.getEncoder().encodeToString(
                                 datapackService.getBinaryFiles().get("assets/mymod/textures/block/ruby.png")),
-                        java.util.Base64.getEncoder().encodeToString(
+                        Base64.getEncoder().encodeToString(
                                 datapackService.getBinaryFiles().get("assets/mymod/sounds/cast.ogg"))),
                 "base64 must decode to the exact bytes through both camelCase and PascalCase aliases");
     }

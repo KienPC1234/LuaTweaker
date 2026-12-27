@@ -4,14 +4,23 @@ import com.luatweaker.api.content.IContentService;
 import com.luatweaker.api.content.IItemBuilder;
 import com.luatweaker.api.log.LogStage;
 import com.luatweaker.api.log.LuaTweakerLog;
+import com.luatweaker.common.integration.geckolib.LuaGeoArmorItem;
+import com.luatweaker.common.integration.geckolib.LuaGeoItem;
 import com.luatweaker.common.util.CallbackFirewall;
+import dev.architectury.registry.fuel.FuelRegistry;
+import dev.architectury.registry.registries.Registrar;
+import dev.architectury.registry.registries.RegistrarManager;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.food.FoodProperties.Builder;
 import net.minecraft.world.item.ArmorItem;
 import net.minecraft.world.item.ArmorMaterial;
 import net.minecraft.world.item.AxeItem;
@@ -24,9 +33,12 @@ import net.minecraft.world.item.SwordItem;
 import net.minecraft.world.item.Tier;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.UseAnim;
+import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.NotNull;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -71,15 +83,15 @@ public final class ItemRegistrar {
     }
 
     public void registerItems() {
-        dev.architectury.registry.registries.Registrar<Item> registrar =
-                dev.architectury.registry.registries.RegistrarManager.get("luatweaker").get(Registries.ITEM);
+        Registrar<Item> registrar =
+                RegistrarManager.get("luatweaker").get(Registries.ITEM);
         for (IItemBuilder builder : contentService.getRegisteredItems()) {
             CallbackFirewall.run(() -> registerOne(registrar, builder), LogStage.SYSTEM,
                     () -> "Failed to register item " + builder.getId());
         }
     }
 
-    private void registerOne(dev.architectury.registry.registries.Registrar<Item> registrar, IItemBuilder builder) {
+    private void registerOne(Registrar<Item> registrar, IItemBuilder builder) {
         ResourceLocation id = locationParser.apply(builder.getId());
         // Object creation touches self-registering vanilla holders
         // (DataComponents, SoundEvents, ...), so it must run inside the
@@ -90,7 +102,7 @@ public final class ItemRegistrar {
             createdItems.put(id, item);
             BUILDER_BY_ITEM.put(item, builder);
             if (builder.getBurnTime() > 0) {
-                dev.architectury.registry.fuel.FuelRegistry.register(builder.getBurnTime(), item);
+                FuelRegistry.register(builder.getBurnTime(), item);
             }
             LuaTweakerLog.get().info(LogStage.SYSTEM, "Registered Custom Item: " + id);
             return item;
@@ -106,7 +118,7 @@ public final class ItemRegistrar {
             props.durability(builder.getDurability());
         }
         if (builder.getFoodHunger() > 0) {
-            var foodBuilder = new net.minecraft.world.food.FoodProperties.Builder()
+            var foodBuilder = new Builder()
                     .nutrition(builder.getFoodHunger())
                     .saturationModifier(builder.getFoodSaturation());
             if (builder.isAlwaysEdible()) {
@@ -138,13 +150,13 @@ public final class ItemRegistrar {
         if (armorType != null) {
             var material = armorMaterials.resolve(builder);
             if (builder.getGeoModel() != null) {
-                return new com.luatweaker.common.integration.geckolib.LuaGeoArmorItem(
+                return new LuaGeoArmorItem(
                         material, armorType, props, builder, builder.getGeoModel());
             }
             return new CustomArmorItem(material, armorType, props, builder);
         }
         if (builder.getGeoModel() != null) {
-            return new com.luatweaker.common.integration.geckolib.LuaGeoItem(props, builder, builder.getGeoModel());
+            return new LuaGeoItem(props, builder, builder.getGeoModel());
         }
         return createToolOrGenericItem(type, builder, props);
     }
@@ -189,7 +201,7 @@ public final class ItemRegistrar {
             newBuilders.put(idParser.apply(builder.getId()), builder);
         }
         int rebound = 0;
-        for (Map.Entry<Item, IItemBuilder> entry : new java.util.ArrayList<>(BUILDER_BY_ITEM.entrySet())) {
+        for (Map.Entry<Item, IItemBuilder> entry : new ArrayList<>(BUILDER_BY_ITEM.entrySet())) {
             Item item = entry.getKey();
             IItemBuilder newBuilder = newBuilders.get(idParser.apply(entry.getValue().getId()));
             if (newBuilder != null) {
@@ -245,7 +257,7 @@ public final class ItemRegistrar {
 
         @Override
         public InteractionResultHolder<ItemStack> use(Level level, Player player,
-                                                      net.minecraft.world.InteractionHand hand) {
+                                                      InteractionHand hand) {
             InteractionResultHolder<ItemStack> result = ItemHooks.handleItemUse(level, player, hand, builder.get());
             return result != null ? result : super.use(level, player, hand);
         }
@@ -274,14 +286,14 @@ public final class ItemRegistrar {
 
         @Override
         public boolean mineBlock(ItemStack stack, Level level,
-                                 net.minecraft.world.level.block.state.BlockState state,
-                                 net.minecraft.core.BlockPos pos, LivingEntity entity) {
+                                 BlockState state,
+                                 BlockPos pos, LivingEntity entity) {
             ItemHooks.handleMineBlock(stack, level, state, pos, entity, builder.get());
             return super.mineBlock(stack, level, state, pos, entity);
         }
 
         @Override
-        public InteractionResult useOn(net.minecraft.world.item.context.UseOnContext context) {
+        public InteractionResult useOn(UseOnContext context) {
             InteractionResult result = ItemHooks.handleUseOnBlock(context, builder.get());
             return result != null ? result : super.useOn(context);
         }
@@ -329,7 +341,7 @@ public final class ItemRegistrar {
 
         @Override
         public InteractionResultHolder<ItemStack> use(Level level, Player player,
-                                                      net.minecraft.world.InteractionHand hand) {
+                                                      InteractionHand hand) {
             InteractionResultHolder<ItemStack> result = ItemHooks.handleItemUse(level, player, hand, builder.get());
             return result != null ? result : super.use(level, player, hand);
         }
@@ -358,14 +370,14 @@ public final class ItemRegistrar {
 
         @Override
         public boolean mineBlock(ItemStack stack, Level level,
-                                 net.minecraft.world.level.block.state.BlockState state,
-                                 net.minecraft.core.BlockPos pos, LivingEntity entity) {
+                                 BlockState state,
+                                 BlockPos pos, LivingEntity entity) {
             ItemHooks.handleMineBlock(stack, level, state, pos, entity, builder.get());
             return super.mineBlock(stack, level, state, pos, entity);
         }
 
         @Override
-        public InteractionResult useOn(net.minecraft.world.item.context.UseOnContext context) {
+        public InteractionResult useOn(UseOnContext context) {
             InteractionResult result = ItemHooks.handleUseOnBlock(context, builder.get());
             return result != null ? result : super.useOn(context);
         }
@@ -413,7 +425,7 @@ public final class ItemRegistrar {
 
         @Override
         public InteractionResultHolder<ItemStack> use(Level level, Player player,
-                                                      net.minecraft.world.InteractionHand hand) {
+                                                      InteractionHand hand) {
             InteractionResultHolder<ItemStack> result = ItemHooks.handleItemUse(level, player, hand, builder.get());
             return result != null ? result : super.use(level, player, hand);
         }
@@ -442,14 +454,14 @@ public final class ItemRegistrar {
 
         @Override
         public boolean mineBlock(ItemStack stack, Level level,
-                                 net.minecraft.world.level.block.state.BlockState state,
-                                 net.minecraft.core.BlockPos pos, LivingEntity entity) {
+                                 BlockState state,
+                                 BlockPos pos, LivingEntity entity) {
             ItemHooks.handleMineBlock(stack, level, state, pos, entity, builder.get());
             return super.mineBlock(stack, level, state, pos, entity);
         }
 
         @Override
-        public InteractionResult useOn(net.minecraft.world.item.context.UseOnContext context) {
+        public InteractionResult useOn(UseOnContext context) {
             InteractionResult result = ItemHooks.handleUseOnBlock(context, builder.get());
             return result != null ? result : super.useOn(context);
         }
@@ -497,7 +509,7 @@ public final class ItemRegistrar {
 
         @Override
         public InteractionResultHolder<ItemStack> use(Level level, Player player,
-                                                      net.minecraft.world.InteractionHand hand) {
+                                                      InteractionHand hand) {
             InteractionResultHolder<ItemStack> result = ItemHooks.handleItemUse(level, player, hand, builder.get());
             return result != null ? result : super.use(level, player, hand);
         }
@@ -526,14 +538,14 @@ public final class ItemRegistrar {
 
         @Override
         public boolean mineBlock(ItemStack stack, Level level,
-                                 net.minecraft.world.level.block.state.BlockState state,
-                                 net.minecraft.core.BlockPos pos, LivingEntity entity) {
+                                 BlockState state,
+                                 BlockPos pos, LivingEntity entity) {
             ItemHooks.handleMineBlock(stack, level, state, pos, entity, builder.get());
             return super.mineBlock(stack, level, state, pos, entity);
         }
 
         @Override
-        public InteractionResult useOn(net.minecraft.world.item.context.UseOnContext context) {
+        public InteractionResult useOn(UseOnContext context) {
             InteractionResult result = ItemHooks.handleUseOnBlock(context, builder.get());
             return result != null ? result : super.useOn(context);
         }
@@ -581,7 +593,7 @@ public final class ItemRegistrar {
 
         @Override
         public InteractionResultHolder<ItemStack> use(Level level, Player player,
-                                                      net.minecraft.world.InteractionHand hand) {
+                                                      InteractionHand hand) {
             InteractionResultHolder<ItemStack> result = ItemHooks.handleItemUse(level, player, hand, builder.get());
             return result != null ? result : super.use(level, player, hand);
         }
@@ -610,14 +622,14 @@ public final class ItemRegistrar {
 
         @Override
         public boolean mineBlock(ItemStack stack, Level level,
-                                 net.minecraft.world.level.block.state.BlockState state,
-                                 net.minecraft.core.BlockPos pos, LivingEntity entity) {
+                                 BlockState state,
+                                 BlockPos pos, LivingEntity entity) {
             ItemHooks.handleMineBlock(stack, level, state, pos, entity, builder.get());
             return super.mineBlock(stack, level, state, pos, entity);
         }
 
         @Override
-        public InteractionResult useOn(net.minecraft.world.item.context.UseOnContext context) {
+        public InteractionResult useOn(UseOnContext context) {
             InteractionResult result = ItemHooks.handleUseOnBlock(context, builder.get());
             return result != null ? result : super.useOn(context);
         }
@@ -670,7 +682,7 @@ public final class ItemRegistrar {
 
         @Override
         public InteractionResultHolder<ItemStack> use(Level level, Player player,
-                                                      net.minecraft.world.InteractionHand hand) {
+                                                      InteractionHand hand) {
             InteractionResultHolder<ItemStack> result = ItemHooks.handleItemUse(level, player, hand, builder.get());
             return result != null ? result : super.use(level, player, hand);
         }
@@ -699,14 +711,14 @@ public final class ItemRegistrar {
 
         @Override
         public boolean mineBlock(ItemStack stack, Level level,
-                                 net.minecraft.world.level.block.state.BlockState state,
-                                 net.minecraft.core.BlockPos pos, LivingEntity entity) {
+                                 BlockState state,
+                                 BlockPos pos, LivingEntity entity) {
             ItemHooks.handleMineBlock(stack, level, state, pos, entity, builder.get());
             return super.mineBlock(stack, level, state, pos, entity);
         }
 
         @Override
-        public InteractionResult useOn(net.minecraft.world.item.context.UseOnContext context) {
+        public InteractionResult useOn(UseOnContext context) {
             InteractionResult result = ItemHooks.handleUseOnBlock(context, builder.get());
             return result != null ? result : super.useOn(context);
         }
@@ -715,7 +727,7 @@ public final class ItemRegistrar {
     public static class CustomArmorItem extends ArmorItem implements RebindableItem {
         private final AtomicReference<IItemBuilder> builder;
 
-        public CustomArmorItem(@NotNull net.minecraft.core.Holder<ArmorMaterial> material, Type type,
+        public CustomArmorItem(@NotNull Holder<ArmorMaterial> material, Type type,
                                Properties properties, IItemBuilder builder) {
             super(material, type, properties);
             this.builder = new AtomicReference<>(builder);
@@ -755,7 +767,7 @@ public final class ItemRegistrar {
 
         @Override
         public InteractionResultHolder<ItemStack> use(Level level, Player player,
-                                                      net.minecraft.world.InteractionHand hand) {
+                                                      InteractionHand hand) {
             InteractionResultHolder<ItemStack> result = ItemHooks.handleItemUse(level, player, hand, builder.get());
             return result != null ? result : super.use(level, player, hand);
         }
@@ -784,14 +796,14 @@ public final class ItemRegistrar {
 
         @Override
         public boolean mineBlock(ItemStack stack, Level level,
-                                 net.minecraft.world.level.block.state.BlockState state,
-                                 net.minecraft.core.BlockPos pos, LivingEntity entity) {
+                                 BlockState state,
+                                 BlockPos pos, LivingEntity entity) {
             ItemHooks.handleMineBlock(stack, level, state, pos, entity, builder.get());
             return super.mineBlock(stack, level, state, pos, entity);
         }
 
         @Override
-        public InteractionResult useOn(net.minecraft.world.item.context.UseOnContext context) {
+        public InteractionResult useOn(UseOnContext context) {
             InteractionResult result = ItemHooks.handleUseOnBlock(context, builder.get());
             return result != null ? result : super.useOn(context);
         }

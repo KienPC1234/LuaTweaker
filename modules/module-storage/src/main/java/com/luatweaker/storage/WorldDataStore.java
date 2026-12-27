@@ -5,6 +5,7 @@ import com.luatweaker.api.vm.ILuaEngine;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
@@ -93,7 +94,7 @@ final class WorldDataStore implements IRobloxStorageService.IDataStore {
         Object next = newValue == null ? null : StorageValueCodec.toStorableValue(key, newValue);
         boolean[] updated = new boolean[1];
         worldStore.compute(key, (k, existing) -> {
-            if (java.util.Objects.equals(existing, expected)) {
+            if (Objects.equals(existing, expected)) {
                 updated[0] = true;
                 return next;
             }

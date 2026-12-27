@@ -1,8 +1,15 @@
 package com.luatweaker.common.interaction;
 
+import com.luatweaker.api.content.ProjectileDefinition;
+import com.luatweaker.content.ProjectileRegistry;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.projectile.DragonFireball;
+import net.minecraft.world.entity.projectile.LargeFireball;
 import net.minecraft.world.entity.projectile.Projectile;
+import net.minecraft.world.entity.projectile.SmallFireball;
+import net.minecraft.world.entity.projectile.Snowball;
+import net.minecraft.world.entity.projectile.WitherSkull;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.NotNull;
 
@@ -20,26 +27,26 @@ final class ProjectileFactory {
         // Custom projectile definitions registered via Content.registerProjectile
         // take priority: explosionPower > 1 becomes a LargeFireball, otherwise a
         // SmallFireball; damage/trailParticle are recorded for the definition.
-        com.luatweaker.api.content.ProjectileDefinition definition = com.luatweaker.content.ProjectileRegistry.get(type);
+        ProjectileDefinition definition = ProjectileRegistry.get(type);
         if (definition != null) {
             if (definition.explosionPower() > EXPLOSIVE_POWER_THRESHOLD) {
-                return new net.minecraft.world.entity.projectile.LargeFireball(level, shooter, look,
+                return new LargeFireball(level, shooter, look,
                         (int) Math.round(definition.explosionPower()));
             }
-            return new net.minecraft.world.entity.projectile.SmallFireball(level, shooter, look);
+            return new SmallFireball(level, shooter, look);
         }
         if (type.contains("dragon_fireball")) {
-            return new net.minecraft.world.entity.projectile.DragonFireball(level, shooter, look);
+            return new DragonFireball(level, shooter, look);
         }
         if (type.contains("wither_skull")) {
-            return new net.minecraft.world.entity.projectile.WitherSkull(level, shooter, look);
+            return new WitherSkull(level, shooter, look);
         }
         if (type.contains("small_fireball") || type.contains("ruby_orb")) {
-            return new net.minecraft.world.entity.projectile.SmallFireball(level, shooter, look);
+            return new SmallFireball(level, shooter, look);
         }
         if (type.contains("snowball")) {
-            return new net.minecraft.world.entity.projectile.Snowball(level, shooter);
+            return new Snowball(level, shooter);
         }
-        return new net.minecraft.world.entity.projectile.LargeFireball(level, shooter, look, 2);
+        return new LargeFireball(level, shooter, look, 2);
     }
 }

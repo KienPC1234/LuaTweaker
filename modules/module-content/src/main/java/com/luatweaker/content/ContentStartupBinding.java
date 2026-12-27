@@ -9,6 +9,8 @@ import com.luatweaker.api.log.LuaTweakerLog;
 import com.luatweaker.api.vm.ILuaEngine;
 import com.luatweaker.api.vm.ILuaTable;
 import com.luatweaker.api.vm.ILuaValue;
+import com.luatweaker.api.wrapper.IngredientWrapper;
+import com.luatweaker.api.wrapper.ItemCount;
 import com.luatweaker.core.bind.LuaBinder;
 
 import java.util.function.BiFunction;
@@ -117,13 +119,13 @@ final class ContentStartupBinding {
             String id = args[off].asString();
             int count = ContentBindingSupport.hasMinArgs(args, off, 2)
                     ? args[off + 1].asInt() : ContentBindingSupport.DEFAULT_COUNT;
-            return engine.toLuaValue(new com.luatweaker.api.wrapper.ItemCount(id, count));
+            return engine.toLuaValue(new ItemCount(id, count));
         });
 
         startupTable.rawset("Ingredient", args -> {
             int off = LuaBinder.getOffset(args);
             String desc = args[off].asString();
-            return engine.toLuaValue(new com.luatweaker.api.wrapper.IngredientWrapper(desc));
+            return engine.toLuaValue(new IngredientWrapper(desc));
         });
 
         startupTable.rawset("Tag", args -> {
@@ -132,7 +134,7 @@ final class ContentStartupBinding {
             if (!desc.startsWith("#")) {
                 desc = "#" + desc;
             }
-            return engine.toLuaValue(new com.luatweaker.api.wrapper.IngredientWrapper(desc));
+            return engine.toLuaValue(new IngredientWrapper(desc));
         });
 
         startupTable.rawset("OreDict", startupTable.rawget("Tag"));

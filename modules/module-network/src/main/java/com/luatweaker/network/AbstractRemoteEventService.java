@@ -6,6 +6,7 @@ import com.luatweaker.api.vm.ILuaTable;
 import com.luatweaker.api.vm.ILuaValue;
 import org.jetbrains.annotations.NotNull;
 
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -46,7 +47,7 @@ abstract class AbstractRemoteEventService implements IRocketNetworkService {
     }
 
     @Override
-    public void FireClients(String channelName, java.util.@NotNull List<String> playerUuids,
+    public void FireClients(String channelName, @NotNull List<String> playerUuids,
                             ILuaValue... args) {
         eventSender.fireClients(channelName, playerUuids, args);
     }

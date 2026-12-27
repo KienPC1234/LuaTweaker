@@ -39,13 +39,24 @@ final class DimensionSurfaceFinder {
         int centerChunkX = Math.floorDiv(request.x(), CHUNK_SIZE);
         int centerChunkZ = Math.floorDiv(request.z(), CHUNK_SIZE);
 
+        SurfaceHit best = null;
+        long bestDistance = Long.MAX_VALUE;
         for (int ring = 0; ring <= chunkRadius; ring++) {
-            SurfaceHit hit = scanRing(request, sampler, centerChunkX, centerChunkZ, ring);
-            if (hit != null) {
-                return hit;
+            long minRingDistance = Math.max(0L, (long) ring * CHUNK_SIZE - (CHUNK_SIZE - 1));
+            if (best != null && minRingDistance * minRingDistance > bestDistance) {
+                break;
+            }
+            SurfaceHit hit = scanRing(request, sampler, centerChunkX, centerChunkZ, ring, bestDistance);
+            if (hit == null) {
+                continue;
+            }
+            long distance = distanceSq(request.x(), request.z(), hit.x(), hit.z());
+            if (distance < bestDistance) {
+                best = hit;
+                bestDistance = distance;
             }
         }
-        return null;
+        return best;
     }
 
     @Nullable
@@ -53,9 +64,10 @@ final class DimensionSurfaceFinder {
                                        @NotNull ChunkSampler sampler,
                                        int centerChunkX,
                                        int centerChunkZ,
-                                       int ring) {
+                                       int ring,
+                                       long initialBestDistance) {
         long maxDistance = (long) request.radius() * request.radius();
-        long bestDistance = Long.MAX_VALUE;
+        long bestDistance = initialBestDistance;
         Optional<SurfaceHit> best = Optional.empty();
         for (int cx = centerChunkX - ring; cx <= centerChunkX + ring; cx++) {
             for (int cz = centerChunkZ - ring; cz <= centerChunkZ + ring; cz++) {

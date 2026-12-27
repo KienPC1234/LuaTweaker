@@ -5,6 +5,10 @@ import com.luatweaker.api.log.LogStage;
 import com.luatweaker.api.log.LuaTweakerLog;
 import org.jetbrains.annotations.NotNull;
 
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
+
 /**
  * Writes one {@link EnchantmentConfig} into the virtual datapack on {@code register()}.
  * Field mutation lives in the Lua binding so this class stays a thin serializer.
@@ -26,13 +30,13 @@ final class EnchantmentBuilderImpl {
     boolean register() {
         String json = toJson();
         datapack.addData(values.namespace + "/enchantment/" + values.path + ".json", json);
-        java.util.Set<String> allTags = new java.util.LinkedHashSet<>(values.tags);
+        Set<String> allTags = new LinkedHashSet<>(values.tags);
         if (values.curse) {
             allTags.add("minecraft:curse");
         }
         for (String tag : allTags) {
             datapack.addTag("enchantment", tag,
-                    java.util.List.of(values.namespace + ":" + values.path));
+                    List.of(values.namespace + ":" + values.path));
         }
         LuaTweakerLog.get().info(LogStage.SYSTEM,
                 "Registered data-driven enchantment: " + values.namespace + ":" + values.path);

@@ -1,6 +1,7 @@
 package com.luatweaker.api.pal;
 
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 
 /**
  * Transport bridge for LuaTweaker's client/server messaging.
@@ -33,7 +34,7 @@ public interface IPlatformNetwork {
      * one encode instead of N. Default loops over {@link #sendPayloadBytes};
      * transports override for single-split fan-out.
      */
-    default void sendPayloadBytesToPlayers(java.util.List<String> playerUuids,
+    default void sendPayloadBytesToPlayers(List<String> playerUuids,
                                            String channelName, byte[] data) {
         if (playerUuids == null || playerUuids.isEmpty()) {
             return;

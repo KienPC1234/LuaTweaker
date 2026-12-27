@@ -40,14 +40,29 @@ public final class RuntimeLootRemovalMatcher {
     public static boolean matchesRemoval(@NotNull String targetId,
                                          @NotNull String itemId,
                                          @NotNull List<LootServiceImpl.RemovalEntry> removals) {
+        String normalizedTarget = normalizeTargetId(targetId);
+        String normalizedItem = LootServiceImpl.normalizeId(itemId);
         for (LootServiceImpl.RemovalEntry removal : removals) {
-            if (removal.targetId().equals(targetId)
-                    && (ILootService.WILDCARD_ITEM.equals(removal.itemId())
-                            || removal.itemId().equals(itemId))) {
+            if (!normalizeTargetId(removal.targetId()).equals(normalizedTarget)) {
+                continue;
+            }
+            String removedItem = LootServiceImpl.normalizeId(removal.itemId());
+            if (ILootService.WILDCARD_ITEM.equals(removedItem) || removedItem.equals(normalizedItem)) {
                 return true;
             }
         }
         return false;
+    }
+
+    private static String normalizeTargetId(@NotNull String targetId) {
+        if (targetId.startsWith(MOB_TARGET_PREFIX)) {
+            return MOB_TARGET_PREFIX + LootServiceImpl.normalizeId(targetId.substring(MOB_TARGET_PREFIX.length()));
+        }
+        if (targetId.startsWith(BLOCK_TARGET_PREFIX)) {
+            return BLOCK_TARGET_PREFIX
+                    + LootServiceImpl.normalizeId(targetId.substring(BLOCK_TARGET_PREFIX.length()));
+        }
+        return LootServiceImpl.normalizeId(targetId);
     }
 
     public static boolean shouldRemoveMobDrop(@NotNull LivingEntity entity, @NotNull ItemStack stack) {
